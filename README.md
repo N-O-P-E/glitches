@@ -2,6 +2,12 @@
   <img src="vir-gh-image.jpg" alt="Visual Issue Reporter — Create Visual Issues, Made by Studio N.O.P.E." />
 </p>
 
+<p align="center">
+  <a href="https://github.com/N-O-P-E/visual-issue-reporter/releases/latest"><img src="https://img.shields.io/github/v/release/N-O-P-E/visual-issue-reporter?label=version&color=blue" alt="Latest Release" /></a>
+  <a href="https://github.com/N-O-P-E/visual-issue-reporter/releases/latest/download/visual-issue-reporter.zip"><img src="https://img.shields.io/badge/download-zip-brightgreen" alt="Download ZIP" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/N-O-P-E/visual-issue-reporter" alt="License" /></a>
+</p>
+
 # Visual Issue Reporter
 
 > Report visual issues without switching context. Shorter dev cycles, everyone can contribute, not just developers.
