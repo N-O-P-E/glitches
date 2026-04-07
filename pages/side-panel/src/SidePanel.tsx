@@ -32,8 +32,15 @@ export default function SidePanel() {
   };
 
   useEffect(() => {
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean }) => {
-      if (!response?.connected) openWizard(1);
+    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean }) => {
+      if (!res?.connected) {
+        // Check if JIRA is connected — only show wizard if neither is connected
+        chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (jiraRes: { connected: boolean }) => {
+          if (!jiraRes?.connected) {
+            openWizard(1);
+          }
+        });
+      }
     });
   }, []);
 
