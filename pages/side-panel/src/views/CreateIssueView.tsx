@@ -1,7 +1,11 @@
 import AssigneeSelect from '../components/AssigneeSelect';
+import JiraEpicSelect from '../components/JiraEpicSelect';
+import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
+import PlatformTabs from '../components/PlatformTabs';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
+import type { Platform } from '../components/PlatformTabs';
 import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
 
 interface CaptureData {
@@ -23,6 +27,8 @@ interface CreateIssueViewProps {
   onBack: () => void;
   onSuccess: () => void;
   onOpenWizard?: (chapter: 1 | 2) => void;
+  githubConnected?: boolean;
+  jiraConnected?: boolean;
 }
 
 const colors = {
@@ -44,6 +50,8 @@ export default function CreateIssueView({
   onBack,
   onSuccess,
   onOpenWizard,
+  githubConnected,
+  jiraConnected,
 }: CreateIssueViewProps) {
   const [description, setDescription] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
@@ -67,6 +75,15 @@ export default function CreateIssueView({
   const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
   const [branchesLoading, setBranchesLoading] = useState(false);
 
+  // Platform tabs state
+  const [activePlatform, setActivePlatform] = useState<Platform>(
+    githubConnected ? 'github' : jiraConnected ? 'jira' : 'github',
+  );
+  const [selectedJiraProject, setSelectedJiraProject] = useState('');
+  const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
+  const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedIssueType, setSelectedIssueType] = useState('');
+
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
   useEffect(() => {
@@ -85,6 +102,28 @@ export default function CreateIssueView({
       }
     });
   }, []);
+
+  // Load JIRA defaults on mount
+  useEffect(() => {
+    chrome.storage.local.get(['selectedJiraProject'], result => {
+      if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+    });
+  }, []);
+
+  // Fetch JIRA issue types when project changes
+  useEffect(() => {
+    if (!selectedJiraProject) return;
+    chrome.runtime.sendMessage(
+      { type: 'FETCH_JIRA_ISSUE_TYPES', payload: { projectKey: selectedJiraProject } },
+      (res: { success?: boolean; issueTypes?: Array<{ id: string; name: string }> } | undefined) => {
+        if (res?.success && res.issueTypes) {
+          setJiraIssueTypes(res.issueTypes);
+          const bugType = res.issueTypes.find((t: { name: string }) => t.name.toLowerCase() === 'bug');
+          setSelectedIssueType(bugType?.id || res.issueTypes[0]?.id || '');
+        }
+      },
+    );
+  }, [selectedJiraProject]);
 
   // Fetch branches when repo changes
   useEffect(() => {
@@ -160,7 +199,12 @@ export default function CreateIssueView({
   captureDataRef.current = captureData;
 
   const handleSubmit = useCallback(async () => {
-    if (submitting || !selectedRepo) return;
+    if (
+      submitting ||
+      (activePlatform === 'github' && !selectedRepo) ||
+      (activePlatform === 'jira' && !selectedJiraProject)
+    )
+      return;
     setSubmitting(true);
     setError('');
 
@@ -212,43 +256,85 @@ export default function CreateIssueView({
         });
       }
 
-      const response = (await chrome.runtime.sendMessage({
-        type: 'CREATE_ISSUE',
-        payload: {
-          description,
-          screenshotDataUrl: data.screenshotDataUrl,
-          annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
-          region: data.region,
-          pageUrl: data.pageUrl,
-          viewportWidth: data.viewportWidth,
-          viewportHeight: data.viewportHeight,
-          htmlSnippet: data.htmlSnippet,
-          browserMetadata: data.browserMetadata,
-          labels: selectedLabels,
-          assignee: selectedAssignee || undefined,
-          branch: selectedBranch || undefined,
-          autoFix: autoFixChecked && autoFixAvailable,
-          ...(recordingData?.videoUrl
-            ? {
-                videoUrl: recordingData.videoUrl,
-                videoDurationMs: recordingData.durationMs,
-              }
-            : {}),
-        },
-      })) as { success: boolean; issueUrl?: string; error?: string; autoFixResult?: string; autoFixError?: string };
+      if (activePlatform === 'jira') {
+        // JIRA issue creation
+        const jiraResponse = await new Promise<{
+          success: boolean;
+          issueUrl?: string;
+          issueKey?: string;
+          error?: string;
+        }>(resolve => {
+          chrome.runtime.sendMessage(
+            {
+              type: 'CREATE_JIRA_ISSUE',
+              payload: {
+                projectKey: selectedJiraProject,
+                issueTypeId: selectedIssueType,
+                epicKey: selectedJiraEpic || undefined,
+                summary: description,
+                description,
+                screenshotDataUrl: data.screenshotDataUrl,
+                annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+                region: data.region,
+                pageUrl: data.pageUrl,
+                viewportWidth: data.viewportWidth,
+                viewportHeight: data.viewportHeight,
+                htmlSnippet: data.htmlSnippet,
+                browserMetadata: liveBrowserMetadata ?? undefined,
+                videoUrl: recordingData?.videoUrl,
+                videoDurationMs: recordingData?.durationMs,
+              },
+            },
+            resolve,
+          );
+        });
 
-      if (response?.success) {
-        setSuccessUrl(response.issueUrl ?? '');
-        if (response.autoFixResult) {
-          setAutoFixResult(response.autoFixResult);
-          if (response.autoFixError) {
-            setAutoFixError(response.autoFixError);
-            console.error('[VIR] Auto-fix error:', response.autoFixError);
-          }
+        if (jiraResponse.success && jiraResponse.issueUrl) {
+          setSuccessUrl(jiraResponse.issueUrl);
+        } else {
+          setError(jiraResponse.error || 'Failed to create JIRA ticket');
+          setSubmitting(false);
         }
       } else {
-        setError(response?.error ?? 'Failed to create issue');
-        setSubmitting(false);
+        // GitHub issue creation (existing flow)
+        const response = (await chrome.runtime.sendMessage({
+          type: 'CREATE_ISSUE',
+          payload: {
+            description,
+            screenshotDataUrl: data.screenshotDataUrl,
+            annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+            region: data.region,
+            pageUrl: data.pageUrl,
+            viewportWidth: data.viewportWidth,
+            viewportHeight: data.viewportHeight,
+            htmlSnippet: data.htmlSnippet,
+            browserMetadata: data.browserMetadata,
+            labels: selectedLabels,
+            assignee: selectedAssignee || undefined,
+            branch: selectedBranch || undefined,
+            autoFix: autoFixChecked && autoFixAvailable,
+            ...(recordingData?.videoUrl
+              ? {
+                  videoUrl: recordingData.videoUrl,
+                  videoDurationMs: recordingData.durationMs,
+                }
+              : {}),
+          },
+        })) as { success: boolean; issueUrl?: string; error?: string; autoFixResult?: string; autoFixError?: string };
+
+        if (response?.success) {
+          setSuccessUrl(response.issueUrl ?? '');
+          if (response.autoFixResult) {
+            setAutoFixResult(response.autoFixResult);
+            if (response.autoFixError) {
+              setAutoFixError(response.autoFixError);
+              console.error('[VIR] Auto-fix error:', response.autoFixError);
+            }
+          }
+        } else {
+          setError(response?.error ?? 'Failed to create issue');
+          setSubmitting(false);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create issue');
@@ -256,6 +342,7 @@ export default function CreateIssueView({
     }
   }, [
     submitting,
+    activePlatform,
     selectedRepo,
     description,
     selectedLabels,
@@ -264,6 +351,10 @@ export default function CreateIssueView({
     autoFixChecked,
     autoFixAvailable,
     recordingData,
+    selectedJiraProject,
+    selectedIssueType,
+    selectedJiraEpic,
+    liveBrowserMetadata,
   ]);
 
   useEffect(() => {
@@ -381,7 +472,7 @@ export default function CreateIssueView({
             transition: 'all 0.15s',
             boxShadow: '0 4px 16px var(--accent-15)',
           }}>
-          View on GitHub
+          {activePlatform === 'jira' ? 'View in Jira' : 'View on GitHub'}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path
               d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
@@ -466,6 +557,18 @@ export default function CreateIssueView({
       </div>
 
       <div style={{ padding: '12px 20px 20px' }}>
+        {/* Platform tabs */}
+        {(githubConnected || jiraConnected) && (
+          <div style={{ marginBottom: 14 }}>
+            <PlatformTabs
+              active={activePlatform}
+              onChange={setActivePlatform}
+              githubConnected={!!githubConnected}
+              jiraConnected={!!jiraConnected}
+            />
+          </div>
+        )}
+
         {/* Video upload status */}
         {videoUploadStatus && (
           <div
@@ -572,126 +675,181 @@ export default function CreateIssueView({
           </div>
         )}
 
-        {/* Repo + Branch selectors */}
-        <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-          {/* Repo selector */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
-              Repository
-            </span>
-            <select
-              value={selectedRepo}
-              onChange={e => {
-                const repo = e.target.value;
-                setSelectedRepo(repo);
-                setSelectedBranch('');
-                setBranches([]);
-                chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-              }}
-              style={{
-                width: '100%',
-                backgroundColor: 'var(--bg-input)',
-                border: `1px solid var(--border-default)`,
-                borderRadius: 8,
-                padding: '8px 10px',
-                color: 'var(--text-primary)',
-                fontSize: 13,
-                outline: 'none',
-                cursor: 'pointer',
-                appearance: 'none' as const,
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'right 8px center',
-                backgroundSize: '10px 10px',
-                paddingRight: 26,
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-                boxSizing: 'border-box',
-                lineHeight: '1.4',
-              }}>
-              {repos.map(r => (
-                <option key={r} value={r}>
-                  {r.split('/')[1] ?? r}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
-          {selectedRepo && (branchesLoading || branches.length > 1) && (
-            <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
+        {/* GitHub: Repo + Branch selectors */}
+        {activePlatform === 'github' && (
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            {/* Repo selector */}
+            <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
-                Branch
+                Repository
               </span>
-              <div style={{ position: 'relative' }}>
-                <select
-                  value={selectedBranch}
-                  disabled={branchesLoading}
-                  onChange={e => {
-                    const b = e.target.value;
-                    setSelectedBranch(b);
-                    chrome.storage.local.set({ selectedBranch: b });
-                  }}
-                  style={{
-                    width: '100%',
-                    backgroundColor: branchesLoading ? 'transparent' : 'var(--bg-input)',
-                    border: `1px solid var(--border-default)`,
-                    borderRadius: 8,
-                    padding: '8px 10px',
-                    color: branchesLoading ? 'transparent' : 'var(--text-primary)',
-                    fontSize: 13,
-                    outline: 'none',
-                    cursor: branchesLoading ? 'default' : 'pointer',
-                    appearance: 'none' as const,
-                    backgroundImage: branchesLoading
-                      ? 'none'
-                      : `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                    backgroundRepeat: 'no-repeat',
-                    backgroundPosition: 'right 8px center',
-                    backgroundSize: '10px 10px',
-                    paddingRight: branchesLoading ? 10 : 26,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    boxSizing: 'border-box',
-                    lineHeight: '1.4',
-                    transition: 'color 0.15s',
-                  }}>
-                  {branches.map(b => (
-                    <option key={b.name} value={b.name}>
-                      {b.name}
-                    </option>
-                  ))}
-                  {branchesLoading && <option value="">—</option>}
-                </select>
-                {/* Skeleton overlay while loading */}
-                {branchesLoading && (
-                  <div
+              <select
+                value={selectedRepo}
+                onChange={e => {
+                  const repo = e.target.value;
+                  setSelectedRepo(repo);
+                  setSelectedBranch('');
+                  setBranches([]);
+                  chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
+                }}
+                style={{
+                  width: '100%',
+                  backgroundColor: 'var(--bg-input)',
+                  border: `1px solid var(--border-default)`,
+                  borderRadius: 8,
+                  padding: '8px 10px',
+                  color: 'var(--text-primary)',
+                  fontSize: 13,
+                  outline: 'none',
+                  cursor: 'pointer',
+                  appearance: 'none' as const,
+                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
+                  backgroundRepeat: 'no-repeat',
+                  backgroundPosition: 'right 8px center',
+                  backgroundSize: '10px 10px',
+                  paddingRight: 26,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                  boxSizing: 'border-box',
+                  lineHeight: '1.4',
+                }}>
+                {repos.map(r => (
+                  <option key={r} value={r}>
+                    {r.split('/')[1] ?? r}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
+            {selectedRepo && (branchesLoading || branches.length > 1) && (
+              <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
+                  Branch
+                </span>
+                <div style={{ position: 'relative' }}>
+                  <select
+                    value={selectedBranch}
+                    disabled={branchesLoading}
+                    onChange={e => {
+                      const b = e.target.value;
+                      setSelectedBranch(b);
+                      chrome.storage.local.set({ selectedBranch: b });
+                    }}
                     style={{
-                      position: 'absolute',
-                      inset: 0,
-                      borderRadius: 7,
-                      background: 'var(--bg-input)',
+                      width: '100%',
+                      backgroundColor: branchesLoading ? 'transparent' : 'var(--bg-input)',
+                      border: `1px solid var(--border-default)`,
+                      borderRadius: 8,
+                      padding: '8px 10px',
+                      color: branchesLoading ? 'transparent' : 'var(--text-primary)',
+                      fontSize: 13,
+                      outline: 'none',
+                      cursor: branchesLoading ? 'default' : 'pointer',
+                      appearance: 'none' as const,
+                      backgroundImage: branchesLoading
+                        ? 'none'
+                        : `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'right 8px center',
+                      backgroundSize: '10px 10px',
+                      paddingRight: branchesLoading ? 10 : 26,
                       overflow: 'hidden',
-                      pointerEvents: 'none',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                      boxSizing: 'border-box',
+                      lineHeight: '1.4',
+                      transition: 'color 0.15s',
                     }}>
+                    {branches.map(b => (
+                      <option key={b.name} value={b.name}>
+                        {b.name}
+                      </option>
+                    ))}
+                    {branchesLoading && <option value="">—</option>}
+                  </select>
+                  {/* Skeleton overlay while loading */}
+                  {branchesLoading && (
                     <div
                       style={{
                         position: 'absolute',
                         inset: 0,
-                        background:
-                          'linear-gradient(90deg, transparent 0%, var(--border-subtle) 50%, transparent 100%)',
-                        backgroundSize: '200% 100%',
-                        animation: 'shimmer 1.2s ease-in-out infinite',
-                      }}
-                    />
-                  </div>
-                )}
+                        borderRadius: 7,
+                        background: 'var(--bg-input)',
+                        overflow: 'hidden',
+                        pointerEvents: 'none',
+                      }}>
+                      <div
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          background:
+                            'linear-gradient(90deg, transparent 0%, var(--border-subtle) 50%, transparent 100%)',
+                          backgroundSize: '200% 100%',
+                          animation: 'shimmer 1.2s ease-in-out infinite',
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* JIRA: Project, Type, Epic selectors */}
+        {activePlatform === 'jira' && (
+          <>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+              <JiraProjectSelect
+                selected={selectedJiraProject}
+                onChange={key => {
+                  setSelectedJiraProject(key);
+                  setSelectedJiraEpic('');
+                  chrome.storage.local.set({ selectedJiraProject: key });
+                }}
+              />
+              <div style={{ flex: '0 0 auto', minWidth: 90 }}>
+                <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
+                  Type
+                </span>
+                <select
+                  value={selectedIssueType}
+                  onChange={e => setSelectedIssueType(e.target.value)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--bg-input)',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: 8,
+                    padding: '8px 10px',
+                    color: 'var(--text-primary)',
+                    fontSize: 13,
+                    outline: 'none',
+                    cursor: 'pointer',
+                    appearance: 'none' as const,
+                    boxSizing: 'border-box',
+                    lineHeight: '1.4',
+                  }}>
+                  {jiraIssueTypes.map(t => (
+                    <option key={t.id} value={t.id}>
+                      {t.name}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
-          )}
-        </div>
+            {selectedJiraProject && (
+              <div style={{ marginBottom: 14 }}>
+                <JiraEpicSelect
+                  projectKey={selectedJiraProject}
+                  selected={selectedJiraEpic}
+                  onChange={setSelectedJiraEpic}
+                />
+              </div>
+            )}
+          </>
+        )}
 
         {/* Description */}
         <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
@@ -717,8 +875,8 @@ export default function CreateIssueView({
           }}
         />
 
-        {/* Labels & Assignee */}
-        {selectedRepo && (
+        {/* Labels & Assignee — GitHub only */}
+        {activePlatform === 'github' && selectedRepo && (
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
             <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
             <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
@@ -885,18 +1043,32 @@ export default function CreateIssueView({
         {/* Submit button */}
         <button
           onClick={() => void handleSubmit()}
-          disabled={submitting || !selectedRepo}
+          disabled={
+            submitting ||
+            (activePlatform === 'github' && !selectedRepo) ||
+            (activePlatform === 'jira' && !selectedJiraProject)
+          }
           style={{
             width: '100%',
             marginTop: 16,
-            background: submitting || !selectedRepo ? 'var(--accent-gradient-disabled)' : 'var(--accent-gradient)',
+            background:
+              submitting ||
+              (activePlatform === 'github' && !selectedRepo) ||
+              (activePlatform === 'jira' && !selectedJiraProject)
+                ? 'var(--accent-gradient-disabled)'
+                : 'var(--accent-gradient)',
             border: 'none',
             borderRadius: 10,
             padding: '13px',
             color: 'var(--text-on-accent)',
             fontSize: 15,
             fontWeight: 500,
-            cursor: submitting || !selectedRepo ? 'not-allowed' : 'pointer',
+            cursor:
+              submitting ||
+              (activePlatform === 'github' && !selectedRepo) ||
+              (activePlatform === 'jira' && !selectedJiraProject)
+                ? 'not-allowed'
+                : 'pointer',
             textAlign: 'center' as const,
             transition: 'all 0.15s',
           }}>
@@ -904,7 +1076,7 @@ export default function CreateIssueView({
             'Submitting...'
           ) : (
             <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              Submit Issue
+              {activePlatform === 'jira' ? 'Create Ticket' : 'Submit Issue'}
               <span
                 style={{
                   fontSize: 11,
@@ -921,8 +1093,8 @@ export default function CreateIssueView({
           )}
         </button>
 
-        {/* Auto-fix toggle — only show when repo has both secret AND workflow set up */}
-        {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
+        {/* Auto-fix toggle — GitHub only, only show when repo has both secret AND workflow set up */}
+        {activePlatform === 'github' && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
           <label
             style={{
               display: 'flex',

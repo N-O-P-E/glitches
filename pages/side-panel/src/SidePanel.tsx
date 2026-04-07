@@ -23,6 +23,8 @@ export default function SidePanel() {
   const [recordingData, setRecordingData] = useState<RecordingCompleteMessage['payload'] | null>(null);
   const [videoUploadStatus, setVideoUploadStatus] = useState<VideoUploadStatus | null>(null);
   const isRecordingRef = useRef(false);
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [jiraConnected, setJiraConnected] = useState(false);
 
   const openWizard = (chapter: 1 | 2) => {
     setWizardChapter(chapter);
@@ -34,6 +36,15 @@ export default function SidePanel() {
       if (!response?.connected) openWizard(1);
     });
   }, []);
+
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
+      if (res) setGithubConnected(res.connected);
+    });
+    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
+      if (res) setJiraConnected(res.connected);
+    });
+  }, [view, refreshKey]);
 
   // Listen for messages from content-UI
   useEffect(() => {
@@ -179,6 +190,8 @@ export default function SidePanel() {
             recordingData={recordingData}
             videoUploadStatus={videoUploadStatus}
             onOpenWizard={openWizard}
+            githubConnected={githubConnected}
+            jiraConnected={jiraConnected}
             onBack={() => {
               setView('home');
               setCaptureData(null);
