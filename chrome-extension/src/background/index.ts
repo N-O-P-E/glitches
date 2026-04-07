@@ -1,4 +1,15 @@
 import 'webextension-polyfill';
+import {
+  handleValidateJiraLicense,
+  handleValidateJiraToken,
+  handleRemoveJiraToken,
+  handleCheckJiraStatus,
+  handleFetchJiraProjects,
+  handleFetchJiraEpics,
+  handleFetchJiraIssueTypes,
+  handleCreateJiraEpic,
+  handleCreateJiraIssue,
+} from './jira.js';
 import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
@@ -184,6 +195,42 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'UPLOAD_VIDEO_ATTACHMENT') {
       handleUploadVideoAttachment(message as unknown as UploadVideoAttachmentMessage, sendResponse);
+      return true;
+    }
+    if (message.type === 'VALIDATE_JIRA_LICENSE') {
+      handleValidateJiraLicense(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'VALIDATE_JIRA_TOKEN') {
+      handleValidateJiraToken(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'REMOVE_JIRA_TOKEN') {
+      handleRemoveJiraToken(sendResponse);
+      return true;
+    }
+    if (message.type === 'CHECK_JIRA_STATUS') {
+      handleCheckJiraStatus(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_PROJECTS') {
+      handleFetchJiraProjects(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_EPICS') {
+      handleFetchJiraEpics(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_ISSUE_TYPES') {
+      handleFetchJiraIssueTypes(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'CREATE_JIRA_EPIC') {
+      handleCreateJiraEpic(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'CREATE_JIRA_ISSUE') {
+      handleCreateJiraIssue(message, sendResponse);
       return true;
     }
     return false;
