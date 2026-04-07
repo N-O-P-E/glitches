@@ -1,3 +1,5 @@
+import type { JiraMessage } from './jira-types.js';
+
 export interface Region {
   x: number;
   y: number;
@@ -298,7 +300,8 @@ export type ExtensionMessage =
   | StopRecordingMessage
   | RecordingCompleteMessage
   | RecordingStatusMessage
-  | OffscreenReadyMessage;
+  | OffscreenReadyMessage
+  | JiraMessage;
 
 export interface MessageResponse {
   success: boolean;
