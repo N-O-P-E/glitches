@@ -441,16 +441,18 @@ export default function HomeView({
       onVideoUploadUpdate?.({ status: 'uploading' });
 
       try {
+        // Always convert blob to data URL for JIRA attachment upload
+        const videoDataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = () => reject(new Error('Failed to read video blob'));
+          reader.readAsDataURL(blob);
+        });
+
         const { githubPat } = await chrome.storage.local.get('githubPat');
         const { selectedRepo } = await chrome.storage.local.get('selectedRepo');
         if (!githubPat || !selectedRepo) {
-          // GitHub not configured (JIRA-only) — convert blob to base64 data URL for direct attachment upload
-          const videoDataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onloadend = () => resolve(reader.result as string);
-            reader.onerror = () => reject(new Error('Failed to read video blob'));
-            reader.readAsDataURL(blob);
-          });
+          // GitHub not configured (JIRA-only) — just use the data URL
           onVideoUploadUpdate?.({ status: 'success', videoDataUrl });
           return;
         }
@@ -478,7 +480,8 @@ export default function HomeView({
           console.log('[VIR] Video uploaded via release assets:', videoUrl);
         }
 
-        onVideoUploadUpdate?.({ status: 'success', videoUrl });
+        // Provide both: videoUrl for GitHub issues, videoDataUrl for JIRA attachment
+        onVideoUploadUpdate?.({ status: 'success', videoUrl, videoDataUrl });
       } catch (err) {
         console.error('[VIR] Video upload failed:', err);
         onVideoUploadUpdate?.({ status: 'error', error: err instanceof Error ? err.message : 'Upload failed' });
@@ -501,7 +504,7 @@ export default function HomeView({
     try {
       // Call getDisplayMedia directly from the side panel — proper previews, no offscreen doc needed
       const displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
+        video: true,
         audio: true,
         selfBrowserSurface: 'exclude',
       } as DisplayMediaStreamOptions);
