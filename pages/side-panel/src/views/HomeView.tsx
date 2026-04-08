@@ -438,7 +438,11 @@ export default function HomeView({
       try {
         const { githubPat } = await chrome.storage.local.get('githubPat');
         const { selectedRepo } = await chrome.storage.local.get('selectedRepo');
-        if (!githubPat || !selectedRepo) throw new Error('Not configured');
+        if (!githubPat || !selectedRepo) {
+          // GitHub not configured (JIRA-only) — skip video upload, proceed without URL
+          onVideoUploadUpdate?.({ status: 'success' });
+          return;
+        }
 
         const [owner, repo] = selectedRepo.split('/');
         const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
