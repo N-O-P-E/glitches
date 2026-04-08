@@ -62,7 +62,7 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
         const jql = encodeURIComponent(
           `project = ${projectKey} AND issuetype = Epic AND statusCategory != Done ORDER BY summary ASC`,
         );
-        const res = await fetch(`${baseUrl}/rest/api/2/search?jql=${jql}&fields=summary,issuetype&maxResults=200`, {
+        const res = await fetch(`${baseUrl}/rest/api/3/search/jql?jql=${jql}&fields=summary,issuetype&maxResults=200`, {
           headers,
         });
 
@@ -90,7 +90,7 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
         // Fallback: fetch all issues and filter by issuetype
         const allJql = encodeURIComponent(`project = ${projectKey} AND statusCategory != Done ORDER BY created DESC`);
         const allRes = await fetch(
-          `${baseUrl}/rest/api/2/search?jql=${allJql}&fields=summary,issuetype&maxResults=200`,
+          `${baseUrl}/rest/api/3/search/jql?jql=${allJql}&fields=summary,issuetype&maxResults=200`,
           { headers },
         );
 
