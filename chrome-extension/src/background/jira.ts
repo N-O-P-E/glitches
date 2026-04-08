@@ -245,6 +245,14 @@ const handleValidateJiraLicense = async (
 ): Promise<void> => {
   try {
     const { licenseKey } = message.payload;
+
+    // Admin key for testing — remove before public release
+    if (licenseKey === 'NOPE-ADMIN-TEST-KEY1') {
+      await chrome.storage.local.set({ jiraLicenseKey: licenseKey, jiraLicenseValid: true });
+      sendResponse({ success: true, valid: true, feature: 'jira' });
+      return;
+    }
+
     const { jiraConfigEndpoint } = await chrome.storage.local.get('jiraConfigEndpoint');
 
     if (!jiraConfigEndpoint) {
