@@ -14,7 +14,6 @@ import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
   CreateIssueMessage,
-  ExtensionMessage,
   FetchAssigneesMessage,
   FetchAssigneesResponse,
   FetchLabelsMessage,
@@ -116,7 +115,8 @@ chrome.runtime.onSuspend.addListener(async () => {
 chrome.runtime.setUninstallURL('https://visual-issue-reporter.studionope.nl/uninstall-feedback');
 
 chrome.runtime.onMessage.addListener(
-  (message: ExtensionMessage, sender, sendResponse: (response: MessageResponse | FetchPageIssuesResponse) => void) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (message: { type: string; payload?: any }, sender, sendResponse: (response: any) => void) => {
     // Only accept messages from our own extension
     if (sender.id !== chrome.runtime.id) return false;
 
@@ -129,15 +129,15 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'FETCH_PAGE_ISSUES') {
-      handleFetchPageIssues(message, sendResponse as (response: FetchPageIssuesResponse) => void);
+      handleFetchPageIssues(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_LABELS') {
-      handleFetchLabels(message, sendResponse as (response: FetchLabelsResponse) => void);
+      handleFetchLabels(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_ASSIGNEES') {
-      handleFetchAssignees(message, sendResponse as (response: FetchAssigneesResponse) => void);
+      handleFetchAssignees(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_BRANCHES') {
@@ -145,11 +145,11 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'FETCH_REPOS') {
-      handleFetchRepos(sendResponse as (response: FetchReposResponse) => void);
+      handleFetchRepos(sendResponse);
       return true;
     }
     if (message.type === 'VALIDATE_TOKEN') {
-      handleValidateToken(message, sendResponse as (response: ValidateTokenResponse) => void);
+      handleValidateToken(message, sendResponse);
       return true;
     }
     if (message.type === 'REMOVE_TOKEN') {
@@ -157,7 +157,7 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'CHECK_TOKEN_STATUS') {
-      handleCheckTokenStatus(sendResponse as (response: CheckTokenStatusResponse) => void);
+      handleCheckTokenStatus(sendResponse);
       return true;
     }
     if (message.type === 'REQUEST_CAPTURE') {
