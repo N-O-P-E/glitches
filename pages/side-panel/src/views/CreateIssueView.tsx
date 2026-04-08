@@ -195,27 +195,7 @@ export default function CreateIssueView({
           }
         }
 
-        // Fallback: use createmeta to get priority field for this project + issue type
-        // This is the most reliable way to get project-specific priorities
-        const metaRes = await fetch(
-          `${baseUrl}/rest/api/2/issue/createmeta?projectKeys=${selectedJiraProject}&expand=projects.issuetypes.fields`,
-          { headers },
-        );
-        if (metaRes.ok) {
-          const metaData = await metaRes.json();
-          const project = metaData.projects?.[0];
-          const issueType = project?.issuetypes?.[0];
-          const priorityField = issueType?.fields?.priority;
-          if (priorityField?.allowedValues?.length > 0) {
-            setJiraPriorities(
-              priorityField.allowedValues.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })),
-            );
-            setSelectedJiraPriority('');
-            return;
-          }
-        }
-
-        // Last fallback: global priorities
+        // Fallback: global priorities
         const globalRes = await fetch(`${baseUrl}/rest/api/3/priority`, { headers });
         if (globalRes.ok) {
           const data = await globalRes.json();

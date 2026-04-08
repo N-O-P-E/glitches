@@ -469,7 +469,7 @@ const handleFetchJiraEpics = async (
     const jql = encodeURIComponent(
       `project = ${projectKey} AND issuetype = Epic AND statusCategory != Done ORDER BY summary ASC`,
     );
-    const jqlRes = await jiraFetch(`/rest/api/2/search?jql=${jql}&fields=summary&maxResults=200`);
+    const jqlRes = await jiraFetch(`/rest/api/3/search/jql?jql=${jql}&fields=summary&maxResults=200`);
     if (jqlRes.ok) {
       const data = (await jqlRes.json()) as {
         issues?: Array<{ id: string; key: string; fields: { summary: string } }>;
@@ -484,7 +484,7 @@ const handleFetchJiraEpics = async (
 
     // Strategy 3: fetch all issues, log types, filter for epics
     const allJql = encodeURIComponent(`project = ${projectKey} AND statusCategory != Done ORDER BY created DESC`);
-    const allRes = await jiraFetch(`/rest/api/2/search?jql=${allJql}&fields=summary,issuetype&maxResults=200`);
+    const allRes = await jiraFetch(`/rest/api/3/search/jql?jql=${allJql}&fields=summary,issuetype&maxResults=200`);
     if (allRes.ok) {
       const allData = (await allRes.json()) as {
         issues?: Array<{
@@ -619,19 +619,15 @@ const handleCreateJiraEpic = async (
   try {
     const { projectKey, epicName } = message.payload;
 
-    // Find the Epic issue type id via createmeta
-    const metaRes = await jiraFetch(
-      `/rest/api/3/issue/createmeta?projectKeys=${projectKey}&issuetypeNames=Epic&expand=projects.issuetypes`,
-    );
-    if (!metaRes.ok) {
-      const text = await metaRes.text();
-      sendResponse({ success: false, error: `Failed to get issue createmeta: ${metaRes.status} ${text}` });
+    // Find the Epic issue type id via project statuses endpoint
+    const typesRes = await jiraFetch(`/rest/api/3/project/${projectKey}/statuses`);
+    if (!typesRes.ok) {
+      const text = await typesRes.text();
+      sendResponse({ success: false, error: `Failed to get issue types: ${typesRes.status} ${text}` });
       return;
     }
-    const meta = (await metaRes.json()) as {
-      projects?: Array<{ issuetypes?: Array<{ id: string; name: string }> }>;
-    };
-    const epicType = meta.projects?.[0]?.issuetypes?.find(t => t.name === 'Epic');
+    const types = (await typesRes.json()) as Array<{ id: string; name: string }>;
+    const epicType = types.find(t => t.name.toLowerCase() === 'epic');
     if (!epicType) {
       sendResponse({ success: false, error: 'Epic issue type not found in this project.' });
       return;
