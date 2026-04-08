@@ -801,15 +801,17 @@ export default function CreateIssueView({
         {/* JIRA: Project, Type, Epic selectors */}
         {activePlatform === 'jira' && (
           <>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-              <JiraProjectSelect
-                selected={selectedJiraProject}
-                onChange={key => {
-                  setSelectedJiraProject(key);
-                  setSelectedJiraEpic('');
-                  chrome.storage.local.set({ selectedJiraProject: key });
-                }}
-              />
+            <div style={{ display: 'flex', gap: 8, marginBottom: 14, overflow: 'visible', position: 'relative' }}>
+              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                <JiraProjectSelect
+                  selected={selectedJiraProject}
+                  onChange={key => {
+                    setSelectedJiraProject(key);
+                    setSelectedJiraEpic('');
+                    chrome.storage.local.set({ selectedJiraProject: key });
+                  }}
+                />
+              </div>
               <div style={{ flex: '0 0 auto', minWidth: 90 }}>
                 <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
                   Type

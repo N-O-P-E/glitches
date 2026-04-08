@@ -141,14 +141,16 @@ export default function SearchableSelect({
             position: 'absolute',
             top: '100%',
             left: 0,
-            right: 0,
+            minWidth: '100%',
+            width: 'max-content',
+            maxWidth: 320,
             marginTop: 4,
             backgroundColor: 'var(--bg-secondary, #1e293b)',
             border: '1px solid var(--border-default)',
             borderRadius: 8,
             maxHeight: 200,
             overflowY: 'auto',
-            zIndex: 100,
+            zIndex: 9999,
             boxShadow: '0 4px 12px var(--shadow-dropdown, rgba(0,0,0,0.4))',
           }}>
           {filtered.length === 0 ? (
