@@ -165,18 +165,68 @@ export default function CreateIssueView({
   }, [selectedJiraProject]);
 
   // Fetch JIRA priorities on mount
-  // Fetch priorities when project changes (project-specific)
+  // Fetch priorities directly when project changes (project-specific)
   useEffect(() => {
     if (!selectedJiraProject) return;
-    chrome.runtime.sendMessage(
-      { type: 'FETCH_JIRA_PRIORITIES', payload: { projectKey: selectedJiraProject } },
-      (res: { success?: boolean; priorities?: Array<{ id: string; name: string }> } | undefined) => {
-        if (res?.success && res.priorities) {
-          setJiraPriorities(res.priorities);
+    const fetchPriorities = async () => {
+      try {
+        const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
+          'jiraDomain',
+          'jiraEmail',
+          'jiraToken',
+        ]);
+        if (!jiraDomain || !jiraEmail || !jiraToken) return;
+
+        const auth = btoa(`${jiraEmail}:${jiraToken}`);
+        const headers = { Authorization: `Basic ${auth}`, Accept: 'application/json' };
+        const baseUrl = `https://${jiraDomain}`;
+
+        // Try project-specific priorities
+        const schemeRes = await fetch(
+          `${baseUrl}/rest/api/3/priority/search?projectKeys=${selectedJiraProject}&maxResults=50`,
+          { headers },
+        );
+        if (schemeRes.ok) {
+          const schemeData = await schemeRes.json();
+          if (schemeData.values?.length > 0) {
+            setJiraPriorities(schemeData.values.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })));
+            setSelectedJiraPriority('');
+            return;
+          }
+        }
+
+        // Fallback: use createmeta to get priority field for this project + issue type
+        // This is the most reliable way to get project-specific priorities
+        const metaRes = await fetch(
+          `${baseUrl}/rest/api/2/issue/createmeta?projectKeys=${selectedJiraProject}&expand=projects.issuetypes.fields`,
+          { headers },
+        );
+        if (metaRes.ok) {
+          const metaData = await metaRes.json();
+          const project = metaData.projects?.[0];
+          const issueType = project?.issuetypes?.[0];
+          const priorityField = issueType?.fields?.priority;
+          if (priorityField?.allowedValues?.length > 0) {
+            setJiraPriorities(
+              priorityField.allowedValues.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })),
+            );
+            setSelectedJiraPriority('');
+            return;
+          }
+        }
+
+        // Last fallback: global priorities
+        const globalRes = await fetch(`${baseUrl}/rest/api/3/priority`, { headers });
+        if (globalRes.ok) {
+          const data = await globalRes.json();
+          setJiraPriorities(data.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })));
           setSelectedJiraPriority('');
         }
-      },
-    );
+      } catch (err) {
+        console.error('[VIR] Priority fetch error:', err);
+      }
+    };
+    void fetchPriorities();
   }, [selectedJiraProject]);
 
   // Fetch branches when repo changes
