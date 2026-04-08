@@ -7,6 +7,7 @@ import type { PageIssue, RecordingCompleteMessage } from '@extension/shared';
 interface VideoUploadStatus {
   status: 'uploading' | 'success' | 'error';
   videoUrl?: string;
+  videoDataUrl?: string;
   error?: string;
 }
 
@@ -439,8 +440,14 @@ export default function HomeView({
         const { githubPat } = await chrome.storage.local.get('githubPat');
         const { selectedRepo } = await chrome.storage.local.get('selectedRepo');
         if (!githubPat || !selectedRepo) {
-          // GitHub not configured (JIRA-only) — skip video upload, proceed without URL
-          onVideoUploadUpdate?.({ status: 'success' });
+          // GitHub not configured (JIRA-only) — convert blob to base64 data URL for direct attachment upload
+          const videoDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result as string);
+            reader.onerror = () => reject(new Error('Failed to read video blob'));
+            reader.readAsDataURL(blob);
+          });
+          onVideoUploadUpdate?.({ status: 'success', videoDataUrl });
           return;
         }
 

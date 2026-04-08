@@ -9,6 +9,7 @@ import type { VideoUploadStatus } from './views/HomeView';
 import type { BrowserMetadata, CaptureCompleteMessage, RecordingCompleteMessage } from '@extension/shared';
 
 type View = 'home' | 'setup' | 'create-issue';
+type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
 export default function SidePanel() {
   const [view, setView] = useState<View>('home');
@@ -20,7 +21,7 @@ export default function SidePanel() {
   const [refreshKey, setRefreshKey] = useState(0);
   const { theme, changeTheme, availableThemes, tryActivateCode } = useTheme();
   const online = useOnlineStatus();
-  const [recordingData, setRecordingData] = useState<RecordingCompleteMessage['payload'] | null>(null);
+  const [recordingData, setRecordingData] = useState<RecordingData | null>(null);
   const [videoUploadStatus, setVideoUploadStatus] = useState<VideoUploadStatus | null>(null);
   const isRecordingRef = useRef(false);
   const [githubConnected, setGithubConnected] = useState(false);
@@ -121,9 +122,11 @@ export default function SidePanel() {
 
   const handleVideoUploadUpdate = useCallback((status: VideoUploadStatus) => {
     setVideoUploadStatus(status);
-    // When upload succeeds, update recordingData with the videoUrl
-    if (status.status === 'success' && status.videoUrl) {
-      setRecordingData(prev => (prev ? { ...prev, videoUrl: status.videoUrl } : prev));
+    // When upload succeeds, update recordingData with the videoUrl and/or videoDataUrl
+    if (status.status === 'success') {
+      setRecordingData(prev =>
+        prev ? { ...prev, videoUrl: status.videoUrl, videoDataUrl: status.videoDataUrl } : prev,
+      );
     }
   }, []);
 

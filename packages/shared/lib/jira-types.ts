@@ -124,6 +124,7 @@ export interface CreateJiraIssueMessage {
     htmlSnippet?: string;
     browserMetadata?: BrowserMetadata;
     videoUrl?: string;
+    videoDataUrl?: string;
     videoDurationMs?: number;
   };
 }

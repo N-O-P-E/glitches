@@ -505,7 +505,7 @@ const handleCreateJiraIssue = async (
   sendResponse: (response: CreateJiraIssueResponse) => void,
 ): Promise<void> => {
   try {
-    const { projectKey, issueTypeId, epicKey, summary, annotatedScreenshotDataUrl } = message.payload;
+    const { projectKey, issueTypeId, epicKey, summary, annotatedScreenshotDataUrl, videoDataUrl } = message.payload;
 
     const adfBody = buildAdfBody(message.payload);
 
@@ -537,27 +537,47 @@ const handleCreateJiraIssue = async (
     const issueUrl = `https://${jiraDomain as string}/browse/${created.key}`;
 
     // --- Attach screenshot ---
+    const { jiraEmail, jiraToken } = await chrome.storage.local.get(['jiraEmail', 'jiraToken']);
+    const credentials = btoa(`${jiraEmail as string}:${jiraToken as string}`);
+    const attachmentUrl = `https://${jiraDomain as string}/rest/api/3/issue/${created.key}/attachments`;
+    const attachmentHeaders = {
+      Authorization: `Basic ${credentials}`,
+      Accept: 'application/json',
+      'X-Atlassian-Token': 'no-check',
+    };
+
     try {
       const screenshotBlob = dataUrlToBlob(annotatedScreenshotDataUrl);
       const formData = new FormData();
       formData.append('file', screenshotBlob, `screenshot-${created.key}.jpg`);
 
-      const { jiraEmail, jiraToken } = await chrome.storage.local.get(['jiraEmail', 'jiraToken']);
-      const credentials = btoa(`${jiraEmail as string}:${jiraToken as string}`);
-
       // Must NOT set Content-Type — browser sets it with the correct multipart boundary
-      await fetch(`https://${jiraDomain as string}/rest/api/3/issue/${created.key}/attachments`, {
+      await fetch(attachmentUrl, {
         method: 'POST',
-        headers: {
-          Authorization: `Basic ${credentials}`,
-          Accept: 'application/json',
-          'X-Atlassian-Token': 'no-check',
-        },
+        headers: attachmentHeaders,
         body: formData,
       });
       // Attachment errors are non-fatal — issue is already created
     } catch {
       // Attachment upload failed — issue still created, continue
+    }
+
+    // --- Attach video ---
+    if (videoDataUrl) {
+      try {
+        const videoBlob = dataUrlToBlob(videoDataUrl);
+        const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
+        const videoFormData = new FormData();
+        videoFormData.append('file', videoBlob, `recording-${created.key}.${ext}`);
+
+        await fetch(attachmentUrl, {
+          method: 'POST',
+          headers: attachmentHeaders,
+          body: videoFormData,
+        });
+      } catch {
+        // Video attachment upload failed — issue still created, continue
+      }
     }
 
     sendResponse({ success: true, issueUrl, issueKey: created.key });
