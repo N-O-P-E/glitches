@@ -29,6 +29,7 @@ interface CreateIssueViewProps {
   videoUploadStatus?: VideoUploadStatus | null;
   onBack: () => void;
   onSuccess: () => void;
+  onDismissOverlay?: () => void;
   onOpenWizard?: (chapter: 1 | 2) => void;
   githubConnected?: boolean;
   jiraConnected?: boolean;
@@ -52,6 +53,7 @@ export default function CreateIssueView({
   videoUploadStatus,
   onBack,
   onSuccess,
+  onDismissOverlay,
   onOpenWizard,
   githubConnected,
   jiraConnected,
@@ -475,10 +477,8 @@ export default function CreateIssueView({
 
       if (finalUrl) {
         setSuccessUrl(finalUrl);
-        // Dismiss the overlay immediately on success
-        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-          if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-        });
+        // Dismiss the overlay on the page — suppress the TOOL_SWITCHED reset in SidePanel
+        onDismissOverlay?.();
       }
       if (errors.length > 0 && !finalUrl) {
         setError(errors.join('; '));

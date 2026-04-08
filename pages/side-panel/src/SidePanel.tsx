@@ -12,6 +12,7 @@ type View = 'home' | 'setup' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
 export default function SidePanel() {
+  const suppressOverlayResetRef = useRef(false);
   const [view, setView] = useState<View>('home');
   const [captureData, setCaptureData] = useState<CaptureCompleteMessage['payload'] | null>(null);
   const [browserMetadata, setBrowserMetadata] = useState<BrowserMetadata | null>(null);
@@ -71,7 +72,12 @@ export default function SidePanel() {
         setBrowserMetadata(message.payload as unknown as BrowserMetadata);
       }
       // When overlay is closed (dismissed without submitting), go back to home
+      // But ignore if we dismissed it ourselves after a successful submit
       if (message.type === 'TOOL_SWITCHED' && (message as { payload?: { tool: string } }).payload?.tool === '') {
+        if (suppressOverlayResetRef.current) {
+          suppressOverlayResetRef.current = false;
+          return;
+        }
         setView('home');
         setCaptureData(null);
         setRecordingData(null);
@@ -208,6 +214,13 @@ export default function SidePanel() {
               setRecordingData(null);
               setVideoUploadStatus(null);
               // Dismiss the overlay on the page
+              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+              });
+            }}
+            onDismissOverlay={() => {
+              // Dismiss overlay but suppress the TOOL_SWITCHED reset so success screen stays
+              suppressOverlayResetRef.current = true;
               chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
                 if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
               });
