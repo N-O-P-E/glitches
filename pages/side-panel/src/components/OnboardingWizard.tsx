@@ -468,7 +468,7 @@ const OnboardingWizard = ({ open, chapter, onClose }: OnboardingWizardProps) => 
               <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.6 }}>
                 Report visual issues directly from any website.
                 <br />
-                Let&apos;s get you connected in 2 minutes.
+                Connect GitHub, JIRA, or both to get started.
               </p>
             </div>
             <button
@@ -615,6 +615,23 @@ const OnboardingWizard = ({ open, chapter, onClose }: OnboardingWizardProps) => 
               </div>
             )}
             {patStatus === 'error' && <div style={{ color: 'var(--status-error)', fontSize: 13 }}>{patError}</div>}
+            <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: 12 }}>
+              Only need JIRA?{' '}
+              <button
+                onClick={onClose}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--accent-link)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  padding: 0,
+                  textDecoration: 'underline',
+                }}>
+                Skip to Settings
+              </button>{' '}
+              to connect JIRA instead.
+            </p>
           </div>
         );
 
