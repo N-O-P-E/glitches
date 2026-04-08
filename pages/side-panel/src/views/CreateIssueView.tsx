@@ -88,6 +88,8 @@ export default function CreateIssueView({
   const [selectedIssueType, setSelectedIssueType] = useState('');
   const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
   const [selectedJiraAssignee, setSelectedJiraAssignee] = useState('');
+  const [jiraPriorities, setJiraPriorities] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedJiraPriority, setSelectedJiraPriority] = useState('');
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
@@ -165,6 +167,19 @@ export default function CreateIssueView({
       },
     );
   }, [selectedJiraProject]);
+
+  // Fetch JIRA priorities on mount
+  useEffect(() => {
+    if (!jiraConnected) return;
+    chrome.runtime.sendMessage(
+      { type: 'FETCH_JIRA_PRIORITIES' },
+      (res: { success?: boolean; priorities?: Array<{ id: string; name: string }> } | undefined) => {
+        if (res?.success && res.priorities) {
+          setJiraPriorities(res.priorities);
+        }
+      },
+    );
+  }, [jiraConnected]);
 
   // Fetch branches when repo changes
   useEffect(() => {
@@ -364,6 +379,7 @@ export default function CreateIssueView({
                 issueTypeId: selectedIssueType,
                 epicKey: selectedJiraEpic || undefined,
                 assigneeAccountId: selectedJiraAssignee || undefined,
+                priorityId: selectedJiraPriority || undefined,
                 summary: jiraTitle || description.slice(0, 80),
                 description,
                 screenshotDataUrl: data.screenshotDataUrl,
@@ -962,17 +978,28 @@ export default function CreateIssueView({
               </div>
             )}
             {selectedJiraProject && (
-              <div style={{ marginBottom: 14 }}>
-                <SearchableSelect
-                  label="Assignee"
-                  value={selectedJiraAssignee}
-                  onChange={setSelectedJiraAssignee}
-                  options={[
-                    { value: '', label: 'Unassigned' },
-                    ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
-                  ]}
-                  placeholder="Unassigned"
-                />
+              <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <SearchableSelect
+                    label="Assignee"
+                    value={selectedJiraAssignee}
+                    onChange={setSelectedJiraAssignee}
+                    options={[
+                      { value: '', label: 'Unassigned' },
+                      ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                    ]}
+                    placeholder="Unassigned"
+                  />
+                </div>
+                <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                  <SearchableSelect
+                    label="Priority"
+                    value={selectedJiraPriority}
+                    onChange={setSelectedJiraPriority}
+                    options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
+                    placeholder="Default"
+                  />
+                </div>
               </div>
             )}
           </>

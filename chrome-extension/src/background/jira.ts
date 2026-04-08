@@ -10,6 +10,8 @@ import type {
   FetchJiraEpicsResponse,
   FetchJiraIssueTypesMessage,
   FetchJiraIssueTypesResponse,
+  FetchJiraPrioritiesMessage,
+  FetchJiraPrioritiesResponse,
   FetchJiraProjectsResponse,
   JiraEpic,
   JiraIssueType,
@@ -389,7 +391,7 @@ const handleFetchJiraProjects = async (sendResponse: (response: FetchJiraProject
   }
 };
 
-/** Fetch unresolved epics for a project via JQL */
+/** Fetch unresolved epics for a project — tries direct JQL first, then broad fetch + filter */
 const handleFetchJiraEpics = async (
   message: FetchJiraEpicsMessage,
   sendResponse: (response: FetchJiraEpicsResponse) => void,
@@ -397,44 +399,72 @@ const handleFetchJiraEpics = async (
   try {
     const { projectKey } = message.payload;
 
-    // Fetch all non-done issues from the project with issuetype info, then filter for epics client-side
-    const jql = encodeURIComponent(`project = ${projectKey} AND statusCategory != Done ORDER BY summary ASC`);
-    const res = await jiraFetch(`/rest/api/3/search?jql=${jql}&fields=summary,issuetype&maxResults=200`);
+    // Try direct Epic JQL using API v2 (more compatible with older/team-managed projects)
+    const directJql = encodeURIComponent(
+      `project = ${projectKey} AND type = Epic AND statusCategory != Done ORDER BY summary ASC`,
+    );
+    const directRes = await jiraFetch(`/rest/api/2/search?jql=${directJql}&fields=summary&maxResults=200`);
 
-    if (!res.ok) {
-      const text = await res.text();
-      console.warn('[VIR] Epic fetch failed:', res.status, text.slice(0, 300));
-      sendResponse({ success: false, error: `Failed to fetch epics: ${res.status}` });
+    if (directRes.ok) {
+      const directData = (await directRes.json()) as {
+        issues?: Array<{ id: string; key: string; fields: { summary: string } }>;
+      };
+      const directEpics = (directData.issues ?? []).map(i => ({ id: i.id, key: i.key, summary: i.fields.summary }));
+      console.log(`[VIR] Direct epic query: found ${directEpics.length} epics in ${projectKey}`);
+      if (directEpics.length > 0) {
+        sendResponse({ success: true, epics: directEpics });
+        return;
+      }
+    } else {
+      const errText = await directRes.text();
+      console.warn(`[VIR] Direct epic query failed (${directRes.status}):`, errText.slice(0, 200));
+    }
+
+    // Fallback: fetch all issues and filter by issuetype
+    const allJql = encodeURIComponent(`project = ${projectKey} AND statusCategory != Done ORDER BY summary ASC`);
+    const allRes = await jiraFetch(`/rest/api/2/search?jql=${allJql}&fields=summary,issuetype&maxResults=200`);
+
+    if (!allRes.ok) {
+      const text = await allRes.text();
+      console.warn('[VIR] Broad epic fetch failed:', allRes.status, text.slice(0, 200));
+      sendResponse({ success: true, epics: [] });
       return;
     }
 
-    const data = (await res.json()) as {
+    const allData = (await allRes.json()) as {
       issues?: Array<{
         id: string;
         key: string;
         fields: {
           summary: string;
-          issuetype?: { name: string; hierarchyLevel?: number };
+          issuetype?: { id: string; name: string; hierarchyLevel?: number; subtask?: boolean };
         };
       }>;
     };
 
-    // Filter for epics: match by type name OR hierarchyLevel > 0 (epics are level 1 in next-gen)
-    const epics: JiraEpic[] = (data.issues ?? [])
-      .filter(issue => {
-        const typeName = issue.fields.issuetype?.name?.toLowerCase() ?? '';
-        const level = issue.fields.issuetype?.hierarchyLevel ?? 0;
-        return typeName === 'epic' || level >= 1;
-      })
-      .map(issue => ({
-        id: issue.id,
-        key: issue.key,
-        summary: issue.fields.summary,
-      }));
+    // Log all unique issue types found for debugging
+    const typeMap = new Map<string, { name: string; level?: number }>();
+    for (const issue of allData.issues ?? []) {
+      const t = issue.fields.issuetype;
+      if (t && !typeMap.has(t.id)) typeMap.set(t.id, { name: t.name, level: t.hierarchyLevel });
+    }
+    console.log(`[VIR] Issue types in ${projectKey}:`, JSON.stringify([...typeMap.values()]));
 
-    console.log(`[VIR] Found ${epics.length} epics in ${projectKey} (from ${data.issues?.length ?? 0} total issues)`);
+    // Filter: epic by name (case-insensitive) or hierarchyLevel >= 1
+    const epics: JiraEpic[] = (allData.issues ?? [])
+      .filter(issue => {
+        const t = issue.fields.issuetype;
+        if (!t) return false;
+        const nameMatch = t.name.toLowerCase().includes('epic');
+        const levelMatch = typeof t.hierarchyLevel === 'number' && t.hierarchyLevel >= 1;
+        return nameMatch || levelMatch;
+      })
+      .map(i => ({ id: i.id, key: i.key, summary: i.fields.summary }));
+
+    console.log(`[VIR] Filtered ${epics.length} epics from ${allData.issues?.length ?? 0} issues`);
     sendResponse({ success: true, epics });
   } catch (err) {
+    console.error('[VIR] Epic fetch error:', err);
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch epics.' });
   }
 };
@@ -493,6 +523,25 @@ const handleFetchJiraAssignees = async (
     sendResponse({ success: true, assignees });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch assignees.' });
+  }
+};
+
+/** Fetch available priorities from JIRA */
+const handleFetchJiraPriorities = async (
+  _message: FetchJiraPrioritiesMessage,
+  sendResponse: (response: FetchJiraPrioritiesResponse) => void,
+): Promise<void> => {
+  try {
+    const res = await jiraFetch('/rest/api/3/priority');
+    if (!res.ok) {
+      sendResponse({ success: false, error: `Failed to fetch priorities: ${res.status}` });
+      return;
+    }
+    const data = (await res.json()) as Array<{ id: string; name: string }>;
+    const priorities = data.map(p => ({ id: p.id, name: p.name }));
+    sendResponse({ success: true, priorities });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch priorities.' });
   }
 };
 
@@ -555,8 +604,16 @@ const handleCreateJiraIssue = async (
   sendResponse: (response: CreateJiraIssueResponse) => void,
 ): Promise<void> => {
   try {
-    const { projectKey, issueTypeId, epicKey, assigneeAccountId, summary, annotatedScreenshotDataUrl, videoDataUrl } =
-      message.payload;
+    const {
+      projectKey,
+      issueTypeId,
+      epicKey,
+      assigneeAccountId,
+      priorityId,
+      summary,
+      annotatedScreenshotDataUrl,
+      videoDataUrl,
+    } = message.payload;
 
     const adfBody = buildAdfBody(message.payload);
 
@@ -574,6 +631,10 @@ const handleCreateJiraIssue = async (
 
     if (assigneeAccountId) {
       issueFields.assignee = { accountId: assigneeAccountId };
+    }
+
+    if (priorityId) {
+      issueFields.priority = { id: priorityId };
     }
 
     const createRes = await jiraFetch('/rest/api/3/issue', {
@@ -655,6 +716,7 @@ export {
   handleFetchJiraEpics,
   handleFetchJiraIssueTypes,
   handleFetchJiraAssignees,
+  handleFetchJiraPriorities,
   handleCreateJiraEpic,
   handleCreateJiraIssue,
 };
