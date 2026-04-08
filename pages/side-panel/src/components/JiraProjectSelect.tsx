@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import SearchableSelect from './SearchableSelect';
+import { useState, useEffect, useRef } from 'react';
 import type { JiraProject } from '@extension/shared';
 
 interface JiraProjectSelectProps {
@@ -6,34 +7,18 @@ interface JiraProjectSelectProps {
   onChange: (projectKey: string) => void;
 }
 
-const CHEVRON_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
-
-const selectStyle: React.CSSProperties = {
-  width: '100%',
-  backgroundColor: 'var(--bg-input)',
-  border: '1px solid var(--border-default)',
-  borderRadius: 8,
-  padding: '8px 10px',
-  color: 'var(--text-primary)',
-  fontSize: 13,
-  outline: 'none',
-  cursor: 'pointer',
-  appearance: 'none' as const,
-  backgroundImage: CHEVRON_SVG,
-  backgroundRepeat: 'no-repeat',
-  backgroundPosition: 'right 8px center',
-  backgroundSize: '10px 10px',
-  paddingRight: 26,
-  overflow: 'hidden',
-  textOverflow: 'ellipsis',
-  whiteSpace: 'nowrap',
-  boxSizing: 'border-box',
-  lineHeight: '1.4',
-};
-
 export default function JiraProjectSelect({ selected, onChange }: JiraProjectSelectProps) {
   const [projects, setProjects] = useState<JiraProject[]>([]);
   const [loading, setLoading] = useState(true);
+  // Track whether the parent has provided a meaningful selection via props or storage
+  const initialSelectedRef = useRef(selected);
+
+  useEffect(() => {
+    // Update ref if parent provides a non-empty value later (e.g. from storage)
+    if (selected) {
+      initialSelectedRef.current = selected;
+    }
+  }, [selected]);
 
   useEffect(() => {
     // Load cached projects first
@@ -42,7 +27,8 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
       if (cached && cached.length > 0) {
         setProjects(cached);
         setLoading(false);
-        if (!selected) {
+        // Only auto-select if neither the parent nor storage has set a value
+        if (!initialSelectedRef.current && !selected) {
           onChange(cached[0].key);
         }
       }
@@ -56,7 +42,8 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
           setProjects(response.projects);
           chrome.storage.local.set({ jiraProjectList: response.projects });
           setLoading(false);
-          if (!selected) {
+          // Only auto-select if neither the parent nor storage has set a value
+          if (!initialSelectedRef.current && !selected) {
             onChange(response.projects[0].key);
           }
         } else {
@@ -68,36 +55,19 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const options = projects.map(p => ({
+    value: p.key,
+    label: `${p.name} (${p.key})`,
+  }));
+
   return (
-    <div>
-      <span
-        style={{
-          fontSize: 12,
-          color: 'var(--text-secondary)',
-          marginBottom: 4,
-          display: 'block',
-        }}>
-        Project
-      </span>
-      <select
-        value={selected}
-        disabled={loading && projects.length === 0}
-        onChange={e => onChange(e.target.value)}
-        style={{
-          ...selectStyle,
-          color: loading && projects.length === 0 ? 'var(--text-secondary)' : 'var(--text-primary)',
-          cursor: loading && projects.length === 0 ? 'default' : 'pointer',
-        }}>
-        {loading && projects.length === 0 ? (
-          <option value="">Loading...</option>
-        ) : (
-          projects.map(p => (
-            <option key={p.key} value={p.key}>
-              {p.key} — {p.name}
-            </option>
-          ))
-        )}
-      </select>
-    </div>
+    <SearchableSelect
+      label="Project"
+      value={selected}
+      onChange={onChange}
+      options={options}
+      placeholder="Select a project"
+      loading={loading && projects.length === 0}
+    />
   );
 }
