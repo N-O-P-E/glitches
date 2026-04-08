@@ -309,17 +309,16 @@ export default function HomeView({
     setLoading(true);
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tab?.url) {
-        const response = await chrome.runtime.sendMessage({
-          type: 'FETCH_PAGE_ISSUES',
-          payload: { pageUrl: tab.url },
-        });
-        if (response?.success && response.issues) {
-          setIssues(response.issues as PageIssue[]);
-        }
+      if (!tab?.url) return;
+      const response = await chrome.runtime.sendMessage({
+        type: 'FETCH_PAGE_ISSUES',
+        payload: { pageUrl: tab.url },
+      });
+      if (response?.success && response.issues) {
+        setIssues(response.issues as PageIssue[]);
       }
-    } catch {
-      // Silently fail — issues section will show empty
+    } catch (err) {
+      console.error('[VIR] Failed to fetch page issues:', err);
     } finally {
       setLoading(false);
     }
@@ -331,11 +330,16 @@ export default function HomeView({
 
   // Re-fetch issues when the active tab URL changes or user switches tabs
   useEffect(() => {
-    const onUpdated = (_tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+    const onUpdated = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
       if (changeInfo.url || changeInfo.status === 'complete') {
-        setToolError('');
-        setActiveTool(null);
-        void fetchIssues();
+        // Only respond to updates on the active tab in this window
+        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+          if (tab?.id === tabId) {
+            setToolError('');
+            setActiveTool(null);
+            void fetchIssues();
+          }
+        });
       }
     };
     const onActivated = () => {

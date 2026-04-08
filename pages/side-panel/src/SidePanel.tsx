@@ -178,7 +178,6 @@ export default function SidePanel() {
             browserMetadata={browserMetadata}
             recordingData={recordingData}
             videoUploadStatus={videoUploadStatus}
-            onOpenWizard={openWizard}
             onBack={() => {
               setView('home');
               setCaptureData(null);

@@ -995,9 +995,12 @@ const handleFetchPageIssues = async (
       per_page: 100,
     });
 
-    const filtered = issues.filter(issue => {
-      if (issue.pull_request) return false;
-      if (!issue.title.startsWith('[Visual]')) return false;
+    const visualIssues = issues.filter(issue => !issue.pull_request && issue.title.startsWith('[Visual]'));
+    console.log(
+      `[VIR] Fetching page issues: ${hostname}${pathname} — ${issues.length} total, ${visualIssues.length} visual`,
+    );
+
+    const filtered = visualIssues.filter(issue => {
       const body = issue.body ?? '';
       // **Page:** is written as a markdown link: [url](url)
       // Extract the URL from the markdown link brackets
