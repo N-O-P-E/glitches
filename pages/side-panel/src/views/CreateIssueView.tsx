@@ -169,9 +169,9 @@ export default function CreateIssueView({
   }, [selectedJiraProject]);
 
   // Fetch JIRA priorities on mount
-  // Fetch priorities directly when project changes (project-specific)
+  // Fetch project-specific priorities via createmeta v3 (needs project + issue type)
   useEffect(() => {
-    if (!selectedJiraProject) return;
+    if (!selectedJiraProject || !selectedIssueType) return;
     const fetchPriorities = async () => {
       try {
         const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
@@ -185,15 +185,18 @@ export default function CreateIssueView({
         const headers = { Authorization: `Basic ${auth}`, Accept: 'application/json' };
         const baseUrl = `https://${jiraDomain}`;
 
-        // Try project-specific priorities
-        const schemeRes = await fetch(
-          `${baseUrl}/rest/api/3/priority/search?projectKeys=${selectedJiraProject}&maxResults=50`,
+        // Use createmeta v3 to get allowed priority values for this project + issue type
+        const metaRes = await fetch(
+          `${baseUrl}/rest/api/3/issue/createmeta/${selectedJiraProject}/issuetypes/${selectedIssueType}`,
           { headers },
         );
-        if (schemeRes.ok) {
-          const schemeData = await schemeRes.json();
-          if (schemeData.values?.length > 0) {
-            setJiraPriorities(schemeData.values.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })));
+        if (metaRes.ok) {
+          const metaData = await metaRes.json();
+          const priorityField = metaData.fields?.priority;
+          if (priorityField?.allowedValues?.length > 0) {
+            setJiraPriorities(
+              priorityField.allowedValues.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })),
+            );
             setSelectedJiraPriority('');
             return;
           }
@@ -211,7 +214,7 @@ export default function CreateIssueView({
       }
     };
     void fetchPriorities();
-  }, [selectedJiraProject]);
+  }, [selectedJiraProject, selectedIssueType]);
 
   // Fetch branches when repo changes
   useEffect(() => {
