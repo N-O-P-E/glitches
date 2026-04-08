@@ -1113,31 +1113,37 @@ export default function HomeView({
               </svg>
             </span>
           </button>
-          {jiraConnected && (
-            <button className="settings-row" onClick={() => onOpenSettings('jira')} style={settingsRowStyle}>
-              <span>JIRA</span>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 12, color: selectedJiraProject ? colors.green : colors.textSecondary }}>
-                  {selectedJiraProject || 'No project'}
-                </span>
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                  style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
-                  <path
-                    d="M5.75 9.5L12 15.75L18.25 9.5"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+          <button className="settings-row" onClick={() => onOpenSettings('jira')} style={settingsRowStyle}>
+            <span>JIRA</span>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: jiraConnected
+                    ? selectedJiraProject
+                      ? colors.green
+                      : colors.textSecondary
+                    : colors.textSecondary,
+                }}>
+                {jiraConnected ? selectedJiraProject || 'No project' : 'Not connected'}
               </span>
-            </button>
-          )}
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+                style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
+                <path
+                  d="M5.75 9.5L12 15.75L18.25 9.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          </button>
           <button
             className="settings-row"
             onClick={() => onOpenSettings('autofix')}
