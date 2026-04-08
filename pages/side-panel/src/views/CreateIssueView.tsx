@@ -20,10 +20,12 @@ interface CaptureData {
   browserMetadata?: BrowserMetadata;
 }
 
+type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
+
 interface CreateIssueViewProps {
   captureData: CaptureData | null;
   browserMetadata: BrowserMetadata | null;
-  recordingData?: RecordingCompleteMessage['payload'] | null;
+  recordingData?: RecordingData | null;
   videoUploadStatus?: VideoUploadStatus | null;
   onBack: () => void;
   onSuccess: () => void;
@@ -55,6 +57,7 @@ export default function CreateIssueView({
   jiraConnected,
 }: CreateIssueViewProps) {
   const [description, setDescription] = useState('');
+  const [jiraTitle, setJiraTitle] = useState('');
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [selectedAssignee, setSelectedAssignee] = useState('');
   const [selectedRepo, setSelectedRepo] = useState('');
@@ -268,7 +271,7 @@ export default function CreateIssueView({
                 projectKey: selectedJiraProject,
                 issueTypeId: selectedIssueType,
                 epicKey: selectedJiraEpic || undefined,
-                summary: description,
+                summary: jiraTitle || description.slice(0, 80),
                 description,
                 screenshotDataUrl: data.screenshotDataUrl,
                 annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
@@ -279,6 +282,7 @@ export default function CreateIssueView({
                 htmlSnippet: data.htmlSnippet,
                 browserMetadata: liveBrowserMetadata ?? undefined,
                 videoUrl: recordingData?.videoUrl,
+                videoDataUrl: recordingData?.videoDataUrl,
                 videoDurationMs: recordingData?.durationMs,
               },
             },
@@ -343,6 +347,7 @@ export default function CreateIssueView({
     activePlatform,
     selectedRepo,
     description,
+    jiraTitle,
     selectedLabels,
     selectedAssignee,
     selectedBranch,
@@ -829,6 +834,34 @@ export default function CreateIssueView({
                 />
               </div>
             )}
+          </>
+        )}
+
+        {/* JIRA Title */}
+        {activePlatform === 'jira' && (
+          <>
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
+              Title
+            </span>
+            <input
+              type="text"
+              placeholder="Issue title..."
+              value={jiraTitle}
+              onChange={e => setJiraTitle(e.target.value)}
+              style={{
+                width: '100%',
+                background: colors.inputBg,
+                border: `1px solid ${colors.border}`,
+                borderRadius: 8,
+                padding: '12px 14px',
+                color: colors.textPrimary,
+                fontSize: 14,
+                outline: 'none',
+                boxSizing: 'border-box',
+                transition: 'all 0.15s',
+                marginBottom: 14,
+              }}
+            />
           </>
         )}
 
