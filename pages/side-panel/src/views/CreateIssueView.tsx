@@ -82,6 +82,8 @@ export default function CreateIssueView({
   const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedIssueType, setSelectedIssueType] = useState('');
+  const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
+  const [selectedJiraAssignee, setSelectedJiraAssignee] = useState('');
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
@@ -142,6 +144,19 @@ export default function CreateIssueView({
           setJiraIssueTypes(res.issueTypes);
           const bugType = res.issueTypes.find((t: { name: string }) => t.name.toLowerCase() === 'bug');
           setSelectedIssueType(bugType?.id || res.issueTypes[0]?.id || '');
+        }
+      },
+    );
+  }, [selectedJiraProject]);
+
+  // Fetch JIRA assignees when project changes
+  useEffect(() => {
+    if (!selectedJiraProject) return;
+    chrome.runtime.sendMessage(
+      { type: 'FETCH_JIRA_ASSIGNEES', payload: { projectKey: selectedJiraProject } },
+      (res: { success?: boolean; assignees?: Array<{ accountId: string; displayName: string }> } | undefined) => {
+        if (res?.success && res.assignees) {
+          setJiraAssignees(res.assignees);
         }
       },
     );
@@ -344,6 +359,7 @@ export default function CreateIssueView({
                 projectKey: selectedJiraProject,
                 issueTypeId: selectedIssueType,
                 epicKey: selectedJiraEpic || undefined,
+                assigneeAccountId: selectedJiraAssignee || undefined,
                 summary: jiraTitle || description.slice(0, 80),
                 description,
                 screenshotDataUrl: data.screenshotDataUrl,
@@ -429,6 +445,7 @@ export default function CreateIssueView({
     selectedJiraProject,
     selectedIssueType,
     selectedJiraEpic,
+    selectedJiraAssignee,
     liveBrowserMetadata,
   ]);
 
@@ -885,6 +902,20 @@ export default function CreateIssueView({
                   projectKey={selectedJiraProject}
                   selected={selectedJiraEpic}
                   onChange={setSelectedJiraEpic}
+                />
+              </div>
+            )}
+            {selectedJiraProject && (
+              <div style={{ marginBottom: 14 }}>
+                <SearchableSelect
+                  label="Assignee"
+                  value={selectedJiraAssignee}
+                  onChange={setSelectedJiraAssignee}
+                  options={[
+                    { value: '', label: 'Unassigned' },
+                    ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                  ]}
+                  placeholder="Unassigned"
                 />
               </div>
             )}
