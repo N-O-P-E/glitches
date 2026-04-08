@@ -49,7 +49,7 @@ export default function ConnectionCard({
         background: 'var(--bg-input)',
         border: `1px solid ${expanded ? 'var(--accent-link)' : 'var(--border-default)'}`,
         borderRadius: 10,
-        overflow: 'hidden',
+        overflow: expanded ? 'visible' : 'hidden',
         transition: 'border-color 0.15s ease',
       }}>
       {/* Header row */}
