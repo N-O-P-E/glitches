@@ -123,10 +123,15 @@ const buildAdfBody = (payload: CreateJiraIssueMessage['payload']): AdfNode => {
   const nodes: AdfNode[] = [];
 
   // --- Recording ---
-  if (videoUrl) {
+  if (payload.videoDataUrl || videoUrl) {
     const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
     nodes.push(adfHeading(`Recording${durationSec ? ` (${durationSec}s)` : ''}`, 2));
-    nodes.push(adfParagraph(adfLink(`Watch recording${durationSec ? ` (${durationSec}s)` : ''}`, videoUrl)));
+    if (payload.videoDataUrl) {
+      // Video is uploaded as an attachment — no external link needed
+      nodes.push(adfParagraph(adfText('See attached recording.')));
+    } else if (videoUrl) {
+      nodes.push(adfParagraph(adfLink(`Watch recording${durationSec ? ` (${durationSec}s)` : ''}`, videoUrl)));
+    }
   }
 
   // --- Screenshot ---
