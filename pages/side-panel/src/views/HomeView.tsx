@@ -497,7 +497,7 @@ export default function HomeView({
     try {
       // Call getDisplayMedia directly from the side panel — proper previews, no offscreen doc needed
       const displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } },
         audio: true,
         selfBrowserSurface: 'exclude',
       } as DisplayMediaStreamOptions);
@@ -542,7 +542,7 @@ export default function HomeView({
       chunksRef.current = [];
       recordingStartRef.current = Date.now();
 
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 5000000 });
+      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
       recorderRef.current = recorder;
 
       recorder.ondataavailable = (e: BlobEvent) => {

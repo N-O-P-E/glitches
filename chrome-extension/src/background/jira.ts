@@ -394,22 +394,44 @@ const handleFetchJiraEpics = async (
 ): Promise<void> => {
   try {
     const { projectKey } = message.payload;
+    // Try JQL search for epics — use "Epic" type name (standard) or hierarchyLevel=1 for next-gen projects
     const jql = encodeURIComponent(
       `project = "${projectKey}" AND issuetype = Epic AND resolution = Unresolved ORDER BY summary ASC`,
     );
-    const res = await jiraFetch(`/rest/api/3/search?jql=${jql}&fields=summary,key&maxResults=100`);
-    if (!res.ok) {
-      const text = await res.text();
-      sendResponse({ success: false, error: `Failed to fetch epics: ${res.status} ${text}` });
+    const res = await jiraFetch(`/rest/api/3/search?jql=${jql}&fields=summary&maxResults=100`);
+
+    if (res.ok) {
+      const data = (await res.json()) as { issues?: Array<{ id: string; key: string; fields: { summary: string } }> };
+      const epics: JiraEpic[] = (data.issues ?? []).map(issue => ({
+        id: issue.id,
+        key: issue.key,
+        summary: issue.fields.summary,
+      }));
+      sendResponse({ success: true, epics });
       return;
     }
-    const data = (await res.json()) as { issues?: Array<{ id: string; key: string; fields: { summary: string } }> };
-    const epics: JiraEpic[] = (data.issues ?? []).map(issue => ({
-      id: issue.id,
-      key: issue.key,
-      summary: issue.fields.summary,
-    }));
-    sendResponse({ success: true, epics });
+
+    // Fallback: try with hierarchyLevel for team-managed / next-gen projects
+    const fallbackJql = encodeURIComponent(
+      `project = "${projectKey}" AND hierarchyLevel = 1 AND resolution = Unresolved ORDER BY summary ASC`,
+    );
+    const fallbackRes = await jiraFetch(`/rest/api/3/search?jql=${fallbackJql}&fields=summary&maxResults=100`);
+
+    if (fallbackRes.ok) {
+      const data = (await fallbackRes.json()) as {
+        issues?: Array<{ id: string; key: string; fields: { summary: string } }>;
+      };
+      const epics: JiraEpic[] = (data.issues ?? []).map(issue => ({
+        id: issue.id,
+        key: issue.key,
+        summary: issue.fields.summary,
+      }));
+      sendResponse({ success: true, epics });
+      return;
+    }
+
+    const text = await fallbackRes.text();
+    sendResponse({ success: false, error: `Failed to fetch epics: ${fallbackRes.status} ${text.slice(0, 200)}` });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch epics.' });
   }
