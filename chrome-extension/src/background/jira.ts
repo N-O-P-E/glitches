@@ -403,22 +403,33 @@ const handleFetchJiraEpics = async (
         summary: issue.fields.summary,
       }));
 
-    // Strategy 1: standard JQL with issuetype = Epic
-    const jql1 = encodeURIComponent(
-      `project = "${projectKey}" AND issuetype = Epic AND resolution = Unresolved ORDER BY summary ASC`,
-    );
-    const res1 = await jiraFetch(`/rest/api/3/search?jql=${jql1}&fields=summary&maxResults=100`);
-    if (res1.ok) {
-      const epics = parseEpics(await res1.json());
-      if (epics.length > 0) {
-        sendResponse({ success: true, epics });
-        return;
+    // First, find the Epic issue type ID for this project
+    let epicTypeId: string | undefined;
+    const typesRes = await jiraFetch(`/rest/api/3/project/${projectKey}/statuses`);
+    if (typesRes.ok) {
+      const types = (await typesRes.json()) as Array<{ id: string; name: string }>;
+      const epicType = types.find(t => t.name.toLowerCase() === 'epic');
+      if (epicType) epicTypeId = epicType.id;
+    }
+
+    // Strategy 1: use the type ID if found
+    if (epicTypeId) {
+      const jql = encodeURIComponent(
+        `project = ${projectKey} AND issuetype = ${epicTypeId} AND statusCategory != Done ORDER BY summary ASC`,
+      );
+      const res = await jiraFetch(`/rest/api/3/search?jql=${jql}&fields=summary&maxResults=100`);
+      if (res.ok) {
+        const epics = parseEpics(await res.json());
+        if (epics.length > 0) {
+          sendResponse({ success: true, epics });
+          return;
+        }
       }
     }
 
-    // Strategy 2: hierarchyLevel = 1 (team-managed / next-gen projects)
+    // Strategy 2: standard JQL with issuetype name
     const jql2 = encodeURIComponent(
-      `project = "${projectKey}" AND hierarchyLevel = 1 AND resolution = Unresolved ORDER BY summary ASC`,
+      `project = ${projectKey} AND issuetype = Epic AND statusCategory != Done ORDER BY summary ASC`,
     );
     const res2 = await jiraFetch(`/rest/api/3/search?jql=${jql2}&fields=summary&maxResults=100`);
     if (res2.ok) {
@@ -429,9 +440,9 @@ const handleFetchJiraEpics = async (
       }
     }
 
-    // Strategy 3: search without quoting project key (some JIRA configs need this)
+    // Strategy 3: hierarchyLevel for next-gen projects
     const jql3 = encodeURIComponent(
-      `project = ${projectKey} AND issuetype = Epic AND resolution = Unresolved ORDER BY summary ASC`,
+      `project = ${projectKey} AND hierarchyLevel = 1 AND statusCategory != Done ORDER BY summary ASC`,
     );
     const res3 = await jiraFetch(`/rest/api/3/search?jql=${jql3}&fields=summary&maxResults=100`);
     if (res3.ok) {
@@ -440,7 +451,6 @@ const handleFetchJiraEpics = async (
       return;
     }
 
-    // All strategies failed
     sendResponse({ success: true, epics: [] });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch epics.' });
