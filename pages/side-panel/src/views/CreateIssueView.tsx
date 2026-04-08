@@ -100,7 +100,19 @@ export default function CreateIssueView({
     chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
       if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
       if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
-      if (result.repoList) setRepos(result.repoList as string[]);
+      if (result.repoList && (result.repoList as string[]).length > 0) {
+        setRepos(result.repoList as string[]);
+      } else if (githubConnected) {
+        // repoList empty but GitHub connected — fetch all repos as fallback
+        chrome.runtime
+          .sendMessage({ type: 'FETCH_REPOS' })
+          .then((res: { success?: boolean; repos?: Array<{ full_name: string }> }) => {
+            if (res?.success && res.repos) {
+              const repoNames = res.repos.map(r => r.full_name);
+              setRepos(repoNames);
+            }
+          });
+      }
     });
     // Check if auto-fix is available and load default preference
     chrome.storage.local.get('autoFixSettings').then(result => {
