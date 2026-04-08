@@ -41,17 +41,102 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
     setShowCreate(false);
     setCreateError('');
 
-    chrome.runtime
-      .sendMessage({ type: 'FETCH_JIRA_EPICS', payload: { projectKey } })
-      .then((response: { success: boolean; epics?: JiraEpic[] }) => {
-        if (response?.success && response.epics) {
-          setEpics(response.epics);
+    // Fetch epics directly from the side panel to avoid service worker message issues
+    const fetchEpics = async () => {
+      try {
+        const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
+          'jiraDomain',
+          'jiraEmail',
+          'jiraToken',
+        ]);
+        if (!jiraDomain || !jiraEmail || !jiraToken) {
+          setLoading(false);
+          return;
         }
+
+        const auth = btoa(`${jiraEmail}:${jiraToken}`);
+        const headers = { Authorization: `Basic ${auth}`, Accept: 'application/json' };
+        const baseUrl = `https://${jiraDomain}`;
+
+        // Try JQL search for epics
+        const jql = encodeURIComponent(
+          `project = ${projectKey} AND issuetype = Epic AND statusCategory != Done ORDER BY summary ASC`,
+        );
+        const res = await fetch(`${baseUrl}/rest/api/2/search?jql=${jql}&fields=summary,issuetype&maxResults=200`, {
+          headers,
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          const issues = data.issues ?? [];
+          // Log for debugging
+          console.log(`[VIR] Epic fetch for ${projectKey}: ${issues.length} results from JQL`);
+          if (issues.length > 0) {
+            setEpics(
+              issues.map((i: { id: string; key: string; fields: { summary: string } }) => ({
+                id: i.id,
+                key: i.key,
+                summary: i.fields.summary,
+              })),
+            );
+            setLoading(false);
+            return;
+          }
+        } else {
+          const errText = await res.text();
+          console.warn(`[VIR] Epic JQL failed (${res.status}):`, errText.slice(0, 200));
+        }
+
+        // Fallback: fetch all issues and filter by issuetype
+        const allJql = encodeURIComponent(`project = ${projectKey} AND statusCategory != Done ORDER BY created DESC`);
+        const allRes = await fetch(
+          `${baseUrl}/rest/api/2/search?jql=${allJql}&fields=summary,issuetype&maxResults=200`,
+          { headers },
+        );
+
+        if (allRes.ok) {
+          const allData = await allRes.json();
+          const allIssues = allData.issues ?? [];
+
+          // Log all issue types for debugging
+          const typeNames = [
+            ...new Set(
+              allIssues.map(
+                (i: { fields: { issuetype?: { name: string; hierarchyLevel?: number } } }) =>
+                  `${i.fields.issuetype?.name} (level=${i.fields.issuetype?.hierarchyLevel})`,
+              ),
+            ),
+          ];
+          console.log(`[VIR] Issue types in ${projectKey}:`, typeNames);
+
+          const epicIssues = allIssues.filter(
+            (i: { fields: { issuetype?: { name: string; hierarchyLevel?: number } } }) => {
+              const t = i.fields.issuetype;
+              if (!t) return false;
+              return (
+                t.name.toLowerCase().includes('epic') || (typeof t.hierarchyLevel === 'number' && t.hierarchyLevel >= 1)
+              );
+            },
+          );
+
+          console.log(`[VIR] Filtered ${epicIssues.length} epics from ${allIssues.length} issues`);
+          setEpics(
+            epicIssues.map((i: { id: string; key: string; fields: { summary: string } }) => ({
+              id: i.id,
+              key: i.key,
+              summary: i.fields.summary,
+            })),
+          );
+        }
+
         setLoading(false);
-      })
-      .catch(() => {
+      } catch (err) {
+        console.error('[VIR] Epic fetch error:', err);
         setLoading(false);
-      });
+      }
+    };
+
+    void fetchEpics();
   }, [projectKey]);
 
   const handleCreate = () => {
