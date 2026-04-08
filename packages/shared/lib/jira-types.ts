@@ -105,6 +105,16 @@ export interface FetchJiraAssigneesResponse {
   error?: string;
 }
 
+export interface FetchJiraPrioritiesMessage {
+  type: 'FETCH_JIRA_PRIORITIES';
+}
+
+export interface FetchJiraPrioritiesResponse {
+  success: boolean;
+  priorities?: Array<{ id: string; name: string }>;
+  error?: string;
+}
+
 // --- Issue Creation ---
 
 export interface CreateJiraEpicMessage {
@@ -125,6 +135,7 @@ export interface CreateJiraIssueMessage {
     issueTypeId: string;
     epicKey?: string;
     assigneeAccountId?: string;
+    priorityId?: string;
     summary: string;
     description: string;
     screenshotDataUrl: string;
@@ -157,5 +168,6 @@ export type JiraMessage =
   | FetchJiraEpicsMessage
   | FetchJiraIssueTypesMessage
   | FetchJiraAssigneesMessage
+  | FetchJiraPrioritiesMessage
   | CreateJiraEpicMessage
   | CreateJiraIssueMessage;
