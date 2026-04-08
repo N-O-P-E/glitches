@@ -185,33 +185,24 @@ export default function CreateIssueView({
         const headers = { Authorization: `Basic ${auth}`, Accept: 'application/json' };
         const baseUrl = `https://${jiraDomain}`;
 
-        // Use createmeta v3 to get allowed priority values for this project + issue type
-        const metaUrl = `${baseUrl}/rest/api/3/issue/createmeta/${selectedJiraProject}/issuetypes/${selectedIssueType}`;
-        console.log('[VIR] Fetching priorities from:', metaUrl);
-        const metaRes = await fetch(metaUrl, { headers });
-        console.log('[VIR] Priority createmeta status:', metaRes.status);
+        // Use createmeta v3 — response.fields is an ARRAY of field objects with fieldId
+        const metaRes = await fetch(
+          `${baseUrl}/rest/api/3/issue/createmeta/${selectedJiraProject}/issuetypes/${selectedIssueType}`,
+          { headers },
+        );
         if (metaRes.ok) {
           const metaData = await metaRes.json();
-          const priorityField = metaData.fields?.priority ?? metaData.values?.priority;
-          console.log(
-            '[VIR] Priority field:',
-            JSON.stringify(
-              priorityField
-                ? { hasAllowedValues: !!priorityField.allowedValues, count: priorityField.allowedValues?.length }
-                : 'not found',
-            ),
-          );
-          console.log('[VIR] Createmeta top-level keys:', Object.keys(metaData));
-          if (priorityField?.allowedValues?.length > 0) {
-            setJiraPriorities(
-              priorityField.allowedValues.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })),
-            );
+          const fieldsArray: Array<{ fieldId?: string; allowedValues?: Array<{ id: string; name: string }> }> =
+            metaData.fields ?? metaData.values ?? [];
+          const priorityField = Array.isArray(fieldsArray)
+            ? fieldsArray.find(f => f.fieldId === 'priority')
+            : undefined;
+
+          if (priorityField?.allowedValues?.length) {
+            setJiraPriorities(priorityField.allowedValues.map(p => ({ id: p.id, name: p.name })));
             setSelectedJiraPriority('');
             return;
           }
-        } else {
-          const errText = await metaRes.text();
-          console.warn('[VIR] Priority createmeta failed:', errText.slice(0, 300));
         }
 
         // Fallback: global priorities
