@@ -95,7 +95,8 @@ const OnboardingWizard = ({ open, chapter, onClose }: OnboardingWizardProps) => 
   const [stepOpacity, setStepOpacity] = useState(1);
   const [initialized, setInitialized] = useState(false);
 
-  // Step 2 state: GitHub token
+  // Step 2 state: Connections / GitHub token
+  const [wizardGithubExpanded, setWizardGithubExpanded] = useState(false);
   const [pat, setPat] = useState('');
   const [patStatus, setPatStatus] = useState<'idle' | 'validating' | 'success' | 'error'>('idle');
   const [patLogin, setPatLogin] = useState('');
@@ -519,119 +520,209 @@ const OnboardingWizard = ({ open, chapter, onClose }: OnboardingWizardProps) => 
 
       case 2:
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, width: '100%' }}>
             <div>
-              <h2 style={{ fontSize: 18, margin: '0 0 8px', color: 'var(--accent-subtle)' }}>GitHub Token</h2>
+              <h2 style={{ fontSize: 18, margin: '0 0 8px', color: 'var(--accent-subtle)' }}>Connections</h2>
               <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13, lineHeight: 1.5 }}>
-                Create a{' '}
-                <a
-                  href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'var(--accent-link)' }}>
-                  classic token
-                </a>{' '}
-                with the{' '}
-                <code style={{ background: 'var(--bg-input)', padding: '1px 5px', borderRadius: 4 }}>repo</code> scope.
-                Works across all your organizations.
+                Connect at least one service to start reporting issues.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
-              <input
-                type="password"
-                value={pat}
-                onChange={e => {
-                  setPat(e.target.value);
-                  if (patStatus !== 'idle') {
-                    setPatStatus('idle');
-                    setPatError('');
-                  }
-                }}
-                placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
-                style={{
-                  flex: 1,
-                  background: 'var(--bg-input)',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: 8,
-                  padding: '10px 14px',
-                  color: 'var(--text-primary)',
-                  fontSize: 14,
-                  outline: 'none',
-                  minWidth: 0,
-                  transition: 'all 0.15s',
-                }}
-                onFocus={e => {
-                  e.currentTarget.style.borderColor = 'var(--accent-subtle)';
-                }}
-                onBlur={e => {
-                  e.currentTarget.style.borderColor = 'var(--border-default)';
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') handleValidateToken();
-                }}
-              />
-              <button
-                onClick={handleValidateToken}
-                disabled={!pat.trim() || patStatus === 'validating'}
-                style={{
-                  background: 'var(--accent-gradient)',
-                  border: 'none',
-                  borderRadius: 10,
-                  padding: '10px 18px',
-                  color: 'var(--text-on-accent)',
-                  fontSize: 14,
-                  fontWeight: 500,
-                  cursor: !pat.trim() || patStatus === 'validating' ? 'not-allowed' : 'pointer',
-                  whiteSpace: 'nowrap',
-                  flexShrink: 0,
-                  transition: 'all 0.15s',
-                  opacity: !pat.trim() || patStatus === 'validating' ? 0.45 : 1,
-                }}>
-                {patStatus === 'validating' ? '…' : 'Validate'}
-              </button>
-            </div>
-            {patStatus === 'success' && (
+
+            {/* GitHub card */}
+            <div
+              style={{
+                background: 'var(--bg-input)',
+                border: `1px solid ${wizardGithubExpanded ? 'var(--accent-link)' : 'var(--border-default)'}`,
+                borderRadius: 10,
+                overflow: 'hidden',
+                transition: 'border-color 0.15s',
+              }}>
               <div
+                role="button"
+                tabIndex={0}
+                onClick={() => setWizardGithubExpanded(!wizardGithubExpanded)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') setWizardGithubExpanded(!wizardGithubExpanded);
+                }}
                 style={{
-                  marginTop: 4,
-                  fontSize: 13,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  padding: '12px 14px',
+                  cursor: 'pointer',
                 }}>
-                <span style={{ color: 'var(--status-success)', display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span
-                    style={{
-                      width: 8,
-                      height: 8,
-                      borderRadius: '50%',
-                      background: 'var(--status-success)',
-                      display: 'inline-block',
-                      flexShrink: 0,
-                    }}
-                  />
-                  Connected{patLogin ? ` as ${patLogin}` : ''}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--text-primary)">
+                    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+                  </svg>
+                  <div>
+                    <div style={{ color: 'var(--text-primary)', fontSize: 13, fontWeight: 600 }}>GitHub</div>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>
+                      {patStatus === 'success' ? `Connected as ${patLogin}` : 'Issues & auto-fix'}
+                    </div>
+                  </div>
+                </div>
+                <span
+                  style={{
+                    background: 'var(--bg-secondary)',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: 6,
+                    padding: '4px 12px',
+                    color: 'var(--text-secondary)',
+                    fontSize: 12,
+                  }}>
+                  {patStatus === 'success' ? 'Connected' : 'Connect'}
                 </span>
               </div>
-            )}
-            {patStatus === 'error' && <div style={{ color: 'var(--status-error)', fontSize: 13 }}>{patError}</div>}
-            <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: 12 }}>
-              Only need JIRA?{' '}
-              <button
-                onClick={onClose}
+
+              {wizardGithubExpanded && (
+                <div style={{ padding: '0 14px 14px', borderTop: '1px solid var(--border-default)' }}>
+                  <p style={{ margin: '12px 0 10px', color: 'var(--text-secondary)', fontSize: 12, lineHeight: 1.5 }}>
+                    Create a{' '}
+                    <a
+                      href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--accent-link)' }}>
+                      classic token
+                    </a>{' '}
+                    with the{' '}
+                    <code style={{ background: 'var(--bg-secondary)', padding: '1px 5px', borderRadius: 4 }}>repo</code>{' '}
+                    scope.
+                  </p>
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+                    <input
+                      type="password"
+                      value={pat}
+                      onChange={e => {
+                        setPat(e.target.value);
+                        if (patStatus !== 'idle') {
+                          setPatStatus('idle');
+                          setPatError('');
+                        }
+                      }}
+                      placeholder="ghp_xxxxxxxxxxxxxxxxxxxx"
+                      style={{
+                        flex: 1,
+                        background: 'var(--bg-input)',
+                        border: '1px solid var(--border-default)',
+                        borderRadius: 8,
+                        padding: '10px 14px',
+                        color: 'var(--text-primary)',
+                        fontSize: 14,
+                        outline: 'none',
+                        minWidth: 0,
+                        transition: 'all 0.15s',
+                      }}
+                      onFocus={e => {
+                        e.currentTarget.style.borderColor = 'var(--accent-subtle)';
+                      }}
+                      onBlur={e => {
+                        e.currentTarget.style.borderColor = 'var(--border-default)';
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') handleValidateToken();
+                      }}
+                    />
+                    <button
+                      onClick={handleValidateToken}
+                      disabled={!pat.trim() || patStatus === 'validating'}
+                      style={{
+                        background: 'var(--accent-gradient)',
+                        border: 'none',
+                        borderRadius: 10,
+                        padding: '10px 18px',
+                        color: 'var(--text-on-accent)',
+                        fontSize: 14,
+                        fontWeight: 500,
+                        cursor: !pat.trim() || patStatus === 'validating' ? 'not-allowed' : 'pointer',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                        transition: 'all 0.15s',
+                        opacity: !pat.trim() || patStatus === 'validating' ? 0.45 : 1,
+                      }}>
+                      {patStatus === 'validating' ? '...' : 'Validate'}
+                    </button>
+                  </div>
+                  {patStatus === 'success' && (
+                    <div style={{ marginTop: 8, fontSize: 13 }}>
+                      <span style={{ color: 'var(--status-success)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: 'var(--status-success)',
+                            display: 'inline-block',
+                            flexShrink: 0,
+                          }}
+                        />
+                        Connected{patLogin ? ` as ${patLogin}` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {patStatus === 'error' && (
+                    <div style={{ color: 'var(--status-error)', fontSize: 13, marginTop: 8 }}>{patError}</div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* JIRA card */}
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={onClose}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') onClose();
+              }}
+              style={{
+                background: 'var(--bg-input)',
+                border: '1px solid var(--border-default)',
+                borderRadius: 10,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 14px',
+                cursor: 'pointer',
+                transition: 'border-color 0.15s',
+              }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="#2684FF">
+                  <path d="M11.571 11.513H0a5.218 5.218 0 005.232 5.215h2.13v2.057A5.215 5.215 0 0012.575 24V12.518a1.005 1.005 0 00-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 005.215 5.214h2.129v2.058a5.218 5.218 0 005.215 5.214V6.758a1.001 1.001 0 00-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 005.215 5.215h2.129v2.057A5.215 5.215 0 0024.013 12.487V1.005A1.005 1.005 0 0023.013 0z" />
+                </svg>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span style={{ color: 'var(--text-primary)', fontSize: 13, fontWeight: 600 }}>JIRA</span>
+                    <span
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 600,
+                        color: 'var(--accent-link)',
+                        background: 'var(--accent-10)',
+                        padding: '1px 6px',
+                        borderRadius: 4,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.03em',
+                      }}>
+                      Pro
+                    </span>
+                  </div>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: 11 }}>Tickets & epics</div>
+                </div>
+              </div>
+              <span
                 style={{
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--accent-link)',
+                  background: 'var(--bg-secondary)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: 6,
+                  padding: '4px 12px',
+                  color: 'var(--text-secondary)',
                   fontSize: 12,
-                  cursor: 'pointer',
-                  padding: 0,
-                  textDecoration: 'underline',
                 }}>
-                Skip to Settings
-              </button>{' '}
-              to connect JIRA instead.
-            </p>
+                Set up
+              </span>
+            </div>
           </div>
         );
 
