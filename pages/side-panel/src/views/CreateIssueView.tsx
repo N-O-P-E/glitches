@@ -169,17 +169,19 @@ export default function CreateIssueView({
   }, [selectedJiraProject]);
 
   // Fetch JIRA priorities on mount
+  // Fetch priorities when project changes (project-specific)
   useEffect(() => {
-    if (!jiraConnected) return;
+    if (!selectedJiraProject) return;
     chrome.runtime.sendMessage(
-      { type: 'FETCH_JIRA_PRIORITIES' },
+      { type: 'FETCH_JIRA_PRIORITIES', payload: { projectKey: selectedJiraProject } },
       (res: { success?: boolean; priorities?: Array<{ id: string; name: string }> } | undefined) => {
         if (res?.success && res.priorities) {
           setJiraPriorities(res.priorities);
+          setSelectedJiraPriority('');
         }
       },
     );
-  }, [jiraConnected]);
+  }, [selectedJiraProject]);
 
   // Fetch branches when repo changes
   useEffect(() => {

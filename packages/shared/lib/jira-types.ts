@@ -107,6 +107,7 @@ export interface FetchJiraAssigneesResponse {
 
 export interface FetchJiraPrioritiesMessage {
   type: 'FETCH_JIRA_PRIORITIES';
+  payload: { projectKey: string };
 }
 
 export interface FetchJiraPrioritiesResponse {
