@@ -1,4 +1,5 @@
-import type { GetHtmlSnippetMessage, HtmlSnippetResponse } from '@extension/shared';
+import { collectBrowserMetadata } from '@extension/shared/lib/utils/browser-metadata.js';
+import type { GetHtmlSnippetMessage } from '@extension/shared';
 
 const minifyHtml = (raw: string): string =>
   raw
@@ -84,11 +85,17 @@ for (const scriptFile of scriptsToInject) {
 }
 
 chrome.runtime.onMessage.addListener(
-  (message: GetHtmlSnippetMessage, _sender, sendResponse: (response: HtmlSnippetResponse) => void) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (message: GetHtmlSnippetMessage & { type: string }, _sender, sendResponse: (response: any) => void) => {
     if (message.type === 'GET_HTML_SNIPPET') {
       const { x, y } = message.payload;
       const html = getCleanHtml(x, y);
       sendResponse({ html });
+    }
+    if (message.type === 'GET_BROWSER_METADATA') {
+      collectBrowserMetadata().then(metadata => {
+        chrome.runtime.sendMessage({ type: 'BROWSER_METADATA', payload: metadata });
+      });
     }
   },
 );

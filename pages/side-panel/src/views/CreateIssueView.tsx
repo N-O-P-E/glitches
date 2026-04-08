@@ -85,6 +85,17 @@ export default function CreateIssueView({
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
+  // Request browser metadata from content script if not already available (e.g. recording flow)
+  useEffect(() => {
+    if (!liveBrowserMetadata) {
+      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+        if (tab?.id) {
+          chrome.tabs.sendMessage(tab.id, { type: 'GET_BROWSER_METADATA' }).catch(() => {});
+        }
+      });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
       if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
