@@ -3,6 +3,7 @@ import JiraEpicSelect from '../components/JiraEpicSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
 import PlatformTabs from '../components/PlatformTabs';
+import SearchableSelect from '../components/SearchableSelect';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 import type { Platform } from '../components/PlatformTabs';
@@ -809,33 +810,14 @@ export default function CreateIssueView({
                   }}
                 />
               </div>
-              <div style={{ flex: '0 0 auto', minWidth: 90 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
-                  Type
-                </span>
-                <select
+              <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                <SearchableSelect
+                  label="Type"
                   value={selectedIssueType}
-                  onChange={e => setSelectedIssueType(e.target.value)}
-                  style={{
-                    width: '100%',
-                    backgroundColor: 'var(--bg-input)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: 8,
-                    padding: '8px 10px',
-                    color: 'var(--text-primary)',
-                    fontSize: 13,
-                    outline: 'none',
-                    cursor: 'pointer',
-                    appearance: 'none' as const,
-                    boxSizing: 'border-box',
-                    lineHeight: '1.4',
-                  }}>
-                  {jiraIssueTypes.map(t => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedIssueType}
+                  options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
+                  placeholder="Type"
+                />
               </div>
             </div>
             {selectedJiraProject && (
