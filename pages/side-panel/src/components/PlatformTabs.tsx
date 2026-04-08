@@ -1,6 +1,8 @@
 interface PlatformTabsProps {
-  active: Platform;
-  onChange: (platform: Platform) => void;
+  githubSelected: boolean;
+  jiraSelected: boolean;
+  onToggleGithub: () => void;
+  onToggleJira: () => void;
   githubConnected: boolean;
   jiraConnected: boolean;
 }
@@ -21,14 +23,37 @@ const tabs: {
   platform: Platform;
   label: string;
   Icon: () => JSX.Element;
+  selectedKey: 'githubSelected' | 'jiraSelected';
   connectedKey: 'githubConnected' | 'jiraConnected';
+  toggleKey: 'onToggleGithub' | 'onToggleJira';
 }[] = [
-  { platform: 'github', label: 'GitHub', Icon: GitHubIcon, connectedKey: 'githubConnected' },
-  { platform: 'jira', label: 'Jira', Icon: JiraIcon, connectedKey: 'jiraConnected' },
+  {
+    platform: 'github',
+    label: 'GitHub',
+    Icon: GitHubIcon,
+    selectedKey: 'githubSelected',
+    connectedKey: 'githubConnected',
+    toggleKey: 'onToggleGithub',
+  },
+  {
+    platform: 'jira',
+    label: 'Jira',
+    Icon: JiraIcon,
+    selectedKey: 'jiraSelected',
+    connectedKey: 'jiraConnected',
+    toggleKey: 'onToggleJira',
+  },
 ];
 
-const PlatformTabs = ({ active, onChange, githubConnected, jiraConnected }: PlatformTabsProps) => {
-  const connected = { githubConnected, jiraConnected };
+const PlatformTabs = ({
+  githubSelected,
+  jiraSelected,
+  onToggleGithub,
+  onToggleJira,
+  githubConnected,
+  jiraConnected,
+}: PlatformTabsProps) => {
+  const state = { githubSelected, jiraSelected, githubConnected, jiraConnected, onToggleGithub, onToggleJira };
 
   return (
     <div
@@ -40,15 +65,16 @@ const PlatformTabs = ({ active, onChange, githubConnected, jiraConnected }: Plat
         borderRadius: 12,
         padding: 3,
       }}>
-      {tabs.map(({ platform, label, Icon, connectedKey }) => {
-        const isActive = active === platform;
-        const isConnected = connected[connectedKey];
+      {tabs.map(({ platform, label, Icon, selectedKey, connectedKey, toggleKey }) => {
+        const isSelected = state[selectedKey];
+        const isConnected = state[connectedKey];
+        const onToggle = state[toggleKey];
 
         return (
           <button
             key={platform}
             disabled={!isConnected}
-            onClick={isConnected ? () => onChange(platform) : undefined}
+            onClick={isConnected ? () => onToggle() : undefined}
             title={isConnected ? undefined : 'Connect in Settings'}
             style={{
               flex: 1,
@@ -59,14 +85,14 @@ const PlatformTabs = ({ active, onChange, githubConnected, jiraConnected }: Plat
               padding: '8px 12px',
               borderRadius: 8,
               border: 'none',
-              background: isActive ? 'var(--bg-input)' : 'transparent',
-              color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
+              background: isSelected ? 'var(--bg-input)' : 'transparent',
+              color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
               fontFamily: 'var(--font-body)',
               fontSize: 13,
-              fontWeight: isActive ? 600 : 500,
+              fontWeight: isSelected ? 600 : 500,
               cursor: isConnected ? 'pointer' : 'not-allowed',
               opacity: isConnected ? 1 : 0.5,
-              boxShadow: isActive ? '0 1px 4px rgba(0,0,0,0.18), inset 0 0 0 1px var(--border-subtle)' : 'none',
+              boxShadow: isSelected ? '0 1px 4px rgba(0,0,0,0.18), inset 0 0 0 1px var(--border-subtle)' : 'none',
               transition: 'all 0.15s ease',
               boxSizing: 'border-box',
             }}>

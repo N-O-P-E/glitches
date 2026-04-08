@@ -6,7 +6,7 @@ import PlatformTabs from '../components/PlatformTabs';
 import SearchableSelect from '../components/SearchableSelect';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
-import type { Platform } from '../components/PlatformTabs';
+// Platform type kept for reference but multi-select booleans are used instead
 import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
 
 interface CaptureData {
@@ -79,10 +79,9 @@ export default function CreateIssueView({
   const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
   const [branchesLoading, setBranchesLoading] = useState(false);
 
-  // Platform tabs state
-  const [activePlatform, setActivePlatform] = useState<Platform>(
-    githubConnected ? 'github' : jiraConnected ? 'jira' : 'github',
-  );
+  // Platform multi-select state (both can be active simultaneously)
+  const [githubSelected, setGithubSelected] = useState(!!githubConnected);
+  const [jiraSelected, setJiraSelected] = useState(!!jiraConnected);
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
@@ -203,12 +202,10 @@ export default function CreateIssueView({
   captureDataRef.current = captureData;
 
   const handleSubmit = useCallback(async () => {
-    if (
-      submitting ||
-      (activePlatform === 'github' && !selectedRepo) ||
-      (activePlatform === 'jira' && !selectedJiraProject)
-    )
-      return;
+    if (submitting) return;
+    if (githubSelected && !selectedRepo) return;
+    if (jiraSelected && !selectedJiraProject) return;
+    if (!githubSelected && !jiraSelected) return;
     setSubmitting(true);
     setError('');
 
@@ -260,12 +257,65 @@ export default function CreateIssueView({
         });
       }
 
-      if (activePlatform === 'jira') {
-        // JIRA issue creation
-        const jiraResponse = await new Promise<{
+      // Build promises for each selected platform
+      const promises: Promise<{
+        platform: 'github' | 'jira';
+        success: boolean;
+        url?: string;
+        error?: string;
+        autoFixResult?: string;
+        autoFixError?: string;
+      }>[] = [];
+
+      if (githubSelected) {
+        const ghPromise = (async () => {
+          const response = (await chrome.runtime.sendMessage({
+            type: 'CREATE_ISSUE',
+            payload: {
+              description,
+              screenshotDataUrl: data.screenshotDataUrl,
+              annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+              region: data.region,
+              pageUrl: data.pageUrl,
+              viewportWidth: data.viewportWidth,
+              viewportHeight: data.viewportHeight,
+              htmlSnippet: data.htmlSnippet,
+              browserMetadata: data.browserMetadata,
+              labels: selectedLabels,
+              assignee: selectedAssignee || undefined,
+              branch: selectedBranch || undefined,
+              autoFix: autoFixChecked && autoFixAvailable,
+              ...(recordingData?.videoUrl
+                ? {
+                    videoUrl: recordingData.videoUrl,
+                    videoDurationMs: recordingData.durationMs,
+                  }
+                : {}),
+            },
+          })) as {
+            success: boolean;
+            issueUrl?: string;
+            error?: string;
+            autoFixResult?: string;
+            autoFixError?: string;
+          };
+          return {
+            platform: 'github' as const,
+            success: !!response?.success,
+            url: response?.issueUrl,
+            error: response?.error,
+            autoFixResult: response?.autoFixResult,
+            autoFixError: response?.autoFixError,
+          };
+        })();
+        promises.push(ghPromise);
+      }
+
+      if (jiraSelected) {
+        const jiraPromise = new Promise<{
+          platform: 'jira';
           success: boolean;
-          issueUrl?: string;
-          issueKey?: string;
+          url?: string;
           error?: string;
         }>(resolve => {
           chrome.runtime.sendMessage(
@@ -290,56 +340,55 @@ export default function CreateIssueView({
                 videoDurationMs: recordingData?.durationMs,
               },
             },
-            resolve,
+            (res: { success?: boolean; issueUrl?: string; issueKey?: string; error?: string }) => {
+              resolve({
+                platform: 'jira',
+                success: !!res?.success,
+                url: res?.issueUrl,
+                error: res?.error,
+              });
+            },
           );
         });
+        promises.push(jiraPromise);
+      }
 
-        if (jiraResponse.success && jiraResponse.issueUrl) {
-          setSuccessUrl(jiraResponse.issueUrl);
-        } else {
-          setError(jiraResponse.error || 'Failed to create JIRA ticket');
-          setSubmitting(false);
-        }
-      } else {
-        // GitHub issue creation (existing flow)
-        const response = (await chrome.runtime.sendMessage({
-          type: 'CREATE_ISSUE',
-          payload: {
-            description,
-            screenshotDataUrl: data.screenshotDataUrl,
-            annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
-            region: data.region,
-            pageUrl: data.pageUrl,
-            viewportWidth: data.viewportWidth,
-            viewportHeight: data.viewportHeight,
-            htmlSnippet: data.htmlSnippet,
-            browserMetadata: data.browserMetadata,
-            labels: selectedLabels,
-            assignee: selectedAssignee || undefined,
-            branch: selectedBranch || undefined,
-            autoFix: autoFixChecked && autoFixAvailable,
-            ...(recordingData?.videoUrl
-              ? {
-                  videoUrl: recordingData.videoUrl,
-                  videoDurationMs: recordingData.durationMs,
-                }
-              : {}),
-          },
-        })) as { success: boolean; issueUrl?: string; error?: string; autoFixResult?: string; autoFixError?: string };
+      // Run all platform submissions in parallel
+      const results = await Promise.allSettled(promises);
+      const errors: string[] = [];
+      let finalUrl = '';
 
-        if (response?.success) {
-          setSuccessUrl(response.issueUrl ?? '');
-          if (response.autoFixResult) {
-            setAutoFixResult(response.autoFixResult);
-            if (response.autoFixError) {
-              setAutoFixError(response.autoFixError);
-              console.error('[VIR] Auto-fix error:', response.autoFixError);
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          const r = result.value;
+          if (r.success && r.url) {
+            // Prefer GitHub URL, but take whatever succeeds
+            if (!finalUrl || r.platform === 'github') finalUrl = r.url;
+          } else if (!r.success) {
+            errors.push(r.error || `Failed to create ${r.platform === 'jira' ? 'JIRA ticket' : 'GitHub issue'}`);
+          }
+          // Handle auto-fix results from GitHub
+          if (r.platform === 'github' && r.autoFixResult) {
+            setAutoFixResult(r.autoFixResult);
+            if (r.autoFixError) {
+              setAutoFixError(r.autoFixError);
+              console.error('[VIR] Auto-fix error:', r.autoFixError);
             }
           }
         } else {
-          setError(response?.error ?? 'Failed to create issue');
-          setSubmitting(false);
+          errors.push(result.reason instanceof Error ? result.reason.message : 'Unknown error');
         }
+      }
+
+      if (finalUrl) {
+        setSuccessUrl(finalUrl);
+      }
+      if (errors.length > 0 && !finalUrl) {
+        setError(errors.join('; '));
+        setSubmitting(false);
+      } else if (errors.length > 0 && finalUrl) {
+        // Partial success — still show success but log the error
+        console.warn('[VIR] Partial submit errors:', errors);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create issue');
@@ -347,7 +396,8 @@ export default function CreateIssueView({
     }
   }, [
     submitting,
-    activePlatform,
+    githubSelected,
+    jiraSelected,
     selectedRepo,
     description,
     jiraTitle,
@@ -478,7 +528,7 @@ export default function CreateIssueView({
             transition: 'all 0.15s',
             boxShadow: '0 4px 16px var(--accent-15)',
           }}>
-          {activePlatform === 'jira' ? 'View in Jira' : 'View on GitHub'}
+          {successUrl.includes('atlassian') ? 'View in Jira' : 'View on GitHub'}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path
               d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
@@ -567,8 +617,18 @@ export default function CreateIssueView({
         {(githubConnected || jiraConnected) && (
           <div style={{ marginBottom: 14 }}>
             <PlatformTabs
-              active={activePlatform}
-              onChange={setActivePlatform}
+              githubSelected={githubSelected}
+              jiraSelected={jiraSelected}
+              onToggleGithub={() => {
+                // At least one must remain selected
+                if (githubSelected && !jiraSelected) return;
+                setGithubSelected(prev => !prev);
+              }}
+              onToggleJira={() => {
+                // At least one must remain selected
+                if (jiraSelected && !githubSelected) return;
+                setJiraSelected(prev => !prev);
+              }}
               githubConnected={!!githubConnected}
               jiraConnected={!!jiraConnected}
             />
@@ -682,50 +742,22 @@ export default function CreateIssueView({
         )}
 
         {/* GitHub: Repo + Branch selectors */}
-        {activePlatform === 'github' && (
+        {githubSelected && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            {/* Repo selector */}
+            {/* Repo selector — SearchableSelect to avoid native select white-bg issue */}
             <div style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
-                Repository
-              </span>
-              <select
+              <SearchableSelect
+                label="Repository"
                 value={selectedRepo}
-                onChange={e => {
-                  const repo = e.target.value;
+                onChange={repo => {
                   setSelectedRepo(repo);
                   setSelectedBranch('');
                   setBranches([]);
                   chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
                 }}
-                style={{
-                  width: '100%',
-                  backgroundColor: 'var(--bg-input)',
-                  border: `1px solid var(--border-default)`,
-                  borderRadius: 8,
-                  padding: '8px 10px',
-                  color: 'var(--text-primary)',
-                  fontSize: 13,
-                  outline: 'none',
-                  cursor: 'pointer',
-                  appearance: 'none' as const,
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                  backgroundRepeat: 'no-repeat',
-                  backgroundPosition: 'right 8px center',
-                  backgroundSize: '10px 10px',
-                  paddingRight: 26,
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                  boxSizing: 'border-box',
-                  lineHeight: '1.4',
-                }}>
-                {repos.map(r => (
-                  <option key={r} value={r}>
-                    {r.split('/')[1] ?? r}
-                  </option>
-                ))}
-              </select>
+                options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
+                placeholder="Select repo..."
+              />
             </div>
 
             {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
@@ -805,7 +837,7 @@ export default function CreateIssueView({
         )}
 
         {/* JIRA: Project, Type, Epic selectors */}
-        {activePlatform === 'jira' && (
+        {jiraSelected && (
           <>
             <div style={{ display: 'flex', gap: 8, marginBottom: 14, overflow: 'visible', position: 'relative' }}>
               <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
@@ -841,7 +873,7 @@ export default function CreateIssueView({
         )}
 
         {/* JIRA Title */}
-        {activePlatform === 'jira' && (
+        {jiraSelected && (
           <>
             <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
               Title
@@ -893,7 +925,7 @@ export default function CreateIssueView({
         />
 
         {/* Labels & Assignee — GitHub only */}
-        {activePlatform === 'github' && selectedRepo && (
+        {githubSelected && selectedRepo && (
           <div style={{ display: 'flex', gap: 10, marginTop: 14 }}>
             <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
             <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
@@ -1058,60 +1090,55 @@ export default function CreateIssueView({
         )}
 
         {/* Submit button */}
-        <button
-          onClick={() => void handleSubmit()}
-          disabled={
+        {(() => {
+          const isDisabled =
             submitting ||
-            (activePlatform === 'github' && !selectedRepo) ||
-            (activePlatform === 'jira' && !selectedJiraProject)
-          }
-          style={{
-            width: '100%',
-            marginTop: 16,
-            background:
-              submitting ||
-              (activePlatform === 'github' && !selectedRepo) ||
-              (activePlatform === 'jira' && !selectedJiraProject)
-                ? 'var(--accent-gradient-disabled)'
-                : 'var(--accent-gradient)',
-            border: 'none',
-            borderRadius: 10,
-            padding: '13px',
-            color: 'var(--text-on-accent)',
-            fontSize: 15,
-            fontWeight: 500,
-            cursor:
-              submitting ||
-              (activePlatform === 'github' && !selectedRepo) ||
-              (activePlatform === 'jira' && !selectedJiraProject)
-                ? 'not-allowed'
-                : 'pointer',
-            textAlign: 'center' as const,
-            transition: 'all 0.15s',
-          }}>
-          {submitting ? (
-            'Submitting...'
-          ) : (
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              {activePlatform === 'jira' ? 'Create Ticket' : 'Submit Issue'}
-              <span
-                style={{
-                  fontSize: 11,
-                  opacity: 0.6,
-                  background: 'rgba(255,255,255,0.15)',
-                  padding: '2px 8px',
-                  borderRadius: 5,
-                  fontWeight: 400,
-                  letterSpacing: '0.02em',
-                }}>
-                {'\u2318'} + Enter
-              </span>
-            </span>
-          )}
-        </button>
+            (!githubSelected && !jiraSelected) ||
+            (githubSelected && !selectedRepo) ||
+            (jiraSelected && !selectedJiraProject);
+          return (
+            <button
+              onClick={() => void handleSubmit()}
+              disabled={isDisabled}
+              style={{
+                width: '100%',
+                marginTop: 16,
+                background: isDisabled ? 'var(--accent-gradient-disabled)' : 'var(--accent-gradient)',
+                border: 'none',
+                borderRadius: 10,
+                padding: '13px',
+                color: 'var(--text-on-accent)',
+                fontSize: 15,
+                fontWeight: 500,
+                cursor: isDisabled ? 'not-allowed' : 'pointer',
+                textAlign: 'center' as const,
+                transition: 'all 0.15s',
+              }}>
+              {submitting ? (
+                'Submitting...'
+              ) : (
+                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                  Submit
+                  <span
+                    style={{
+                      fontSize: 11,
+                      opacity: 0.6,
+                      background: 'rgba(255,255,255,0.15)',
+                      padding: '2px 8px',
+                      borderRadius: 5,
+                      fontWeight: 400,
+                      letterSpacing: '0.02em',
+                    }}>
+                    {'\u2318'} + Enter
+                  </span>
+                </span>
+              )}
+            </button>
+          );
+        })()}
 
         {/* Auto-fix toggle — GitHub only, only show when repo has both secret AND workflow set up */}
-        {activePlatform === 'github' && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
+        {githubSelected && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
           <label
             style={{
               display: 'flex',
