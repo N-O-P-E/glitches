@@ -182,6 +182,11 @@ export default function HomeView({
   const [selectedBranch, setSelectedBranch] = useState('');
   const [branchesLoading, setBranchesLoading] = useState(false);
 
+  // JIRA state
+  const [jiraConnected, setJiraConnected] = useState(false);
+  const [selectedJiraProject, setSelectedJiraProject] = useState('');
+  const [jiraProjectName, setJiraProjectName] = useState('');
+
   // Recording state
   const [recording, setRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -216,6 +221,21 @@ export default function HomeView({
     });
     chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean }) => {
       setPatConnected(!!response?.connected);
+    });
+    // Load JIRA status
+    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
+      setJiraConnected(!!response?.connected);
+    });
+    chrome.storage.local.get(['selectedJiraProject', 'jiraProjectList'], result => {
+      if (result.selectedJiraProject) {
+        setSelectedJiraProject(result.selectedJiraProject as string);
+        // Find project name from cached list
+        const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
+        if (projects) {
+          const proj = projects.find(p => p.key === result.selectedJiraProject);
+          if (proj) setJiraProjectName(proj.name);
+        }
+      }
     });
   }, []);
 
@@ -753,6 +773,39 @@ export default function HomeView({
         )}
       </div>
 
+      {/* JIRA Project section */}
+      {jiraConnected && selectedJiraProject && (
+        <div style={{ padding: '12px 20px 0' }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}>
+            <h2 style={{ fontSize: 14, margin: 0, color: 'var(--heading-color)', fontWeight: 500 }}>JIRA Project</h2>
+            <button
+              onClick={() => onOpenSettings?.('jira')}
+              className="icon-btn"
+              style={{
+                background: 'none',
+                border: 'none',
+                color: colors.textMuted,
+                fontSize: 11,
+                cursor: 'pointer',
+                padding: '2px 6px',
+                textDecoration: 'underline',
+                textUnderlineOffset: '2px',
+                transition: 'all 0.15s',
+              }}>
+              Change
+            </button>
+          </div>
+          <span style={{ fontSize: 13, color: colors.textSecondary }}>
+            {jiraProjectName ? `${jiraProjectName} (${selectedJiraProject})` : selectedJiraProject}
+          </span>
+        </div>
+      )}
+
       {/* Divider */}
       <div style={{ margin: '20px 20px 0', borderTop: `1px solid ${colors.divider}` }} />
 
@@ -1050,6 +1103,31 @@ export default function HomeView({
               </svg>
             </span>
           </button>
+          {jiraConnected && (
+            <button className="settings-row" onClick={() => onOpenSettings('jira')} style={settingsRowStyle}>
+              <span>JIRA</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, color: selectedJiraProject ? colors.green : colors.textSecondary }}>
+                  {selectedJiraProject || 'No project'}
+                </span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
+                  <path
+                    d="M5.75 9.5L12 15.75L18.25 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
+          )}
           <button
             className="settings-row"
             onClick={() => onOpenSettings('autofix')}

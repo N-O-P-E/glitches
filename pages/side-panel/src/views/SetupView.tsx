@@ -1,4 +1,5 @@
 import ConnectionCard from '../components/ConnectionCard';
+import SearchableSelect from '../components/SearchableSelect';
 import { useState, useEffect, useCallback } from 'react';
 import type { ThemeId, ThemeInfo } from '../useTheme';
 import type { AutoFixSettings } from '@extension/shared';
@@ -1897,43 +1898,19 @@ export default function SetupView({
 
               {/* Project selector */}
               {jiraConnected && jiraProjects.length > 0 && (
-                <div>
-                  <span style={{ display: 'block', fontSize: 12, color: colors.textSecondary, marginBottom: 6 }}>
-                    Default Project
-                  </span>
-                  <select
-                    value={selectedJiraProject}
-                    onChange={e => {
-                      setSelectedJiraProject(e.target.value);
-                      chrome.storage.local.set({ selectedJiraProject: e.target.value });
-                    }}
-                    style={{
-                      width: '100%',
-                      background: colors.inputBg,
-                      color: colors.textPrimary,
-                      border: `1px solid ${colors.border}`,
-                      borderRadius: 8,
-                      padding: '10px 14px',
-                      fontSize: 14,
-                      cursor: 'pointer',
-                      outline: 'none',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5L6 7.5L9 4.5' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                      backgroundRepeat: 'no-repeat',
-                      backgroundPosition: 'right 12px center',
-                      paddingRight: 32,
-                      boxSizing: 'border-box' as const,
-                      fontFamily: 'var(--font-body)',
-                      transition: 'all 0.15s',
-                    }}>
-                    {jiraProjects.map(p => (
-                      <option key={p.key} value={p.key} style={{ background: 'var(--bg-secondary)' }}>
-                        {p.name} ({p.key})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <SearchableSelect
+                  label="Default Project"
+                  value={selectedJiraProject}
+                  onChange={val => {
+                    setSelectedJiraProject(val);
+                    chrome.storage.local.set({ selectedJiraProject: val });
+                  }}
+                  options={jiraProjects.map(p => ({
+                    value: p.key,
+                    label: `${p.name} (${p.key})`,
+                  }))}
+                  placeholder="Select a project"
+                />
               )}
             </div>
           )}
