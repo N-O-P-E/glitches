@@ -4,6 +4,8 @@ import type {
   CreateJiraEpicResponse,
   CreateJiraIssueMessage,
   CreateJiraIssueResponse,
+  FetchJiraAssigneesMessage,
+  FetchJiraAssigneesResponse,
   FetchJiraEpicsMessage,
   FetchJiraEpicsResponse,
   FetchJiraIssueTypesMessage,
@@ -468,6 +470,32 @@ const handleFetchJiraIssueTypes = async (
   }
 };
 
+/** Fetch users assignable to a JIRA project */
+const handleFetchJiraAssignees = async (
+  message: FetchJiraAssigneesMessage,
+  sendResponse: (response: FetchJiraAssigneesResponse) => void,
+): Promise<void> => {
+  try {
+    const { projectKey } = message.payload;
+    const res = await jiraFetch(`/rest/api/3/user/assignable/search?project=${projectKey}&maxResults=100`);
+    if (!res.ok) {
+      sendResponse({ success: false, error: `Failed to fetch assignees: ${res.status}` });
+      return;
+    }
+    const data = await res.json();
+    const assignees = (
+      data as Array<{ accountId: string; displayName: string; avatarUrls?: Record<string, string> }>
+    ).map(user => ({
+      accountId: user.accountId,
+      displayName: user.displayName,
+      avatarUrl: user.avatarUrls?.['24x24'],
+    }));
+    sendResponse({ success: true, assignees });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch assignees.' });
+  }
+};
+
 /** Create a new Epic in a JIRA project */
 const handleCreateJiraEpic = async (
   message: CreateJiraEpicMessage,
@@ -527,7 +555,8 @@ const handleCreateJiraIssue = async (
   sendResponse: (response: CreateJiraIssueResponse) => void,
 ): Promise<void> => {
   try {
-    const { projectKey, issueTypeId, epicKey, summary, annotatedScreenshotDataUrl, videoDataUrl } = message.payload;
+    const { projectKey, issueTypeId, epicKey, assigneeAccountId, summary, annotatedScreenshotDataUrl, videoDataUrl } =
+      message.payload;
 
     const adfBody = buildAdfBody(message.payload);
 
@@ -541,6 +570,10 @@ const handleCreateJiraIssue = async (
     if (epicKey) {
       // Link to parent epic
       issueFields.parent = { key: epicKey };
+    }
+
+    if (assigneeAccountId) {
+      issueFields.assignee = { accountId: assigneeAccountId };
     }
 
     const createRes = await jiraFetch('/rest/api/3/issue', {
@@ -621,6 +654,7 @@ export {
   handleFetchJiraProjects,
   handleFetchJiraEpics,
   handleFetchJiraIssueTypes,
+  handleFetchJiraAssignees,
   handleCreateJiraEpic,
   handleCreateJiraIssue,
 };

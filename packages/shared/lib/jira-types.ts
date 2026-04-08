@@ -94,6 +94,17 @@ export interface FetchJiraIssueTypesResponse {
   error?: string;
 }
 
+export interface FetchJiraAssigneesMessage {
+  type: 'FETCH_JIRA_ASSIGNEES';
+  payload: { projectKey: string };
+}
+
+export interface FetchJiraAssigneesResponse {
+  success: boolean;
+  assignees?: Array<{ accountId: string; displayName: string; avatarUrl?: string }>;
+  error?: string;
+}
+
 // --- Issue Creation ---
 
 export interface CreateJiraEpicMessage {
@@ -113,6 +124,7 @@ export interface CreateJiraIssueMessage {
     projectKey: string;
     issueTypeId: string;
     epicKey?: string;
+    assigneeAccountId?: string;
     summary: string;
     description: string;
     screenshotDataUrl: string;
@@ -144,5 +156,6 @@ export type JiraMessage =
   | FetchJiraProjectsMessage
   | FetchJiraEpicsMessage
   | FetchJiraIssueTypesMessage
+  | FetchJiraAssigneesMessage
   | CreateJiraEpicMessage
   | CreateJiraIssueMessage;

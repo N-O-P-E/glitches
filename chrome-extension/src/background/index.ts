@@ -7,6 +7,7 @@ import {
   handleFetchJiraProjects,
   handleFetchJiraEpics,
   handleFetchJiraIssueTypes,
+  handleFetchJiraAssignees,
   handleCreateJiraEpic,
   handleCreateJiraIssue,
 } from './jira.js';
@@ -223,6 +224,10 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'FETCH_JIRA_ISSUE_TYPES') {
       handleFetchJiraIssueTypes(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_ASSIGNEES') {
+      handleFetchJiraAssignees(message, sendResponse);
       return true;
     }
     if (message.type === 'CREATE_JIRA_EPIC') {
