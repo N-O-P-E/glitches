@@ -541,17 +541,10 @@ export default function HomeView({
       // Create combined stream: display video + mixed audio from AudioContext
       const stream = new MediaStream([...displayStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
 
-      // Prefer MP4 (H.264) for JIRA inline preview compatibility; fall back to WebM
       let mimeType = 'video/webm;codecs=vp8,opus';
-      if (MediaRecorder.isTypeSupported('video/mp4;codecs=avc1,opus')) {
-        mimeType = 'video/mp4;codecs=avc1,opus';
-      } else if (MediaRecorder.isTypeSupported('video/mp4')) {
-        mimeType = 'video/mp4';
-      } else if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) {
+      if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) {
         mimeType = 'video/webm;codecs=vp9,opus';
       }
-
-      console.log('[VIR] Recording with mimeType:', mimeType);
 
       chunksRef.current = [];
       recordingStartRef.current = Date.now();
@@ -608,7 +601,7 @@ export default function HomeView({
         if (recorder.state === 'recording') recorder.stop();
       });
 
-      recorder.start(1000); // 1s timeslice for frequent keyframes (fixes glitchy start)
+      recorder.start(); // No timeslice — produces a single valid WebM on stop
       setRecording(true);
       onRecordingStateChange?.(true);
 
