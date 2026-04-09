@@ -158,7 +158,7 @@ The workflow uses [claude-code-action](https://github.com/anthropics/claude-code
 ### Prerequisites
 
 - [Node.js](https://nodejs.org/) >= 22.15.1
-- [pnpm](https://pnpm.io/) 10.x
+- [pnpm](https://pnpm.io/) 10.11.0
 - Google Chrome
 
 ### Getting Started
@@ -179,27 +179,33 @@ Load `dist/` as an unpacked extension in `chrome://extensions` (Developer mode).
 | `pnpm dev` | Development build with HMR |
 | `pnpm build` | Production build |
 | `pnpm zip` | Build + zip for distribution |
-| `pnpm lint` | ESLint |
+| `pnpm lint` | ESLint across all workspaces |
 | `pnpm format` | Prettier |
-| `pnpm type-check` | TypeScript check |
+| `pnpm type-check` | TypeScript check across all workspaces |
 | `pnpm e2e` | End-to-end tests |
+| `pnpm dev:firefox` | Development build for Firefox |
+| `pnpm build:firefox` | Production build for Firefox |
 
 ### Project Structure
 
 ```
-chrome-extension/       # Manifest, background service worker
+chrome-extension/       # Manifest, background service worker, static assets
 pages/
-  side-panel/           # Side panel UI (repo selector, issue form, settings)
-  content-ui/           # Page overlay (screenshot, annotation canvas, recording overlay)
+  side-panel/           # Side panel UI (repo selector, issue form, settings, recording)
+  content-ui/           # Page overlay (screenshot canvas, drawing tools, recording overlay)
   content/              # Content script (DOM inspection, main-world injection)
-  popup/                # Extension popup
 packages/
-  shared/               # Message types, utilities, browser metadata
-  ui/                   # Tailwind config
-  i18n/                 # Localization
-  env/                  # Environment flags
-  hmr/                  # Hot module reload
-  vite-config/          # Shared Vite setup
+  shared/               # Message types, browser metadata, console capture, Shopify detection
+  ui/                   # Shared React component library
+  i18n/                 # Internationalization (English)
+  env/                  # Environment variable management
+  hmr/                  # Hot module replacement for development
+  vite-config/          # Shared Vite build configuration
+  tsconfig/             # Shared TypeScript configuration
+  tailwindcss-config/   # Shared Tailwind CSS configuration
+  dev-utils/            # Development utilities
+  module-manager/       # Module management tooling
+  zipper/               # Build compression for distribution
 ```
 
 ---

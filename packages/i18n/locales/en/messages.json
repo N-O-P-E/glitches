@@ -1,7 +1,7 @@
 {
   "extensionDescription": {
     "description": "Extension description",
-    "message": "Report visual issues without switching context. Shorter dev cycles, everyone can contribute, not just developers."
+    "message": "Report visual bugs directly to GitHub with screenshots, screen recordings, annotations and auto-fix using Claude Code. No bug tracker needed — issues go straight to your repo."
   },
   "extensionName": {
     "description": "Extension name",
