@@ -106,7 +106,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
           </svg>
           Back
         </button>
-        <button onClick={onSkip} className="btn btn-ghost">
+        <button onClick={onSkip} className="btn btn-secondary">
           Skip for now
         </button>
       </div>

@@ -142,7 +142,7 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
           </svg>
           Back
         </button>
-        <button onClick={onSkip} className="btn btn-ghost">
+        <button onClick={onSkip} className="btn btn-secondary">
           Skip for now
         </button>
       </div>
