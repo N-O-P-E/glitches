@@ -1,46 +1,95 @@
 import DotGridBackground from './components/DotGridBackground';
 import ProgressBar from './components/ProgressBar';
+import StatusDot from './components/StatusDot';
 import ThemeToggle from './components/ThemeToggle';
 import CompleteStep from './steps/CompleteStep';
 import GitHubSetupStep from './steps/GitHubSetupStep';
 import JiraSetupStep from './steps/JiraSetupStep';
 import PlatformStep from './steps/PlatformStep';
 import WelcomeStep from './steps/WelcomeStep';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
-type Step = 'welcome' | 'platforms' | 'github' | 'jira' | 'productive' | 'complete';
+type Step = 'welcome' | 'platforms' | 'github' | 'jira' | 'productive' | 'complete' | 'brand-reveal';
 
 const SETUP_STEPS: Step[] = ['github', 'jira', 'productive'];
+const VALID_STEPS: Step[] = ['welcome', 'platforms', 'github', 'jira', 'productive', 'complete', 'brand-reveal'];
+
+const getStepFromURL = (): Step => {
+  const params = new URLSearchParams(window.location.search);
+  const s = params.get('step') as Step | null;
+  return s && VALID_STEPS.includes(s) ? s : 'welcome';
+};
+
+const setStepInURL = (step: Step) => {
+  const url = new URL(window.location.href);
+  url.searchParams.set('step', step);
+  window.history.replaceState({}, '', url.toString());
+};
 
 export default function OnboardingApp() {
-  const [step, setStep] = useState<Step>('welcome');
+  const [step, setStepState] = useState<Step>(getStepFromURL);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
-  const [blurring, setBlurring] = useState(false);
   const [brandReveal, setBrandReveal] = useState<{ name: string; accent: string } | null>(null);
-  const [showBrandContent, setShowBrandContent] = useState(false);
 
-  const handleBrandApplied = useCallback((brand: { name: string; accent: string }) => {
-    setBrandReveal(brand);
-    // Step 1: Blur out current content
-    setBlurring(true);
-    // Step 2: While blurred, swap to brand reveal
-    setTimeout(() => {
-      setShowBrandContent(true);
-      // Step 3: Unblur to reveal branded content
-      setTimeout(() => setBlurring(false), 300);
-    }, 800);
-    // Step 4: After viewing branded content, advance to platforms
-    setTimeout(() => {
-      setStep('platforms');
-      setBlurring(false);
-      setShowBrandContent(false);
-      setBrandReveal(null);
-    }, 3500);
+  // Transition state: 'idle' | 'blurring-out' | 'blurred' | 'unblurring'
+  const [transition, setTransition] = useState<'idle' | 'blurring-out' | 'blurred' | 'unblurring'>('idle');
+
+  const setStep = useCallback((s: Step) => {
+    setStepState(s);
+    setStepInURL(s);
   }, []);
+
+  // Sync URL on popstate (browser back/forward)
+  useEffect(() => {
+    const handler = () => setStepState(getStepFromURL());
+    window.addEventListener('popstate', handler);
+    return () => window.removeEventListener('popstate', handler);
+  }, []);
+
+  // Load selected platforms from storage on mount
+  useEffect(() => {
+    chrome.storage.local.get('selectedPlatforms', result => {
+      if (Array.isArray(result.selectedPlatforms)) {
+        setSelectedPlatforms(result.selectedPlatforms);
+      }
+    });
+  }, []);
+
+  // Save selected platforms to storage when they change
+  useEffect(() => {
+    if (selectedPlatforms.length > 0) {
+      chrome.storage.local.set({ selectedPlatforms });
+    }
+  }, [selectedPlatforms]);
 
   const togglePlatform = useCallback((id: string) => {
     setSelectedPlatforms(prev => (prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]));
   }, []);
+
+  const handleBrandApplied = useCallback(
+    (brand: { name: string; accent: string }) => {
+      setBrandReveal(brand);
+
+      // Phase 1: blur out (700ms CSS transition)
+      setTransition('blurring-out');
+
+      // Phase 2: once blurred, swap content to brand-reveal step
+      setTimeout(() => {
+        setTransition('blurred');
+        setStep('brand-reveal');
+
+        // Phase 3: unblur to reveal branded content (700ms CSS transition)
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            setTransition('unblurring');
+            // Phase 4: transition complete
+            setTimeout(() => setTransition('idle'), 700);
+          });
+        });
+      }, 700);
+    },
+    [setStep],
+  );
 
   // Build the dynamic step sequence based on selected platforms
   const getStepSequence = useCallback((): Step[] => {
@@ -55,7 +104,7 @@ export default function OnboardingApp() {
       const next = sequence[idx + 1];
       if (next) setStep(next);
     },
-    [getStepSequence],
+    [getStepSequence, setStep],
   );
 
   const goBackFrom = useCallback(
@@ -65,15 +114,17 @@ export default function OnboardingApp() {
       const prev = sequence[idx - 1];
       if (prev) setStep(prev);
     },
-    [getStepSequence],
+    [getStepSequence, setStep],
   );
 
   const stepSequence = getStepSequence();
   const stepIndex = stepSequence.indexOf(step);
+  const isBlurred = transition === 'blurring-out' || transition === 'blurred';
 
   return (
     <div className="bg-bg relative min-h-screen font-sans">
       <DotGridBackground />
+
       {/* Top bar */}
       <div className="fixed right-0 top-0 z-20 flex items-center gap-1 p-3">
         <ThemeToggle />
@@ -91,60 +142,17 @@ export default function OnboardingApp() {
           Close
         </button>
       </div>
-      <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />
-      {/* Brand reveal overlay — shown while main content is blurred */}
-      {showBrandContent && brandReveal && (
-        <div className="fade-in fixed inset-0 z-30 flex items-center justify-center px-6">
-          <div className="w-full max-w-lg text-center">
-            <div
-              className="mx-auto mb-[var(--nope-space-lg)] flex h-14 w-14 items-center justify-center rounded-[var(--nope-radius-lg)]"
-              style={{ background: brandReveal.accent }}>
-              <span className="text-lg font-bold text-white">{brandReveal.name.slice(0, 2).toUpperCase()}</span>
-            </div>
-            <h2 className="text-text-primary text-xl font-semibold tracking-tight">Welcome to {brandReveal.name}</h2>
-            <p className="text-text-secondary mt-2 text-sm">Your branded workspace is ready</p>
-            <div className="border-border bg-bg mx-auto mt-[var(--nope-space-xl)] max-w-sm overflow-hidden rounded-[var(--nope-radius-md)] border text-left">
-              <div className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-space-md)]">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
-                  <path
-                    d="M4.75 12.75L10 18.25L19.25 5.75"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="text-text-primary text-xs">Custom branding applied</span>
-              </div>
-              <div className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-space-md)]">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
-                  <path
-                    d="M4.75 12.75L10 18.25L19.25 5.75"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="text-text-primary text-xs">Studio N.O.P.E. branding hidden</span>
-              </div>
-              <div className="flex items-center gap-[var(--nope-space-sm)] p-[var(--nope-space-md)]">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
-                  <path
-                    d="M4.75 12.75L10 18.25L19.25 5.75"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                  />
-                </svg>
-                <span className="text-text-primary text-xs">Team connectors pre-configured</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
+      {step !== 'brand-reveal' && <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />}
+
+      {/* Main content — blurs during brand transition */}
       <div
-        className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8 transition-all duration-700"
-        style={blurring ? { filter: 'blur(12px) saturate(0.5)', opacity: 0.3 } : {}}>
+        className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8"
+        style={{
+          transition: 'filter 700ms ease, opacity 700ms ease',
+          filter: isBlurred ? 'blur(16px) saturate(0.4)' : 'blur(0) saturate(1)',
+          opacity: isBlurred ? 0.15 : 1,
+        }}>
         <div className="w-full max-w-lg">
           {step === 'welcome' && (
             <WelcomeStep onNext={() => setStep('platforms')} onBrandApplied={handleBrandApplied} />
@@ -188,6 +196,43 @@ export default function OnboardingApp() {
                 window.close();
               }}
             />
+          )}
+
+          {/* Brand reveal — a real step, same layout position as other steps */}
+          {step === 'brand-reveal' && brandReveal && (
+            <div className="fade-in text-center">
+              {/* Brand logo */}
+              <div
+                className="mx-auto mb-[var(--nope-space-xl)] flex h-14 w-14 items-center justify-center rounded-[var(--nope-radius-lg)]"
+                style={{ background: brandReveal.accent }}>
+                <span className="text-lg font-bold text-white">{brandReveal.name.slice(0, 2).toUpperCase()}</span>
+              </div>
+
+              <h2 className="text-text-primary text-xl font-semibold tracking-tight">Welcome to {brandReveal.name}</h2>
+              <p className="text-text-secondary mx-auto mt-2 max-w-sm text-sm">Your branded workspace is ready</p>
+
+              {/* Checklist */}
+              <div className="border-border bg-bg mx-auto mt-[var(--nope-space-xl)] max-w-sm overflow-hidden rounded-[var(--nope-card-radius)] border text-left">
+                {['Custom branding applied', 'Studio N.O.P.E. branding hidden', 'Team connectors pre-configured'].map(
+                  (text, i) => (
+                    <div
+                      key={text}
+                      className={`flex items-center gap-[var(--nope-space-sm)] p-[var(--nope-card-padding)] ${i < 2 ? 'border-border border-b' : ''}`}>
+                      <StatusDot status="green" />
+                      <span className="text-text-primary text-xs">{text}</span>
+                    </div>
+                  ),
+                )}
+              </div>
+
+              {/* Continue button in brand accent */}
+              <button
+                onClick={() => setStep('platforms')}
+                className="mx-auto mt-[var(--nope-space-xl)] flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[var(--nope-radius-md)] px-6 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                style={{ background: brandReveal.accent }}>
+                Continue setup
+              </button>
+            </div>
           )}
         </div>
       </div>
