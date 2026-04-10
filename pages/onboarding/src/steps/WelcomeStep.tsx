@@ -2,6 +2,7 @@ import InviteCodeSection from '../components/InviteCodeSection';
 
 interface WelcomeStepProps {
   onNext: () => void;
+  onBrandApplied?: (brand: { name: string; accent: string }) => void;
 }
 
 const FEATURES = [
@@ -84,7 +85,7 @@ const FEATURES = [
   },
 ];
 
-export default function WelcomeStep({ onNext }: WelcomeStepProps) {
+export default function WelcomeStep({ onNext, onBrandApplied }: WelcomeStepProps) {
   return (
     <div className="animate-in flex flex-col items-center">
       {/* Header area (above the container) */}
@@ -127,7 +128,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
 
         {/* Invite code section */}
         <div className="border-border border-t">
-          <InviteCodeSection />
+          <InviteCodeSection onBrandApplied={onBrandApplied} />
         </div>
 
         {/* CTA button */}

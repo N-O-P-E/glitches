@@ -15,6 +15,17 @@ const SETUP_STEPS: Step[] = ['github', 'jira', 'productive'];
 export default function OnboardingApp() {
   const [step, setStep] = useState<Step>('welcome');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [blurring, setBlurring] = useState(false);
+
+  const handleBrandApplied = useCallback(() => {
+    // Blur out the page
+    setBlurring(true);
+    // After blur completes, advance to platforms
+    setTimeout(() => {
+      setStep('platforms');
+      setBlurring(false);
+    }, 1200);
+  }, []);
 
   const togglePlatform = useCallback((id: string) => {
     setSelectedPlatforms(prev => (prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]));
@@ -70,9 +81,13 @@ export default function OnboardingApp() {
         </button>
       </div>
       <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />
-      <div className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8">
+      <div
+        className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8 transition-all duration-700"
+        style={blurring ? { filter: 'blur(12px) saturate(0.5)', opacity: 0.3 } : {}}>
         <div className="w-full max-w-lg">
-          {step === 'welcome' && <WelcomeStep onNext={() => setStep('platforms')} />}
+          {step === 'welcome' && (
+            <WelcomeStep onNext={() => setStep('platforms')} onBrandApplied={handleBrandApplied} />
+          )}
           {step === 'platforms' && (
             <PlatformStep
               onNext={() => goNextFrom('platforms')}
