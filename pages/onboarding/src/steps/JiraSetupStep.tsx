@@ -96,7 +96,7 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
         </AccordionStep>
 
         <AccordionStep number={2} title="Create an API token">
-          <ol className="text-text-secondary list-inside list-decimal space-y-2 text-sm leading-relaxed">
+          <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
             <li>
               Open{' '}
               <a

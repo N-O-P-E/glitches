@@ -25,7 +25,7 @@ export default function AccordionStep({
         className="hover:bg-bg-secondary flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left transition-colors">
         <span
           className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
-          style={{ background: 'var(--nope-accent-green)', color: 'var(--nope-bg)', ...numberStyle }}>
+          style={{ background: 'var(--nope-border-hover)', color: 'var(--nope-text-primary)', ...numberStyle }}>
           {number}
         </span>
         <span className="text-text-primary flex-1 text-sm">{title}</span>
@@ -43,7 +43,11 @@ export default function AccordionStep({
           />
         </svg>
       </button>
-      {open && <div className="px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pl-12">{children}</div>}
+      {open && (
+        <div className="px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pl-12 text-xs leading-relaxed">
+          {children}
+        </div>
+      )}
     </div>
   );
 }

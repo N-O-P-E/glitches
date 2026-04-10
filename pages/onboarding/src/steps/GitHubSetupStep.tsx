@@ -42,7 +42,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
       {/* Accordion card */}
       <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
         <AccordionStep number={1} title="Create a Personal Access Token" defaultOpen>
-          <ol className="text-text-secondary list-inside list-decimal space-y-2 text-sm leading-relaxed">
+          <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
             <li>
               Open{' '}
               <a
@@ -69,7 +69,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
               Select the <span className={inlineCode}>repo</span> scope
             </>
           }>
-          <div className="text-text-secondary space-y-2 text-sm leading-relaxed">
+          <div className="text-text-tertiary space-y-1.5">
             <p>
               Under <strong className="text-text-primary font-medium">Select scopes</strong>, check the{' '}
               <span className={inlineCode}>repo</span> box. This grants access to create issues and upload attachments.
