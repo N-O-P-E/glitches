@@ -1,5 +1,6 @@
 import DotGridBackground from './components/DotGridBackground';
 import ProgressBar from './components/ProgressBar';
+import CompleteStep from './steps/CompleteStep';
 import GitHubSetupStep from './steps/GitHubSetupStep';
 import JiraSetupStep from './steps/JiraSetupStep';
 import PlatformStep from './steps/PlatformStep';
@@ -86,10 +87,13 @@ export default function OnboardingApp() {
             </div>
           )}
           {step === 'complete' && (
-            <div>
-              <h1 className="text-text-primary text-2xl font-semibold tracking-tight">All set!</h1>
-              <p className="text-text-secondary mt-2 text-sm">Setup complete step — coming soon.</p>
-            </div>
+            <CompleteStep
+              selectedPlatforms={selectedPlatforms}
+              onComplete={() => {
+                chrome.storage.local.set({ onboardingCompleted: true });
+                window.close();
+              }}
+            />
           )}
         </div>
       </div>
