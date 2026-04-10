@@ -104,8 +104,8 @@ code {
 .code-inline {
   background: var(--nope-bg-tertiary);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--nope-radius-sm);
   font-size: var(--nope-text-xs);
-  color: var(--nope-text-primary);
+  color: var(--nope-text-secondary);
   font-family: var(--nope-font-mono);
 }
