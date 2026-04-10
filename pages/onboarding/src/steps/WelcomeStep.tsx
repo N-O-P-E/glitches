@@ -126,7 +126,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
         </div>
 
         {/* Invite code section */}
-        <div className="border-border border-t p-[var(--nope-card-padding)]">
+        <div className="border-border border-t">
           <InviteCodeSection />
         </div>
 
