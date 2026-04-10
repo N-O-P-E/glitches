@@ -122,8 +122,8 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
 
         {/* Privacy note */}
         <div className="p-[var(--nope-card-padding)]">
-          <div className="text-text-tertiary flex items-start gap-[var(--nope-space-sm)] text-xs leading-relaxed">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="mt-px flex-shrink-0">
+          <div className="text-text-tertiary flex items-center gap-[var(--nope-space-sm)] text-xs leading-relaxed">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="flex-shrink-0">
               <path
                 d="M4.75 11.75C4.75 10.6454 5.64543 9.75 6.75 9.75H17.25C18.3546 9.75 19.25 10.6454 19.25 11.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V11.75Z"
                 stroke="currentColor"
