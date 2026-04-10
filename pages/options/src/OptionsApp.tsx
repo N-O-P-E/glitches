@@ -1,328 +1,1045 @@
 import DotGridBackground from './components/DotGridBackground';
-import SettingsRow from './components/SettingsRow';
-import SettingsSection from './components/SettingsSection';
 import StatusDot from './components/StatusDot';
-import Toggle from './components/Toggle';
-import { useEffect, useState, useCallback } from 'react';
+import ThemeToggle from './components/ThemeToggle';
+import { useEffect, useState, useRef, useCallback } from 'react';
 
-interface ConnectionState {
-  githubToken?: string;
-  jiraDomain?: string;
-  jiraEmail?: string;
-  jiraToken?: string;
-  selectedRepo?: string;
-  selectedBranch?: string;
-  selectedJiraProject?: string;
-  repoList?: string[];
-  jiraProjectList?: Array<{ key: string; name: string }>;
-  theme?: string;
-  autoFixSettings?: { anthropicApiKey?: string; systemPrompt?: string; model?: string };
+const inlineCode = 'code-inline';
+
+// ── Multi-select picker with search ──────────────────────────────────
+
+interface MultiPickerProps {
+  items: string[];
+  selected: string[];
+  onChange: (selected: string[]) => void;
+  loading?: boolean;
+  placeholder?: string;
+  renderLabel?: (item: string) => string;
 }
 
-const ALL_CONNECTORS = [
-  { id: 'github', name: 'GitHub', color: '#fff' },
-  { id: 'jira', name: 'Jira', color: '#2684FF' },
-  { id: 'productive', name: 'Productive', color: '#AB40FF' },
-  { id: 'notion', name: 'Notion', color: '#fff' },
-];
-
-const maskToken = (token: string) => (token.length > 8 ? `${token.slice(0, 4)}····${token.slice(-4)}` : '••••••');
-
-export default function OptionsApp() {
-  const [state, setState] = useState<ConnectionState>({});
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-
-  const load = useCallback(() => {
-    chrome.storage.local.get(null, result => {
-      setState(result as ConnectionState);
-      if (result.theme === 'light' || result.theme === 'dark') {
-        setTheme(result.theme);
-        document.documentElement.setAttribute('data-theme', result.theme);
-      }
-    });
-  }, []);
+const MultiPicker = ({
+  items,
+  selected,
+  onChange,
+  loading,
+  placeholder = 'Search...',
+  renderLabel,
+}: MultiPickerProps) => {
+  const [search, setSearch] = useState('');
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    const handler = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setSearch('');
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
 
-  const isConnected = (id: string) => {
-    if (id === 'github') return !!state.githubToken;
-    if (id === 'jira') return !!state.jiraDomain && !!state.jiraToken;
-    return false;
+  const label = renderLabel ?? ((item: string) => item);
+  const available = items.filter(i => !selected.includes(i));
+  const filtered = search ? available.filter(i => label(i).toLowerCase().includes(search.toLowerCase())) : available;
+
+  const add = (item: string) => {
+    onChange([...selected, item]);
+    setSearch('');
   };
 
-  const toggleTheme = (t: 'dark' | 'light') => {
-    setTheme(t);
-    document.documentElement.setAttribute('data-theme', t);
-    chrome.storage.local.set({ theme: t });
+  const remove = (item: string) => {
+    onChange(selected.filter(s => s !== item));
   };
 
-  const disconnect = (id: string) => {
-    if (id === 'github') {
-      chrome.storage.local.remove(['githubToken', 'repoList', 'selectedRepo', 'selectedBranch']);
-    } else if (id === 'jira') {
-      chrome.storage.local.remove(['jiraDomain', 'jiraEmail', 'jiraToken', 'selectedJiraProject', 'jiraProjectList']);
+  return (
+    <div ref={containerRef}>
+      {/* Selected pills */}
+      {selected.length > 0 && (
+        <div className="mb-[var(--nope-space-sm)] flex flex-wrap gap-[var(--nope-space-xs)]">
+          {selected.map((item, i) => (
+            <span
+              key={item}
+              className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 truncate rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs">
+              {i === 0 && (
+                <span className="text-accent text-[9px] font-semibold uppercase tracking-wider">Default</span>
+              )}
+              {label(item)}
+              <button
+                onClick={() => remove(item)}
+                className="text-text-tertiary hover:text-text-primary -mr-0.5 cursor-pointer border-none bg-transparent p-0 transition-colors">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Search input */}
+      <div className="relative">
+        <input
+          type="text"
+          value={search}
+          onChange={e => {
+            setSearch(e.target.value);
+            if (!open) setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          placeholder={loading ? 'Loading...' : placeholder}
+          disabled={loading}
+          className="input w-full"
+        />
+
+        {/* Dropdown */}
+        {open && filtered.length > 0 && (
+          <div
+            className="bg-bg-secondary absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-[var(--nope-radius-md)] border"
+            style={{ borderColor: 'var(--nope-border-hover)', boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}>
+            {filtered.slice(0, 20).map(item => (
+              <button
+                key={item}
+                onClick={() => add(item)}
+                className="text-text-primary hover:bg-bg-tertiary w-full cursor-pointer border-none bg-transparent px-[var(--nope-space-md)] py-2 text-left text-xs transition-colors"
+                style={{ fontFamily: 'var(--nope-font-sans)' }}>
+                {label(item)}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ── Main app ─────────────────────────────────────────────────────────
+
+export default function OptionsApp() {
+  // GitHub state
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [githubUsername, setGithubUsername] = useState('');
+  const [githubMaskedToken, setGithubMaskedToken] = useState('');
+  const [githubKey, setGithubKey] = useState(0);
+  const [changingGithubToken, setChangingGithubToken] = useState(false);
+  const [githubTokenInput, setGithubTokenInput] = useState('');
+  const [githubTokenError, setGithubTokenError] = useState('');
+  const [githubTokenValidating, setGithubTokenValidating] = useState(false);
+  const [allRepos, setAllRepos] = useState<string[]>([]);
+  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
+  const [reposLoading, setReposLoading] = useState(false);
+
+  // Jira state
+  const [jiraConnected, setJiraConnected] = useState(false);
+  const [jiraDisplayName, setJiraDisplayName] = useState('');
+  const [jiraMaskedToken, setJiraMaskedToken] = useState('');
+  const [jiraKey, setJiraKey] = useState(0);
+  const [changingJiraToken, setChangingJiraToken] = useState(false);
+  const [jiraTokenInput, setJiraTokenInput] = useState('');
+  const [jiraTokenError, setJiraTokenError] = useState('');
+  const [jiraTokenValidating, setJiraTokenValidating] = useState(false);
+  const [jiraDomain, setJiraDomain] = useState('');
+  const [jiraEmail, setJiraEmail] = useState('');
+  const [allJiraProjects, setAllJiraProjects] = useState<Array<{ key: string; name: string }>>([]);
+  const [selectedJiraProjects, setSelectedJiraProjects] = useState<string[]>([]);
+  const [jiraProjectsLoading, setJiraProjectsLoading] = useState(false);
+
+  // Auto-fix state
+  const [anthropicApiKey, setAnthropicApiKey] = useState('');
+  const [autoFixSaved, setAutoFixSaved] = useState(false);
+  const [autoFixEditing, setAutoFixEditing] = useState(false);
+  const [autoFixMasked, setAutoFixMasked] = useState('');
+  const [autoFixByDefault, setAutoFixByDefault] = useState(false);
+  const [repoWorkflowStatus, setRepoWorkflowStatus] = useState<
+    Record<string, 'checking' | 'installed' | 'outdated' | 'missing'>
+  >({});
+  const [repoSecretStatus, setRepoSecretStatus] = useState<Record<string, 'checking' | 'set' | 'missing'>>({});
+  const [installingWorkflow, setInstallingWorkflow] = useState<string | null>(null);
+
+  // Section refs
+  const githubRef = useRef<HTMLElement>(null);
+  const jiraRef = useRef<HTMLElement>(null);
+  const appearanceRef = useRef<HTMLElement>(null);
+  const autofixRef = useRef<HTMLElement>(null);
+  const aboutRef = useRef<HTMLElement>(null);
+
+  const section = new URLSearchParams(window.location.search).get('section') ?? undefined;
+
+  // Load settings
+  useEffect(() => {
+    chrome.storage.local.get(
+      [
+        'githubToken',
+        'repoList',
+        'selectedRepos',
+        'selectedRepo',
+        'jiraDomain',
+        'jiraEmail',
+        'jiraToken',
+        'selectedJiraProjects',
+        'selectedJiraProject',
+        'jiraProjectList',
+        'autoFixSettings',
+      ],
+      result => {
+        const ghToken = result.githubToken as string | undefined;
+        if (ghToken) {
+          setGithubConnected(true);
+          setGithubMaskedToken(`${ghToken.slice(0, 4)}····${ghToken.slice(-4)}`);
+          fetch('https://api.github.com/user', {
+            headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' },
+          })
+            .then(res => (res.ok ? res.json() : null))
+            .then(user => {
+              if (user) setGithubUsername(user.login);
+            })
+            .catch(() => {});
+        }
+
+        const repoList = (result.repoList as string[]) ?? [];
+        if (repoList.length) setAllRepos(repoList);
+        // Migrate from single selectedRepo to multi selectedRepos
+        const multiRepos = result.selectedRepos as string[] | undefined;
+        const singleRepo = result.selectedRepo as string | undefined;
+        if (multiRepos && multiRepos.length > 0) {
+          setSelectedRepos(multiRepos);
+        } else if (singleRepo) {
+          setSelectedRepos([singleRepo]);
+        }
+
+        const jd = result.jiraDomain as string | undefined;
+        const je = result.jiraEmail as string | undefined;
+        const jt = result.jiraToken as string | undefined;
+        if (jd) setJiraDomain(jd);
+        if (je) setJiraEmail(je);
+        if (jd && jt) {
+          setJiraConnected(true);
+          setJiraMaskedToken(`${jt.slice(0, 4)}····${jt.slice(-4)}`);
+          // Fetch display name
+          fetch(`https://${jd}/rest/api/3/myself`, {
+            headers: { Authorization: `Basic ${btoa(`${je}:${jt}`)}`, Accept: 'application/json' },
+          })
+            .then(res => (res.ok ? res.json() : null))
+            .then(user => {
+              if (user) setJiraDisplayName(user.displayName);
+            })
+            .catch(() => {});
+        }
+
+        const cachedProjects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
+        if (cachedProjects) setAllJiraProjects(cachedProjects);
+        const multiProjects = result.selectedJiraProjects as string[] | undefined;
+        const singleProject = result.selectedJiraProject as string | undefined;
+        if (multiProjects && multiProjects.length > 0) {
+          setSelectedJiraProjects(multiProjects);
+        } else if (singleProject) {
+          setSelectedJiraProjects([singleProject]);
+        }
+
+        const autoFix = result.autoFixSettings as { anthropicApiKey?: string; autoFixByDefault?: boolean } | undefined;
+        if (autoFix?.autoFixByDefault) setAutoFixByDefault(true);
+        if (autoFix?.anthropicApiKey) {
+          const key = autoFix.anthropicApiKey;
+          setAutoFixSaved(true);
+          setAutoFixMasked(`${key.slice(0, 7)}····${key.slice(-4)}`);
+        }
+      },
+    );
+  }, []);
+
+  // Scroll to section
+  useEffect(() => {
+    if (!section) return;
+    const refs: Record<string, React.RefObject<HTMLElement | null>> = {
+      github: githubRef,
+      token: githubRef,
+      repos: githubRef,
+      jira: jiraRef,
+      theme: appearanceRef,
+      appearance: appearanceRef,
+      autofix: autofixRef,
+      about: aboutRef,
+    };
+    const ref = refs[section];
+    if (ref?.current) {
+      setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
     }
-    load();
+  }, [section]);
+
+  // Fetch repos when GitHub connected
+  useEffect(() => {
+    if (!githubConnected) return;
+    setReposLoading(true);
+    chrome.storage.local.get('githubToken', result => {
+      const token = result.githubToken as string;
+      if (!token) {
+        setReposLoading(false);
+        return;
+      }
+      fetch('https://api.github.com/user/repos?per_page=100&sort=updated', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+      })
+        .then(res => (res.ok ? res.json() : []))
+        .then((data: Array<{ full_name: string }>) => {
+          const names = data.map(r => r.full_name);
+          setAllRepos(names);
+          chrome.storage.local.set({ repoList: names });
+          setReposLoading(false);
+        })
+        .catch(() => setReposLoading(false));
+    });
+  }, [githubConnected]);
+
+  // Check workflow/secret status per selected repo when auto-fix is enabled
+  useEffect(() => {
+    if (!autoFixSaved || selectedRepos.length === 0) return;
+    for (const repo of selectedRepos) {
+      setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'checking' }));
+      setRepoSecretStatus(prev => ({ ...prev, [repo]: 'checking' }));
+      chrome.runtime
+        .sendMessage({ type: 'CHECK_REPO_WORKFLOW', payload: { repo } })
+        .then((res: { success: boolean; exists?: boolean; current?: boolean }) => {
+          setRepoWorkflowStatus(prev => ({
+            ...prev,
+            [repo]: res.success && res.exists ? (res.current ? 'installed' : 'outdated') : 'missing',
+          }));
+        })
+        .catch(() => setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'missing' })));
+      chrome.runtime
+        .sendMessage({ type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } })
+        .then((res: { success: boolean; exists?: boolean }) => {
+          setRepoSecretStatus(prev => ({ ...prev, [repo]: res.success && res.exists ? 'set' : 'missing' }));
+        })
+        .catch(() => setRepoSecretStatus(prev => ({ ...prev, [repo]: 'missing' })));
+    }
+  }, [autoFixSaved, selectedRepos]);
+
+  // Fetch Jira projects when connected
+  useEffect(() => {
+    if (!jiraConnected) return;
+    setJiraProjectsLoading(true);
+    chrome.runtime
+      .sendMessage({ type: 'FETCH_JIRA_PROJECTS' })
+      .then((response: { success: boolean; projects?: Array<{ key: string; name: string }> }) => {
+        if (response?.success && response.projects) {
+          setAllJiraProjects(response.projects);
+          chrome.storage.local.set({ jiraProjectList: response.projects });
+        }
+        setJiraProjectsLoading(false);
+      })
+      .catch(() => setJiraProjectsLoading(false));
+  }, [jiraConnected]);
+
+  // -- Handlers --
+
+  const handleGitHubConnect = useCallback(async (token: string) => {
+    setGithubTokenValidating(true);
+    setGithubTokenError('');
+    try {
+      const res = await fetch('https://api.github.com/user', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+      });
+      if (res.ok) {
+        const user = await res.json();
+        await chrome.storage.local.set({ githubToken: token });
+        setGithubConnected(true);
+        setGithubUsername(user.login);
+        setGithubMaskedToken(`${token.slice(0, 4)}····${token.slice(-4)}`);
+        setChangingGithubToken(false);
+        setGithubTokenInput('');
+      } else {
+        setGithubTokenError('Invalid or expired token');
+      }
+    } catch {
+      setGithubTokenError('Connection failed');
+    }
+    setGithubTokenValidating(false);
+  }, []);
+
+  const handleGitHubDisconnect = () => {
+    chrome.storage.local.remove(['githubToken', 'repoList', 'selectedRepo', 'selectedRepos']);
+    setGithubConnected(false);
+    setGithubUsername('');
+    setGithubMaskedToken('');
+    setAllRepos([]);
+    setSelectedRepos([]);
+    setGithubKey(k => k + 1);
+    chrome.runtime.sendMessage({ type: 'TOKEN_REVOKED' }).catch(() => {});
   };
 
-  const openOnboarding = (step?: string) => {
-    const url = step
-      ? chrome.runtime.getURL(`onboarding/index.html?step=${step}`)
-      : chrome.runtime.getURL('onboarding/index.html');
-    chrome.tabs.create({ url });
+  const handleReposChange = (repos: string[]) => {
+    setSelectedRepos(repos);
+    chrome.storage.local.set({ selectedRepos: repos, selectedRepo: repos[0] ?? '' });
   };
 
-  const connectedCount = ALL_CONNECTORS.filter(c => isConnected(c.id)).length;
+  const handleJiraConnect = useCallback(
+    async (token: string) => {
+      const trimmedDomain = jiraDomain
+        .trim()
+        .replace(/^https?:\/\//, '')
+        .replace(/\/$/, '');
+      const trimmedEmail = jiraEmail.trim();
+      if (!trimmedDomain || !trimmedEmail) {
+        setJiraTokenError('Enter your domain and email first');
+        return;
+      }
+      setJiraTokenValidating(true);
+      setJiraTokenError('');
+      try {
+        const res = await fetch(`https://${trimmedDomain}/rest/api/3/myself`, {
+          headers: { Authorization: `Basic ${btoa(`${trimmedEmail}:${token}`)}`, Accept: 'application/json' },
+        });
+        if (res.ok) {
+          const user = await res.json();
+          await chrome.storage.local.set({ jiraDomain: trimmedDomain, jiraEmail: trimmedEmail, jiraToken: token });
+          setJiraConnected(true);
+          setJiraDisplayName(user.displayName);
+          setJiraMaskedToken(`${token.slice(0, 4)}····${token.slice(-4)}`);
+          setChangingJiraToken(false);
+          setJiraTokenInput('');
+        } else {
+          setJiraTokenError('Authentication failed');
+        }
+      } catch {
+        setJiraTokenError('Connection failed');
+      }
+      setJiraTokenValidating(false);
+    },
+    [jiraDomain, jiraEmail],
+  );
+
+  const handleJiraDisconnect = () => {
+    chrome.storage.local.remove([
+      'jiraDomain',
+      'jiraEmail',
+      'jiraToken',
+      'selectedJiraProject',
+      'selectedJiraProjects',
+      'jiraProjectList',
+    ]);
+    setJiraConnected(false);
+    setJiraDisplayName('');
+    setJiraMaskedToken('');
+    setJiraDomain('');
+    setJiraEmail('');
+    setAllJiraProjects([]);
+    setSelectedJiraProjects([]);
+    setJiraKey(k => k + 1);
+    chrome.runtime.sendMessage({ type: 'TOKEN_REVOKED' }).catch(() => {});
+  };
+
+  const handleJiraProjectsChange = (projects: string[]) => {
+    setSelectedJiraProjects(projects);
+    chrome.storage.local.set({ selectedJiraProjects: projects, selectedJiraProject: projects[0] ?? '' });
+  };
+
+  const handleAutoFixSave = () => {
+    const key = anthropicApiKey.trim();
+    if (!key) return;
+    chrome.storage.local.get('autoFixSettings', result => {
+      const current = (result.autoFixSettings as Record<string, unknown>) ?? {};
+      chrome.storage.local.set({
+        autoFixSettings: { ...current, enabled: true, anthropicApiKey: key },
+      });
+    });
+    setAutoFixSaved(true);
+    setAutoFixEditing(false);
+    setAutoFixMasked(`${key.slice(0, 7)}····${key.slice(-4)}`);
+    setAnthropicApiKey('');
+  };
+
+  const handleInstallWorkflow = async (repo: string) => {
+    setInstallingWorkflow(repo);
+    try {
+      const res = (await chrome.runtime.sendMessage({
+        type: 'ENSURE_AUTO_FIX_WORKFLOW',
+        payload: { repo },
+      })) as { success: boolean; error?: string };
+      if (res.success) {
+        setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'installed' }));
+      }
+    } catch {
+      // ignore
+    }
+    setInstallingWorkflow(null);
+  };
+
+  const handleAutoFixByDefaultToggle = (checked: boolean) => {
+    setAutoFixByDefault(checked);
+    chrome.storage.local.get('autoFixSettings', result => {
+      const current = (result.autoFixSettings as Record<string, unknown>) ?? {};
+      chrome.storage.local.set({ autoFixSettings: { ...current, autoFixByDefault: checked } });
+    });
+  };
+
+  const handleAutoFixClear = () => {
+    chrome.storage.local.remove(['autoFixSettings']);
+    setAutoFixSaved(false);
+    setAutoFixEditing(false);
+    setAutoFixMasked('');
+    setAnthropicApiKey('');
+  };
+
+  const jiraProjectLabel = (key: string) => {
+    const p = allJiraProjects.find(proj => proj.key === key);
+    return p ? `${p.name} (${p.key})` : key;
+  };
+
+  const version = chrome.runtime.getManifest().version;
 
   return (
     <div className="bg-bg relative min-h-screen font-sans">
       <DotGridBackground />
 
-      <div className="relative z-[1] mx-auto max-w-4xl px-6 py-12">
-        {/* Header */}
-        <header className="mb-[var(--nope-space-xl)]">
+      <div className="relative z-[1] mx-auto max-w-3xl px-6 py-12">
+        {/* Page header */}
+        <div className="fade-slide-in mb-[var(--nope-space-2xl)] flex flex-col items-center text-center">
           <div
-            className="border-border bg-bg-secondary mb-[var(--nope-space-md)] flex h-10 w-10 items-center justify-center rounded-[var(--nope-radius-md)]"
+            className="border-border bg-bg-secondary mb-[var(--nope-space-lg)] flex h-10 w-10 items-center justify-center rounded-[var(--nope-radius-md)]"
             style={{ borderWidth: 1 }}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-text-primary">
               <path
-                d="M12 3.75H6.78125C5.67668 3.75 4.78125 4.64543 4.78125 5.75V11.25C4.78125 12.3546 5.67668 13.25 6.78125 13.25H17.2188C18.3233 13.25 19.2188 12.3546 19.2188 11.25V5.75C19.2188 4.64543 18.3233 3.75 17.2188 3.75H12ZM12 3.75V1.75M8.75 7.75V9.25M15.25 7.75V9.25M5.75 13.25V14.25M5.75 14.25V15C5.75 18.4518 8.54822 21.25 12 21.25C15.4518 21.25 18.25 18.4518 18.25 15V14.25M5.75 14.25L3.75 16.25M18.25 14.25V13.25M18.25 14.25L20.25 16.25"
+                d="M7.878 5.214l-.703-.162a2.25 2.25 0 00-2.65 1.311l-.162.703a2.25 2.25 0 01-.84 1.214l-.855.57a2.25 2.25 0 00-.918 2.15l.855.57a2.25 2.25 0 01.84 1.214l.162.703a2.25 2.25 0 002.65 1.311l.703-.162a2.25 2.25 0 011.214.84l.57.855a2.25 2.25 0 002.15.918l.57-.855a2.25 2.25 0 011.214-.84l.703.162a2.25 2.25 0 002.65-1.311l-.162-.703a2.25 2.25 0 01.84-1.214l.855-.57a2.25 2.25 0 00.918-2.15l-.855-.57a2.25 2.25 0 01-.84-1.214l-.162-.703a2.25 2.25 0 00-2.65-1.311l-.703.162a2.25 2.25 0 01-1.214-.84l-.57-.855a2.25 2.25 0 00-2.15-.918l-.57.855a2.25 2.25 0 01-1.214.84z"
                 stroke="currentColor"
                 strokeWidth="1.5"
-                strokeLinecap="round"
                 strokeLinejoin="round"
               />
+              <circle cx="12" cy="12" r="2.75" stroke="currentColor" strokeWidth="1.5" />
             </svg>
           </div>
           <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Settings</h1>
-          <p className="text-text-secondary mt-[var(--nope-space-xs)] text-sm">
-            {connectedCount} of {ALL_CONNECTORS.length} connectors active
+          <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
+            Manage your connections, appearance, and preferences.
           </p>
-        </header>
+        </div>
 
         {/* Two-column grid */}
-        <div className="grid gap-[var(--nope-space-xl)] lg:grid-cols-[1fr_320px]">
-          {/* Left column — Connectors */}
-          <div className="flex flex-col gap-[var(--nope-space-xl)]">
-            {/* Connectors overview */}
-            <SettingsSection
-              icon={
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round">
-                  <path d="M9.75 5.52L10.72 4.56C13.13 2.15 17.03 2.15 19.44 4.56C21.85 6.97 21.85 10.87 19.44 13.28L18.47 14.25M5.53 9.75L4.56 10.72C2.15 13.13 2.15 17.03 4.56 19.44C6.97 21.85 10.87 21.85 13.28 19.44L14.25 18.48M9.5 14.5L14.5 9.5" />
-                </svg>
-              }
-              title="Connectors">
-              {ALL_CONNECTORS.map(connector => {
-                const connected = isConnected(connector.id);
-                return (
-                  <div
-                    key={connector.id}
-                    className="flex items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)]">
-                    <StatusDot status={connected ? 'green' : 'red'} />
-                    <span className="text-text-primary text-sm font-medium">{connector.name}</span>
-                    <span className="text-text-tertiary ml-auto text-xs">
-                      {connected ? 'Connected' : 'Not connected'}
-                    </span>
-                    {!connected && connector.id !== 'productive' && connector.id !== 'notion' && (
+        <div className="fade-slide-in grid grid-cols-2 items-start gap-[var(--nope-space-xl)]">
+          {/* ═══════════════════════════════════════
+             GitHub
+             ═══════════════════════════════════════ */}
+          <section ref={githubRef} key={githubKey}>
+            <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+              {/* Header */}
+              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                <StatusDot status={githubConnected ? 'green' : 'red'} />
+                <span className="text-text-primary text-sm font-medium">GitHub</span>
+                <span className="text-text-tertiary ml-auto text-xs">
+                  {githubConnected ? `@${githubUsername} · repo scope` : 'Not connected'}
+                </span>
+              </div>
+
+              {/* Token row */}
+              <div className="border-border border-b p-[var(--nope-card-padding)]">
+                <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
+                <span className="text-text-tertiary mb-1.5 block text-[11px]">
+                  Used to create issues and upload screenshots to your repositories
+                </span>
+                <div>
+                  <div className="flex gap-[var(--nope-space-sm)]">
+                    <input
+                      type={githubConnected && !changingGithubToken ? 'text' : 'password'}
+                      value={githubConnected && !changingGithubToken ? githubMaskedToken : githubTokenInput}
+                      onChange={e => {
+                        setGithubTokenInput(e.target.value);
+                        if (githubTokenError) setGithubTokenError('');
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && !githubConnected && handleGitHubConnect(githubTokenInput)}
+                      placeholder="ghp_xxxxxxxxxxxx"
+                      disabled={(githubConnected && !changingGithubToken) || githubTokenValidating}
+                      className="input flex-1"
+                      style={
+                        githubTokenError
+                          ? { borderColor: 'var(--nope-input-border-error)' }
+                          : githubConnected && !changingGithubToken
+                            ? { opacity: 1 }
+                            : undefined
+                      }
+                    />
+                    {githubConnected && !changingGithubToken ? (
                       <button
-                        onClick={() => openOnboarding(connector.id)}
-                        className="btn btn-accent"
-                        style={{ height: 26, fontSize: 11, padding: '0 10px' }}>
-                        Setup
+                        onClick={() => setChangingGithubToken(true)}
+                        className="btn btn-secondary"
+                        style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
+                        Change
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => handleGitHubConnect(githubTokenInput)}
+                          disabled={githubTokenValidating || !githubTokenInput.trim()}
+                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                          {githubTokenValidating ? '...' : 'Connect'}
+                        </button>
+                        {changingGithubToken && (
+                          <button
+                            onClick={() => {
+                              setChangingGithubToken(false);
+                              setGithubTokenInput('');
+                              setGithubTokenError('');
+                            }}
+                            className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {githubConnected && !changingGithubToken && (
+                    <button
+                      onClick={handleGitHubDisconnect}
+                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                      Remove token
+                    </button>
+                  )}
+                  {githubTokenError && (
+                    <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
+                      <StatusDot status="red" />
+                      <span className="text-accent-red text-xs">{githubTokenError}</span>
+                    </div>
+                  )}
+                  {!githubConnected && (
+                    <button
+                      onClick={() => {
+                        const el = document.getElementById('github-help');
+                        if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                      }}
+                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-xs hover:underline">
+                      Need help?
+                    </button>
+                  )}
+                  <div
+                    id="github-help"
+                    className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                    style={{ display: 'none' }}>
+                    <ol className="list-inside list-decimal space-y-1">
+                      <li>
+                        Open{' '}
+                        <a
+                          href="https://github.com/settings/tokens"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent underline underline-offset-2">
+                          github.com/settings/tokens
+                        </a>
+                      </li>
+                      <li>
+                        Click <span className={inlineCode}>Generate new token</span> &rarr;{' '}
+                        <span className={inlineCode}>Classic</span>
+                      </li>
+                      <li>
+                        Select the <span className={inlineCode}>repo</span> scope
+                      </li>
+                      <li>
+                        Copy the token starting with <span className={inlineCode}>ghp_</span>
+                      </li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+
+              {/* Repositories */}
+              {githubConnected && (
+                <div className="p-[var(--nope-card-padding)]">
+                  <span className="text-text-secondary mb-1.5 block text-xs">Repositories</span>
+                  <MultiPicker
+                    items={allRepos}
+                    selected={selectedRepos}
+                    onChange={handleReposChange}
+                    loading={reposLoading}
+                    placeholder="Search repositories..."
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ═══════════════════════════════════════
+             Jira
+             ═══════════════════════════════════════ */}
+          <section ref={jiraRef} key={`jira-${jiraKey}`}>
+            <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+              {/* Header */}
+              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                <StatusDot status={jiraConnected ? 'green' : 'red'} />
+                <span className="text-text-primary text-sm font-medium">Jira</span>
+                <span className="text-text-tertiary ml-auto text-xs">
+                  {jiraConnected
+                    ? jiraDisplayName
+                      ? `${jiraDisplayName} · ${jiraDomain}`
+                      : jiraDomain
+                    : 'Not connected'}
+                </span>
+              </div>
+
+              {/* Domain & email — always visible and editable */}
+              <div className="border-border grid grid-cols-2 gap-[var(--nope-space-md)] border-b p-[var(--nope-card-padding)]">
+                <div>
+                  <label htmlFor="settings-jira-domain" className="text-text-secondary mb-1 block text-xs">
+                    Domain
+                  </label>
+                  <input
+                    id="settings-jira-domain"
+                    type="text"
+                    value={jiraDomain}
+                    onChange={e => setJiraDomain(e.target.value)}
+                    onBlur={() => {
+                      if (jiraConnected && jiraDomain.trim())
+                        chrome.storage.local.set({
+                          jiraDomain: jiraDomain
+                            .trim()
+                            .replace(/^https?:\/\//, '')
+                            .replace(/\/$/, ''),
+                        });
+                    }}
+                    placeholder="yourteam.atlassian.net"
+                    className="input w-full"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="settings-jira-email" className="text-text-secondary mb-1 block text-xs">
+                    Email
+                  </label>
+                  <input
+                    id="settings-jira-email"
+                    type="email"
+                    value={jiraEmail}
+                    onChange={e => setJiraEmail(e.target.value)}
+                    onBlur={() => {
+                      if (jiraConnected && jiraEmail.trim()) chrome.storage.local.set({ jiraEmail: jiraEmail.trim() });
+                    }}
+                    placeholder="you@company.com"
+                    className="input w-full"
+                  />
+                </div>
+              </div>
+
+              {/* Token row */}
+              <div className="border-border border-b p-[var(--nope-card-padding)]">
+                <span className="text-text-primary mb-0.5 block text-xs font-medium">API Token</span>
+                <span className="text-text-tertiary mb-1.5 block text-[11px]">
+                  Used to create and manage Jira tickets from the browser
+                </span>
+                <div>
+                  <div className="flex gap-[var(--nope-space-sm)]">
+                    <input
+                      type={jiraConnected && !changingJiraToken ? 'text' : 'password'}
+                      value={jiraConnected && !changingJiraToken ? jiraMaskedToken : jiraTokenInput}
+                      onChange={e => {
+                        setJiraTokenInput(e.target.value);
+                        if (jiraTokenError) setJiraTokenError('');
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && !jiraConnected && handleJiraConnect(jiraTokenInput)}
+                      placeholder="Your Jira API token"
+                      disabled={(jiraConnected && !changingJiraToken) || jiraTokenValidating}
+                      className="input flex-1"
+                      style={
+                        jiraTokenError
+                          ? { borderColor: 'var(--nope-input-border-error)' }
+                          : jiraConnected && !changingJiraToken
+                            ? { opacity: 1 }
+                            : undefined
+                      }
+                    />
+                    {jiraConnected && !changingJiraToken ? (
+                      <button
+                        onClick={() => setChangingJiraToken(true)}
+                        className="btn btn-secondary"
+                        style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
+                        Change
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => handleJiraConnect(jiraTokenInput)}
+                          disabled={jiraTokenValidating || !jiraTokenInput.trim()}
+                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                          {jiraTokenValidating ? '...' : 'Connect'}
+                        </button>
+                        {changingJiraToken && (
+                          <button
+                            onClick={() => {
+                              setChangingJiraToken(false);
+                              setJiraTokenInput('');
+                              setJiraTokenError('');
+                            }}
+                            className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
+                            Cancel
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  {jiraConnected && !changingJiraToken && (
+                    <button
+                      onClick={handleJiraDisconnect}
+                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                      Remove token
+                    </button>
+                  )}
+                  {jiraTokenError && (
+                    <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
+                      <StatusDot status="red" />
+                      <span className="text-accent-red text-xs">{jiraTokenError}</span>
+                    </div>
+                  )}
+                  {!jiraConnected && (
+                    <button
+                      onClick={() => {
+                        const el = document.getElementById('jira-help');
+                        if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                      }}
+                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-xs hover:underline">
+                      Need help?
+                    </button>
+                  )}
+                  <div
+                    id="jira-help"
+                    className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                    style={{ display: 'none' }}>
+                    <ol className="list-inside list-decimal space-y-1">
+                      <li>
+                        Open{' '}
+                        <a
+                          href="https://id.atlassian.com/manage/api-tokens"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent underline underline-offset-2">
+                          id.atlassian.com/manage/api-tokens
+                        </a>
+                      </li>
+                      <li>
+                        Click <span className={inlineCode}>Create API token</span>
+                      </li>
+                      <li>Copy the generated token</li>
+                    </ol>
+                  </div>
+                </div>
+              </div>
+
+              {/* Projects */}
+              {jiraConnected && (
+                <div className="p-[var(--nope-card-padding)]">
+                  <span className="text-text-secondary mb-1.5 block text-xs">Projects</span>
+                  <MultiPicker
+                    items={allJiraProjects.map(p => p.key)}
+                    selected={selectedJiraProjects}
+                    onChange={handleJiraProjectsChange}
+                    loading={jiraProjectsLoading}
+                    placeholder="Search projects..."
+                    renderLabel={jiraProjectLabel}
+                  />
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* ═══════════════════════════════════════
+             Auto-fix with Claude Code — full width
+             ═══════════════════════════════════════ */}
+          {githubConnected && (
+            <section ref={autofixRef} className="col-span-2">
+              <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+                {/* Header */}
+                <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                  <StatusDot status={autoFixSaved ? 'green' : 'red'} />
+                  <div className="flex flex-col">
+                    <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
+                    <span className="text-text-tertiary text-[11px]">
+                      Automatically create fix PRs for reported issues using Claude Code
+                    </span>
+                  </div>
+                  {/* Enable by default toggle — top right */}
+                  <div className="ml-auto flex items-center gap-[var(--nope-space-md)]">
+                    <span className="text-text-tertiary text-[11px]">Auto-fix by default</span>
+                    <button
+                      onClick={() => handleAutoFixByDefaultToggle(!autoFixByDefault)}
+                      className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-none"
+                      style={{
+                        background: autoFixByDefault ? 'var(--nope-accent-green)' : 'var(--nope-border-hover)',
+                        transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                        opacity: autoFixSaved ? 1 : 0.3,
+                        pointerEvents: autoFixSaved ? 'auto' : 'none',
+                      }}>
+                      <span
+                        className="absolute top-0.5 block h-4 w-4 rounded-full bg-white"
+                        style={{
+                          left: autoFixByDefault ? 18 : 2,
+                          transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                        }}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Two-column body: left = API key config, right = repo status */}
+                <div className="grid grid-cols-2">
+                  {/* Left: API key */}
+                  <div className="border-border border-r p-[var(--nope-card-padding)]">
+                    <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
+                    <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                      Required to run Claude Code on your repositories
+                    </span>
+                    <div className="flex gap-[var(--nope-space-sm)]">
+                      <input
+                        type={autoFixSaved && !autoFixEditing ? 'text' : 'password'}
+                        value={autoFixSaved && !autoFixEditing ? autoFixMasked : anthropicApiKey}
+                        onChange={e => setAnthropicApiKey(e.target.value)}
+                        onKeyDown={e => e.key === 'Enter' && handleAutoFixSave()}
+                        placeholder="sk-ant-api03-..."
+                        disabled={autoFixSaved && !autoFixEditing}
+                        className="input flex-1"
+                        style={autoFixSaved && !autoFixEditing ? { opacity: 1 } : undefined}
+                      />
+                      {autoFixSaved && !autoFixEditing ? (
+                        <button
+                          onClick={() => setAutoFixEditing(true)}
+                          className="btn btn-secondary"
+                          style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
+                          Change
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            onClick={handleAutoFixSave}
+                            disabled={!anthropicApiKey.trim()}
+                            className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                            Save
+                          </button>
+                          {autoFixEditing && (
+                            <button
+                              onClick={() => setAutoFixEditing(false)}
+                              className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
+                              Cancel
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                    {autoFixSaved && !autoFixEditing && (
+                      <button
+                        onClick={handleAutoFixClear}
+                        className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                        Remove key
                       </button>
                     )}
-                    {!connected && (connector.id === 'productive' || connector.id === 'notion') && (
-                      <span className="text-text-tertiary text-[10px]">Coming soon</span>
+                  </div>
+
+                  {/* Right: per-repo setup status */}
+                  <div
+                    className="p-[var(--nope-card-padding)]"
+                    style={{
+                      opacity: autoFixSaved ? 1 : 0.3,
+                      pointerEvents: autoFixSaved ? 'auto' : 'none',
+                      transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+                    }}>
+                    <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
+                    <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                      Each repo needs a workflow file and the API key as a secret
+                    </span>
+
+                    {selectedRepos.length === 0 ? (
+                      <p className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</p>
+                    ) : (
+                      <div className="space-y-[var(--nope-space-sm)]">
+                        {selectedRepos.map(repo => {
+                          const wf = repoWorkflowStatus[repo] ?? 'checking';
+                          const sec = repoSecretStatus[repo] ?? 'checking';
+                          const allGood = wf === 'installed' && sec === 'set';
+                          const repoName = repo.includes('/') ? repo.split('/')[1] : repo;
+
+                          return (
+                            <div
+                              key={repo}
+                              className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)]">
+                              <StatusDot
+                                status={allGood ? 'green' : wf === 'checking' || sec === 'checking' ? 'orange' : 'red'}
+                                size={6}
+                              />
+                              <span className="text-text-secondary min-w-0 flex-1 truncate text-xs" title={repo}>
+                                {repoName}
+                              </span>
+
+                              {/* Workflow status */}
+                              {wf === 'checking' ? (
+                                <span className="text-text-tertiary text-[10px]">...</span>
+                              ) : wf !== 'installed' ? (
+                                <button
+                                  onClick={() => handleInstallWorkflow(repo)}
+                                  disabled={installingWorkflow === repo}
+                                  className="text-accent cursor-pointer whitespace-nowrap border-none bg-transparent text-[10px] hover:underline disabled:opacity-50">
+                                  {installingWorkflow === repo
+                                    ? '...'
+                                    : wf === 'outdated'
+                                      ? 'Update workflow'
+                                      : 'Install workflow'}
+                                </button>
+                              ) : null}
+
+                              {/* Secret status */}
+                              {sec === 'checking' ? null : sec !== 'set' ? (
+                                <a
+                                  href={`https://github.com/${repo}/settings/secrets/actions/new?name=ANTHROPIC_API_KEY`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="text-accent whitespace-nowrap text-[10px] no-underline hover:underline">
+                                  Add secret
+                                </a>
+                              ) : null}
+
+                              {/* All good checkmark */}
+                              {allGood && <span className="text-accent-green text-[10px]">Ready</span>}
+                            </div>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
-                );
-              })}
-            </SettingsSection>
-
-            {/* GitHub details */}
-            {state.githubToken && (
-              <SettingsSection
-                icon={
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                  </svg>
-                }
-                title="GitHub">
-                <SettingsRow label="Personal Access Token" description={maskToken(state.githubToken)}>
-                  <div className="flex gap-[var(--nope-space-sm)]">
-                    <button
-                      onClick={() => openOnboarding('github')}
-                      className="btn btn-secondary"
-                      style={{ height: 26, fontSize: 11, padding: '0 10px' }}>
-                      Change
-                    </button>
-                    <button
-                      onClick={() => disconnect('github')}
-                      className="btn btn-secondary"
-                      style={{ height: 26, fontSize: 11, padding: '0 10px', color: 'var(--nope-accent-red)' }}>
-                      Remove
-                    </button>
-                  </div>
-                </SettingsRow>
-                <SettingsRow label="Repository" description={state.selectedRepo || 'Not selected'}>
-                  {state.repoList && state.repoList.length > 0 && (
-                    <select
-                      value={state.selectedRepo || ''}
-                      onChange={e => {
-                        chrome.storage.local.set({ selectedRepo: e.target.value });
-                        setState(prev => ({ ...prev, selectedRepo: e.target.value }));
-                      }}
-                      className="input"
-                      style={{ width: 180 }}>
-                      <option value="">Select...</option>
-                      {state.repoList.map(r => (
-                        <option key={r} value={r}>
-                          {r}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </SettingsRow>
-                {state.selectedRepo && <SettingsRow label="Branch" description={state.selectedBranch || 'main'} />}
-                <SettingsRow label="Auto-fix with Claude Code" description="Automatically create PRs to fix issues">
-                  <Toggle
-                    checked={!!state.autoFixSettings?.anthropicApiKey}
-                    onChange={() => openOnboarding()}
-                    label="Auto-fix"
-                  />
-                </SettingsRow>
-              </SettingsSection>
-            )}
-
-            {/* Jira details */}
-            {state.jiraDomain && (
-              <SettingsSection
-                icon={
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#2684FF">
-                    <path d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z" />
-                  </svg>
-                }
-                title="Jira">
-                <SettingsRow label="Domain" description={state.jiraDomain}>
-                  <div className="flex gap-[var(--nope-space-sm)]">
-                    <button
-                      onClick={() => openOnboarding('jira')}
-                      className="btn btn-secondary"
-                      style={{ height: 26, fontSize: 11, padding: '0 10px' }}>
-                      Change
-                    </button>
-                    <button
-                      onClick={() => disconnect('jira')}
-                      className="btn btn-secondary"
-                      style={{ height: 26, fontSize: 11, padding: '0 10px', color: 'var(--nope-accent-red)' }}>
-                      Remove
-                    </button>
-                  </div>
-                </SettingsRow>
-                {state.jiraEmail && <SettingsRow label="Email" description={state.jiraEmail} />}
-                <SettingsRow label="API Token" description={state.jiraToken ? maskToken(state.jiraToken) : 'Not set'} />
-                {state.selectedJiraProject && (
-                  <SettingsRow label="Default Project" description={state.selectedJiraProject}>
-                    {state.jiraProjectList && state.jiraProjectList.length > 0 && (
-                      <select
-                        value={state.selectedJiraProject || ''}
-                        onChange={e => {
-                          chrome.storage.local.set({ selectedJiraProject: e.target.value });
-                          setState(prev => ({ ...prev, selectedJiraProject: e.target.value }));
-                        }}
-                        className="input"
-                        style={{ width: 160 }}>
-                        {state.jiraProjectList.map(p => (
-                          <option key={p.key} value={p.key}>
-                            {p.name} ({p.key})
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </SettingsRow>
-                )}
-              </SettingsSection>
-            )}
-          </div>
-
-          {/* Right column — Preferences */}
-          <div className="flex flex-col gap-[var(--nope-space-xl)]">
-            {/* Appearance */}
-            <SettingsSection
-              icon={
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="5.25" />
-                  <path d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248" />
-                </svg>
-              }
-              title="Appearance">
-              <SettingsRow label="Theme" description="Color scheme">
-                <div className="flex gap-1">
-                  {(['dark', 'light'] as const).map(t => (
-                    <button
-                      key={t}
-                      onClick={() => toggleTheme(t)}
-                      className="cursor-pointer rounded-[var(--nope-radius-sm)] border px-2.5 py-1 text-xs capitalize"
-                      style={{
-                        background: theme === t ? 'var(--nope-bg-tertiary)' : 'transparent',
-                        borderColor: theme === t ? 'var(--nope-border-hover)' : 'var(--nope-border)',
-                        color: theme === t ? 'var(--nope-text-primary)' : 'var(--nope-text-tertiary)',
-                        transition: `all var(--nope-duration-fast) var(--nope-ease-out-cubic)`,
-                      }}>
-                      {t}
-                    </button>
-                  ))}
                 </div>
-              </SettingsRow>
-            </SettingsSection>
+              </div>
+            </section>
+          )}
 
-            {/* About */}
-            <SettingsSection
-              icon={
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round">
-                  <circle cx="12" cy="12" r="9.25" />
-                  <path d="M12 8V12.25M12 16V16.01" />
-                </svg>
-              }
-              title="About">
-              <SettingsRow label="Visual Issue Reporter" description="Built by Studio N.O.P.E.">
-                <span className="text-text-tertiary text-xs">v1.0.0</span>
-              </SettingsRow>
-              <SettingsRow label="Setup wizard" description="Re-run onboarding">
-                <button
-                  onClick={() => openOnboarding()}
-                  className="btn btn-secondary"
-                  style={{ height: 26, fontSize: 11, padding: '0 10px' }}>
-                  Open
-                </button>
-              </SettingsRow>
-            </SettingsSection>
-          </div>
+          {/* ═══════════════════════════════════════
+             Appearance
+             ═══════════════════════════════════════ */}
+          <section ref={appearanceRef}>
+            <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+              <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-text-primary text-sm font-medium">Appearance</span>
+                  <span className="text-text-tertiary text-xs">Switch between dark and light mode</span>
+                </div>
+                <ThemeToggle />
+              </div>
+            </div>
+          </section>
+
+          {/* ═══════════════════════════════════════
+             About
+             ═══════════════════════════════════════ */}
+          <section ref={aboutRef} className="col-span-2">
+            <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+              <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
+                <span className="text-text-primary text-sm font-medium">Visual Issue Reporter</span>
+                <div className="flex items-center gap-[var(--nope-space-md)]">
+                  <a
+                    href="https://studionope.nl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-text-tertiary text-xs hover:underline">
+                    Studio N.O.P.E.
+                  </a>
+                  <span className="text-text-tertiary text-xs">v{version}</span>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>

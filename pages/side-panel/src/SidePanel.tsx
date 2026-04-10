@@ -23,8 +23,10 @@ export default function SidePanel() {
   const [githubConnected, setGithubConnected] = useState(false);
   const [jiraConnected, setJiraConnected] = useState(false);
 
-  const openOnboarding = () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
+  const openSettings = (section?: string) => {
+    const url = new URL(chrome.runtime.getURL('options/index.html'));
+    if (section) url.searchParams.set('section', section);
+    chrome.tabs.create({ url: url.toString() });
   };
 
   useEffect(() => {
@@ -170,7 +172,7 @@ export default function SidePanel() {
               You need at least one issue tracker connected to start reporting.
             </p>
             <button
-              onClick={() => chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') })}
+              onClick={() => openSettings()}
               style={{
                 height: 36,
                 padding: '0 24px',
@@ -188,9 +190,7 @@ export default function SidePanel() {
         ) : view === 'home' ? (
           <HomeView
             key={refreshKey}
-            onOpenSettings={() => {
-              chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
-            }}
+            onOpenSettings={(section?: string) => openSettings(section)}
             themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
             onMount={() => {
               // Dismiss any stale overlay when returning to home
@@ -211,7 +211,7 @@ export default function SidePanel() {
             browserMetadata={browserMetadata}
             recordingData={recordingData}
             videoUploadStatus={videoUploadStatus}
-            onOpenWizard={openOnboarding}
+            onOpenWizard={() => openSettings()}
             githubConnected={githubConnected}
             jiraConnected={jiraConnected}
             onBack={() => {
