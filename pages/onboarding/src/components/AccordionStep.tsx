@@ -78,7 +78,9 @@ export default function AccordionStep({
           style={{
             opacity: open ? 1 : 0,
             filter: open ? 'blur(0)' : `blur(var(--nope-anim-blur-amount))`,
-            transition: `opacity var(--nope-duration-slow) var(--nope-ease-out-cubic), filter var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
+            transition: open
+              ? `opacity var(--nope-duration-slow) var(--nope-ease-out-cubic), filter var(--nope-duration-slow) var(--nope-ease-out-cubic)`
+              : `opacity var(--nope-duration-normal) var(--nope-ease-in-cubic), filter var(--nope-duration-normal) var(--nope-ease-in-cubic)`,
           }}>
           {children}
         </div>
