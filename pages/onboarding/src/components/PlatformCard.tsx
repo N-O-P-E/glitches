@@ -13,11 +13,11 @@ interface PlatformCardProps {
 export default function PlatformCard({ name, icon, selected, onToggle, disabled, comingSoon }: PlatformCardProps) {
   const [hovered, setHovered] = useState(false);
 
-  const borderStyle = selected
-    ? '1px solid var(--nope-accent-50)'
+  const borderColor = selected
+    ? 'var(--nope-accent-50)'
     : hovered && !disabled
-      ? '1px solid var(--nope-accent-25)'
-      : '1px solid var(--nope-accent-15)';
+      ? 'var(--nope-accent-25)'
+      : 'var(--nope-accent-15)';
 
   const boxShadow = selected ? 'var(--nope-card-active-glow)' : 'none';
 
@@ -30,7 +30,7 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
       className="relative flex cursor-pointer flex-col items-center justify-center gap-[var(--nope-space-md)] overflow-hidden rounded-[var(--nope-radius-xl)]"
       style={{
         background: 'var(--nope-bg)',
-        border: borderStyle,
+        border: `1px solid ${borderColor}`,
         boxShadow,
         padding: 'var(--nope-space-2xl) var(--nope-space-lg)',
         cursor: disabled ? 'default' : 'pointer',
@@ -55,7 +55,7 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
             right: 'var(--nope-card-checkbox-inset)',
             top: 'var(--nope-card-checkbox-inset)',
             background: selected ? 'var(--nope-accent)' : 'transparent',
-            border: selected ? 'none' : '1.5px solid var(--nope-accent-25)',
+            border: selected ? 'none' : `1px solid ${borderColor}`,
             boxShadow: selected ? '0 0 10px var(--nope-accent-50)' : 'none',
             transition: 'all var(--nope-duration-normal) var(--nope-ease-out-cubic)',
           }}>
