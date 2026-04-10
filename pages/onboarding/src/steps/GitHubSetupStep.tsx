@@ -105,12 +105,12 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
       </div>
 
       {/* Privacy note — between card and buttons */}
-      <p className="text-text-tertiary mt-[var(--nope-space-sm)] text-center text-xs leading-relaxed">
+      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
         Stored locally in Chrome's encrypted storage.
       </p>
 
       {/* Navigation */}
-      <div className="mt-[var(--nope-space-lg)] flex w-full items-center justify-between">
+      <div className="mt-[var(--nope-space-md)] flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
