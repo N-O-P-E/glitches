@@ -1,5 +1,5 @@
 import StatusDot from './StatusDot';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 type TokenState = 'default' | 'validating' | 'connected' | 'error';
 
@@ -20,6 +20,14 @@ export default function TokenInput({
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [info, setInfo] = useState(connectedInfo);
+
+  // Sync with prop when it loads async
+  useEffect(() => {
+    if (connectedInfo && state === 'default') {
+      setInfo(connectedInfo);
+      setState('connected');
+    }
+  }, [connectedInfo, state]);
 
   const handleConnect = async () => {
     if (!token.trim()) return;
