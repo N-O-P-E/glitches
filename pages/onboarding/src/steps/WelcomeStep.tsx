@@ -116,13 +116,9 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
       </div>
 
       {/* Bordered container: features + invite + CTA */}
-      <div
-        className="bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)]"
-        style={{ border: '1px solid var(--nope-accent-10)' }}>
+      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
         {/* Feature rows */}
-        <div
-          className="stagger-in divide-y"
-          style={{ '--tw-divide-opacity': 1, borderColor: 'var(--nope-accent-10)' } as React.CSSProperties}>
+        <div className="stagger-in divide-border divide-y">
           {FEATURES.map(feature => (
             <div
               key={feature.title}
@@ -144,7 +140,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
         </div> */}
 
         {/* CTA button */}
-        <div className="border-t p-[var(--nope-card-padding)]" style={{ borderColor: 'var(--nope-accent-10)' }}>
+        <div className="border-border border-t p-[var(--nope-card-padding)]">
           <button
             onClick={onNext}
             className="bg-text-primary text-bg h-10 w-full cursor-pointer rounded-[var(--nope-radius-md)] text-sm font-medium transition-opacity hover:opacity-90">
