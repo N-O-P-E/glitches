@@ -16,15 +16,26 @@ export default function OnboardingApp() {
   const [step, setStep] = useState<Step>('welcome');
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
   const [blurring, setBlurring] = useState(false);
+  const [brandReveal, setBrandReveal] = useState<{ name: string; accent: string } | null>(null);
+  const [showBrandContent, setShowBrandContent] = useState(false);
 
-  const handleBrandApplied = useCallback(() => {
-    // Blur out the page
+  const handleBrandApplied = useCallback((brand: { name: string; accent: string }) => {
+    setBrandReveal(brand);
+    // Step 1: Blur out current content
     setBlurring(true);
-    // After blur completes, advance to platforms
+    // Step 2: While blurred, swap to brand reveal
+    setTimeout(() => {
+      setShowBrandContent(true);
+      // Step 3: Unblur to reveal branded content
+      setTimeout(() => setBlurring(false), 300);
+    }, 800);
+    // Step 4: After viewing branded content, advance to platforms
     setTimeout(() => {
       setStep('platforms');
       setBlurring(false);
-    }, 1200);
+      setShowBrandContent(false);
+      setBrandReveal(null);
+    }, 3500);
   }, []);
 
   const togglePlatform = useCallback((id: string) => {
@@ -81,6 +92,56 @@ export default function OnboardingApp() {
         </button>
       </div>
       <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />
+      {/* Brand reveal overlay — shown while main content is blurred */}
+      {showBrandContent && brandReveal && (
+        <div className="fade-in fixed inset-0 z-30 flex items-center justify-center px-6">
+          <div className="w-full max-w-lg text-center">
+            <div
+              className="mx-auto mb-[var(--nope-space-lg)] flex h-14 w-14 items-center justify-center rounded-[var(--nope-radius-lg)]"
+              style={{ background: brandReveal.accent }}>
+              <span className="text-lg font-bold text-white">{brandReveal.name.slice(0, 2).toUpperCase()}</span>
+            </div>
+            <h2 className="text-text-primary text-xl font-semibold tracking-tight">Welcome to {brandReveal.name}</h2>
+            <p className="text-text-secondary mt-2 text-sm">Your branded workspace is ready</p>
+            <div className="border-border bg-bg mx-auto mt-[var(--nope-space-xl)] max-w-sm overflow-hidden rounded-[var(--nope-radius-md)] border text-left">
+              <div className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-space-md)]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
+                  <path
+                    d="M4.75 12.75L10 18.25L19.25 5.75"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="text-text-primary text-xs">Custom branding applied</span>
+              </div>
+              <div className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-space-md)]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
+                  <path
+                    d="M4.75 12.75L10 18.25L19.25 5.75"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="text-text-primary text-xs">Studio N.O.P.E. branding hidden</span>
+              </div>
+              <div className="flex items-center gap-[var(--nope-space-sm)] p-[var(--nope-space-md)]">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent-green">
+                  <path
+                    d="M4.75 12.75L10 18.25L19.25 5.75"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span className="text-text-primary text-xs">Team connectors pre-configured</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div
         className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8 transition-all duration-700"
         style={blurring ? { filter: 'blur(12px) saturate(0.5)', opacity: 0.3 } : {}}>
