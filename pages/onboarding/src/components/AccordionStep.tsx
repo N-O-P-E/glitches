@@ -41,7 +41,7 @@ export default function AccordionStep({
         className="group flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left">
         <span
           className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
-          style={{ background: 'var(--nope-border-hover)', color: 'var(--nope-text-primary)', ...numberStyle }}>
+          style={{ background: 'var(--nope-accent)', color: '#fff', ...numberStyle }}>
           {number}
         </span>
         <span className="text-text-primary flex-1 text-sm">{title}</span>
