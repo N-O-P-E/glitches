@@ -9,12 +9,15 @@ export default function InviteCodeSection() {
   };
 
   return (
-    <div className="relative overflow-hidden rounded-[var(--nope-radius-md)] border border-[rgba(91,108,247,0.15)]">
-      {/* Indigo gradient background */}
-      <div className="absolute inset-0" style={{ background: 'rgba(91,108,247,0.03)' }} />
-      {/* Subtle glow blob top-right */}
+    <div className="relative overflow-hidden">
+      {/* Purple gradient background */}
       <div
-        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full opacity-40"
+        className="absolute inset-0"
+        style={{ background: 'linear-gradient(135deg, rgba(91,108,247,0.08) 0%, rgba(91,108,247,0.04) 100%)' }}
+      />
+      {/* Glow blob top-right */}
+      <div
+        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full"
         style={{ background: 'radial-gradient(circle, rgba(91,108,247,0.2), transparent 70%)' }}
       />
 

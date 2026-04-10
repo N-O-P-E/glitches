@@ -109,7 +109,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
       </div>
 
       {/* Bordered container: features + invite + CTA */}
-      <div className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
         {/* Feature rows */}
         <div className="stagger-in divide-border divide-y">
           {FEATURES.map(feature => (
