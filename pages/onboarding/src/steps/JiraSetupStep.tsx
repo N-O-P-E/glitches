@@ -148,7 +148,7 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
       </div>
 
       {/* Privacy note — between card and buttons */}
-      <p className="text-text-tertiary mt-[var(--nope-space-lg)] text-center text-xs leading-relaxed">
+      <p className="text-text-tertiary mt-[var(--nope-space-sm)] text-center text-xs leading-relaxed">
         Stored locally in Chrome's encrypted storage.
       </p>
 
