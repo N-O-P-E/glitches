@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback } from 'react';
 
 interface InviteCodeSectionProps {
   onBrandApplied?: (brand: { name: string; accent: string }) => void;
@@ -10,15 +10,6 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
   const [code, setCode] = useState('');
   const [state, setState] = useState<InviteState>('idle');
   const [error, setError] = useState('');
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [isHovering, setIsHovering] = useState(false);
-  const inputWrapRef = useRef<HTMLDivElement>(null);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent) => {
-    const rect = inputWrapRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  }, []);
 
   const handleApply = useCallback(async () => {
     if (!code.trim()) return;
@@ -41,23 +32,25 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
   }, [code, onBrandApplied]);
 
   return (
-    <div className="relative p-[var(--nope-card-padding)]">
-      {/* Ambient glow — top right */}
+    <div
+      className="relative overflow-hidden p-[var(--nope-card-padding)]"
+      style={{ background: 'rgba(91,108,247,0.03)' }}>
+      {/* Ambient glow */}
       <div
         className="pointer-events-none absolute -right-10 -top-10"
         style={{
-          width: 180,
-          height: 180,
+          width: 200,
+          height: 200,
           borderRadius: '50%',
-          background: 'radial-gradient(circle, var(--nope-accent-15) 0%, transparent 70%)',
-          filter: 'blur(20px)',
+          background: 'radial-gradient(circle, rgba(91,108,247,0.18) 0%, transparent 70%)',
+          filter: 'blur(8px)',
         }}
       />
 
-      <div className="relative flex flex-col gap-[var(--nope-space-lg)]">
-        {/* Label row */}
+      <div className="relative flex flex-col gap-[var(--nope-card-gap)]">
+        {/* Label */}
         <div className="flex items-center gap-[var(--nope-space-sm)]">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ color: 'var(--nope-accent)' }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
             <path
               d="M2.75 20.25L21.25 20.25"
               stroke="currentColor"
@@ -83,58 +76,11 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
               strokeWidth="1.5"
             />
           </svg>
-          <span
-            style={{
-              color: 'var(--nope-text-secondary)',
-              fontSize: 'var(--nope-text-xs)',
-              fontWeight: 'var(--nope-font-medium)',
-            }}>
-            Have an invite code?
-          </span>
+          <span className="text-accent text-[13px] font-medium">Have an invite code?</span>
         </div>
 
-        {/* Input row with mouse-following glow border */}
-        <div
-          ref={inputWrapRef}
-          className="relative flex overflow-hidden"
-          style={{ borderRadius: 'var(--nope-radius-md)', border: '1px solid var(--nope-border-hover)' }}
-          onMouseMove={handleMouseMove}
-          onMouseEnter={() => setIsHovering(true)}
-          onMouseLeave={() => setIsHovering(false)}>
-          {/* Mouse-following glow on top border */}
-          {isHovering && (
-            <>
-              <div
-                className="pointer-events-none absolute left-0 right-0 top-0 z-10"
-                style={{
-                  height: 1,
-                  background: `radial-gradient(60px circle at ${mousePos.x}px 0px, var(--nope-accent) 0%, transparent 100%)`,
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bottom-0 left-0 right-0 z-10"
-                style={{
-                  height: 1,
-                  background: `radial-gradient(60px circle at ${mousePos.x}px 1px, var(--nope-accent) 0%, transparent 100%)`,
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bottom-0 left-0 top-0 z-10"
-                style={{
-                  width: 1,
-                  background: `radial-gradient(60px circle at 0px ${mousePos.y}px, var(--nope-accent) 0%, transparent 100%)`,
-                }}
-              />
-              <div
-                className="pointer-events-none absolute bottom-0 right-0 top-0 z-10"
-                style={{
-                  width: 1,
-                  background: `radial-gradient(60px circle at 1px ${mousePos.y}px, var(--nope-accent) 0%, transparent 100%)`,
-                }}
-              />
-            </>
-          )}
-
+        {/* Input row */}
+        <div className="flex gap-[var(--nope-space-sm)]">
           <input
             type="text"
             value={code}
@@ -143,39 +89,16 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
               if (state === 'error') setState('idle');
             }}
             onKeyDown={e => e.key === 'Enter' && handleApply()}
-            placeholder="Enter code..."
+            placeholder="Enter..."
             disabled={state === 'validating' || state === 'success'}
-            className="relative z-[1] flex-1 bg-transparent px-[var(--nope-space-md)] outline-none disabled:opacity-50"
-            style={{
-              height: 'var(--nope-input-height)',
-              fontSize: 'var(--nope-input-font-size)',
-              color: 'var(--nope-input-color)',
-              fontFamily: 'var(--nope-font-sans)',
-            }}
+            className="text-text-primary placeholder:text-text-tertiary h-8 flex-1 rounded-[var(--nope-radius-md)] border bg-transparent px-[var(--nope-space-md)] text-[13px] outline-none transition-all disabled:opacity-50"
+            style={{ borderColor: state === 'error' ? 'rgba(238,85,85,0.4)' : 'rgba(91,108,247,0.25)' }}
           />
           <button
             onClick={handleApply}
             disabled={state === 'validating' || state === 'success'}
-            className="relative z-[1] flex cursor-pointer items-center justify-center px-[var(--nope-space-lg)] font-medium text-white disabled:opacity-50"
-            style={{
-              background: 'var(--nope-accent)',
-              fontSize: 'var(--nope-btn-font-size)',
-              fontFamily: 'var(--nope-font-sans)',
-              minWidth: 64,
-              transition: `opacity var(--nope-duration-fast) var(--nope-ease-out-cubic)`,
-            }}
-            onMouseOver={e => {
-              (e.target as HTMLElement).style.opacity = '0.85';
-            }}
-            onFocus={e => {
-              (e.target as HTMLElement).style.opacity = '0.85';
-            }}
-            onMouseOut={e => {
-              (e.target as HTMLElement).style.opacity = '1';
-            }}
-            onBlur={e => {
-              (e.target as HTMLElement).style.opacity = '1';
-            }}>
+            className="bg-accent flex h-8 cursor-pointer items-center justify-center rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ minWidth: 64 }}>
             {state === 'validating' ? (
               <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : state === 'success' ? (
@@ -189,44 +112,13 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
         </div>
 
         {/* Error */}
-        {state === 'error' && (
-          <p
-            style={{
-              color: 'var(--nope-accent-red)',
-              fontSize: 'var(--nope-text-xs)',
-              marginTop: 'calc(var(--nope-space-sm) * -1)',
-            }}>
-            {error}
-          </p>
-        )}
+        {state === 'error' && <p className="text-accent-red text-[11px]">{error}</p>}
 
-        {/* Branded workspace banner */}
+        {/* Branded workspace banner — clean row, no container */}
         <button
           type="button"
-          className="group flex w-full cursor-pointer items-center gap-[var(--nope-space-md)] border-none bg-transparent text-left"
-          style={{
-            padding: 'var(--nope-space-sm) var(--nope-space-xs)',
-            borderRadius: 'var(--nope-radius-md)',
-            transition: `background var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-          }}
-          onMouseOver={e => {
-            (e.currentTarget as HTMLElement).style.background = 'var(--nope-accent-5)';
-          }}
-          onFocus={e => {
-            (e.currentTarget as HTMLElement).style.background = 'var(--nope-accent-5)';
-          }}
-          onMouseOut={e => {
-            (e.currentTarget as HTMLElement).style.background = 'transparent';
-          }}
-          onBlur={e => {
-            (e.currentTarget as HTMLElement).style.background = 'transparent';
-          }}>
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            style={{ color: 'var(--nope-accent)', flexShrink: 0 }}>
+          className="hover:bg-accent/5 group -mx-[var(--nope-space-sm)] flex w-full cursor-pointer items-center gap-[var(--nope-space-md)] rounded-[var(--nope-radius-md)] border-none bg-transparent px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-left transition-colors">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
             <path
               fillRule="evenodd"
               clipRule="evenodd"
@@ -248,47 +140,19 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
           </svg>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-[var(--nope-space-sm)]">
-              <span
-                style={{
-                  color: 'var(--nope-text-primary)',
-                  fontSize: 'var(--nope-text-sm)',
-                  fontWeight: 'var(--nope-font-medium)',
-                }}>
-                Get your own branded workspace
-              </span>
-              <span
-                style={{
-                  color: 'var(--nope-accent-secondary)',
-                  background: 'var(--nope-accent-secondary-10)',
-                  fontSize: 'var(--nope-badge-font-size)',
-                  fontWeight: 'var(--nope-badge-font-weight)',
-                  padding: 'var(--nope-badge-padding)',
-                  borderRadius: 'var(--nope-badge-radius)',
-                }}>
+              <span className="text-text-primary text-[13px] font-medium">Get your own branded workspace</span>
+              <span className="bg-accent-secondary/10 text-accent-secondary rounded-[var(--nope-radius-full)] px-1.5 py-px text-[9px] font-semibold">
                 Populair
               </span>
             </div>
-            <span style={{ color: 'var(--nope-text-tertiary)', fontSize: 'var(--nope-text-xs)' }}>
-              Custom branding and team management for agencies
-            </span>
+            <span className="text-text-tertiary text-[11px]">Custom branding and team management for agencies</span>
           </div>
           <svg
             width="14"
             height="14"
             viewBox="0 0 24 24"
             fill="none"
-            style={{
-              color: 'var(--nope-text-tertiary)',
-              flexShrink: 0,
-              transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic), color var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-            }}
-            className="group-hover:translate-x-0.5"
-            onMouseOver={e => {
-              (e.currentTarget as SVGElement).style.color = 'var(--nope-accent)';
-            }}
-            onMouseOut={e => {
-              (e.currentTarget as SVGElement).style.color = 'var(--nope-text-tertiary)';
-            }}>
+            className="text-text-tertiary group-hover:text-accent flex-shrink-0 transition-all group-hover:translate-x-0.5">
             <path
               d="M9 6L15 12L9 18"
               stroke="currentColor"
