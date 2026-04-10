@@ -87,7 +87,7 @@ const FEATURES = [
 
 export default function WelcomeStep({ onNext }: WelcomeStepProps) {
   return (
-    <div className="animate-in flex flex-col">
+    <div className="fade-slide-in flex flex-col">
       {/* Header area (above the container) */}
       <div className="mb-[var(--nope-space-xl)] flex flex-col">
         {/* Robot icon */}

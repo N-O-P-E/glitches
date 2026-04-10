@@ -19,30 +19,36 @@ code {
   font-family: var(--nope-font-mono);
 }
 
-/* Animations */
+/* Animations — all values from --nope-anim-* tokens */
 @keyframes animate-in {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translateY(var(--nope-anim-slide-distance)); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; filter: blur(3px); }
+  from { opacity: 0; filter: blur(var(--nope-anim-blur-amount)); }
   to { opacity: 1; filter: blur(0); }
 }
 
-.animate-in { animation: animate-in .3s var(--nope-ease-out-quart) both; }
-.fade-in { animation: fade-in .4s var(--nope-ease-out-quart) both; }
+@keyframes fade-slide-in {
+  from { opacity: 0; filter: blur(var(--nope-anim-blur-amount)); transform: translateY(var(--nope-anim-slide-distance)); }
+  to { opacity: 1; filter: blur(0); transform: translateY(0); }
+}
 
-.stagger-in > * { opacity: 0; animation: animate-in .3s var(--nope-ease-out-quart) both; }
+.animate-in { animation: animate-in var(--nope-anim-in-duration) var(--nope-anim-in-easing) both; }
+.fade-in { animation: fade-in var(--nope-anim-fade-duration) var(--nope-anim-fade-easing) both; }
+.fade-slide-in { animation: fade-slide-in var(--nope-anim-fade-duration) var(--nope-anim-fade-easing) both; }
+
+.stagger-in > * { opacity: 0; animation: fade-slide-in var(--nope-anim-fade-duration) var(--nope-anim-fade-easing) both; }
 .stagger-in > *:nth-child(1) { animation-delay: 0ms; }
-.stagger-in > *:nth-child(2) { animation-delay: 40ms; }
-.stagger-in > *:nth-child(3) { animation-delay: 80ms; }
-.stagger-in > *:nth-child(4) { animation-delay: 120ms; }
-.stagger-in > *:nth-child(5) { animation-delay: 160ms; }
-.stagger-in > *:nth-child(6) { animation-delay: 200ms; }
+.stagger-in > *:nth-child(2) { animation-delay: var(--nope-anim-stagger-delay); }
+.stagger-in > *:nth-child(3) { animation-delay: calc(var(--nope-anim-stagger-delay) * 2); }
+.stagger-in > *:nth-child(4) { animation-delay: calc(var(--nope-anim-stagger-delay) * 3); }
+.stagger-in > *:nth-child(5) { animation-delay: calc(var(--nope-anim-stagger-delay) * 4); }
+.stagger-in > *:nth-child(6) { animation-delay: calc(var(--nope-anim-stagger-delay) * 5); }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-in, .fade-in, .stagger-in > * {
+  .animate-in, .fade-in, .fade-slide-in, .stagger-in > * {
     animation: none;
     opacity: 1;
   }

@@ -46,7 +46,7 @@ export default function CompleteStep({ onComplete, selectedPlatforms }: Complete
   };
 
   return (
-    <div className="animate-in flex flex-col items-center">
+    <div className="fade-slide-in flex flex-col items-center">
       {/* Header */}
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
         {/* Green checkmark icon */}

@@ -295,6 +295,18 @@
   --nope-dot-red-shadow: inset 0 -1px 3.5px #440101, inset 0 -1px .75px #fc210d, inset 0 1px 1.5px #ffacac, 0 0 9px #ff2600;
 
   /* ═══════════════════════════════════════
+     ANIMATIONS
+     ═══════════════════════════════════════ */
+
+  --nope-anim-slide-distance: 8px;
+  --nope-anim-blur-amount: 3px;
+  --nope-anim-in-duration: .3s;
+  --nope-anim-in-easing: var(--nope-ease-out-quart);
+  --nope-anim-fade-duration: .4s;
+  --nope-anim-fade-easing: var(--nope-ease-out-quart);
+  --nope-anim-stagger-delay: 40ms;
+
+  /* ═══════════════════════════════════════
      DOT GRID
      ═══════════════════════════════════════ */
 
