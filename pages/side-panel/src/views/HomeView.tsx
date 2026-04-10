@@ -13,7 +13,6 @@ interface VideoUploadStatus {
 
 interface HomeViewProps {
   onOpenSettings: (section?: string) => void;
-  onOpenWizard?: (chapter: 1 | 2) => void;
   onMount?: () => void;
   themeLabel?: string;
   onRecordingComplete?: (data: RecordingCompleteMessage['payload']) => void;
