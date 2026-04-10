@@ -148,7 +148,7 @@
   --nope-input-border: var(--nope-border);
   --nope-input-border-focus: var(--nope-border-hover);
   --nope-input-border-error: var(--nope-accent-red-40);
-  --nope-input-border-success: rgba(0, 166, 126, 0.3);
+  --nope-input-border-success: rgba(130, 255, 143, 0.4);
   --nope-input-radius: var(--nope-radius-md);
   --nope-input-padding-x: var(--nope-space-md);
   --nope-input-font-size: var(--nope-text-xs);
