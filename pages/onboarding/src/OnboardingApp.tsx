@@ -1,5 +1,6 @@
 import DotGridBackground from './components/DotGridBackground';
 import ProgressBar from './components/ProgressBar';
+import GitHubSetupStep from './steps/GitHubSetupStep';
 import PlatformStep from './steps/PlatformStep';
 import WelcomeStep from './steps/WelcomeStep';
 import { useState, useCallback } from 'react';
@@ -61,13 +62,11 @@ export default function OnboardingApp() {
             />
           )}
           {step === 'github' && (
-            <div>
-              <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Connect GitHub</h1>
-              <p className="text-text-secondary mt-2 text-sm">GitHub setup step — coming soon.</p>
-              <button onClick={() => goNextFrom('github')} className="text-accent mt-4 text-sm underline">
-                Next
-              </button>
-            </div>
+            <GitHubSetupStep
+              onNext={() => goNextFrom('github')}
+              onBack={() => goBackFrom('github')}
+              onSkip={() => goNextFrom('github')}
+            />
           )}
           {step === 'jira' && (
             <div>
