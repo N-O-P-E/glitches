@@ -10,7 +10,7 @@ const FEATURES = [
     title: 'Annotated Screenshots',
     description: 'Select, draw, and comment on exactly what\u2019s wrong',
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
         <path
           d="M3.75 5.75C3.75 5.19772 4.19772 4.75 4.75 4.75H19.25C19.8023 4.75 20.25 5.19772 20.25 5.75V17.25C20.25 17.8023 19.8023 18.25 19.25 18.25H4.75C4.19772 18.25 3.75 17.8023 3.75 17.25V5.75Z"
           stroke="currentColor"
@@ -33,7 +33,7 @@ const FEATURES = [
     title: 'Screen Recording',
     description: 'Record your screen with voice narration to show the issue',
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
         <circle
           cx="12"
           cy="12"
@@ -51,7 +51,7 @@ const FEATURES = [
     title: 'Multi-Platform',
     description: 'Submit issues to GitHub, JIRA, or both at once',
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
         <path
           d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
           stroke="currentColor"
@@ -65,7 +65,7 @@ const FEATURES = [
     title: 'Auto-fix with Claude Code',
     description: 'GitHub issues can trigger automatic fixes via Claude Code',
     icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
         <path
           d="M3.75 20.2497L11.5 12.4998"
           stroke="currentColor"
@@ -117,14 +117,10 @@ export default function WelcomeStep({ onNext, onBrandApplied }: WelcomeStepProps
             <div
               key={feature.title}
               className="flex items-start gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)]">
-              <div className="text-text-secondary flex h-5 w-5 flex-shrink-0 items-center justify-center">
-                {feature.icon}
-              </div>
+              <div className="text-text-secondary mt-0.5 flex-shrink-0">{feature.icon}</div>
               <div className="flex flex-col gap-0.5">
-                <span className="text-text-primary font-medium leading-5 text-[var(--nope-text-sm)]">
-                  {feature.title}
-                </span>
-                <span className="text-text-tertiary text-[var(--nope-text-xs)]">{feature.description}</span>
+                <span className="text-text-primary text-sm font-medium">{feature.title}</span>
+                <span className="text-text-tertiary text-xs">{feature.description}</span>
               </div>
             </div>
           ))}

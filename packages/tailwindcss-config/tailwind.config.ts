@@ -42,14 +42,7 @@ export default {
         sans: 'var(--nope-font-sans)',
         mono: 'var(--nope-font-mono)',
       },
-      fontSize: {
-        xs: 'var(--nope-text-xs)',
-        sm: 'var(--nope-text-sm)',
-        base: 'var(--nope-text-base)',
-        lg: 'var(--nope-text-lg)',
-        xl: 'var(--nope-text-xl)',
-        '2xl': 'var(--nope-text-2xl)',
-      },
+      /* fontSize: use Tailwind defaults. Token sizes available via var(--nope-text-*) in inline styles */
       borderRadius: {
         sm: 'var(--nope-radius-sm)',
         md: 'var(--nope-radius-md)',
