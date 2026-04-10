@@ -70,7 +70,15 @@ export default function AccordionStep({
           height: height !== undefined ? height : 'auto',
           transition: `height var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
         }}>
-        <div className="px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pl-12 text-xs leading-relaxed">
+        <div
+          className="px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pl-12 text-xs leading-relaxed"
+          style={
+            open
+              ? {
+                  animation: `fade-in var(--nope-anim-fade-duration) var(--nope-anim-fade-easing) both`,
+                }
+              : undefined
+          }>
           {children}
         </div>
       </div>
