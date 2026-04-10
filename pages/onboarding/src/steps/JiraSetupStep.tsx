@@ -1,6 +1,6 @@
 import AccordionStep from '../components/AccordionStep';
 import TokenInput from '../components/TokenInput';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface JiraSetupStepProps {
   onNext: () => void;
@@ -13,8 +13,38 @@ const inputClass = 'input w-full';
 
 export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepProps) {
   const [connected, setConnected] = useState(false);
+  const [existingInfo, setExistingInfo] = useState<
+    { username: string; maskedToken: string; detail: string } | undefined
+  >();
   const [domain, setDomain] = useState('');
   const [email, setEmail] = useState('');
+
+  useEffect(() => {
+    chrome.storage.local.get(['jiraDomain', 'jiraEmail', 'jiraToken'], async result => {
+      const d = result.jiraDomain as string | undefined;
+      const e = result.jiraEmail as string | undefined;
+      const t = result.jiraToken as string | undefined;
+      if (!d || !t) return;
+      if (d) setDomain(d);
+      if (e) setEmail(e);
+      try {
+        const res = await fetch(`https://${d}/rest/api/3/myself`, {
+          headers: { Authorization: `Basic ${btoa(`${e}:${t}`)}`, Accept: 'application/json' },
+        });
+        if (res.ok) {
+          const user = await res.json();
+          setExistingInfo({
+            username: user.displayName,
+            maskedToken: `${t.slice(0, 4)}····${t.slice(-4)}`,
+            detail: d,
+          });
+          setConnected(true);
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+  }, []);
 
   const handleConnect = async (token: string) => {
     const trimmedDomain = domain
@@ -122,6 +152,7 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
             placeholder="Your Jira API token"
             onConnect={handleConnect}
             onConnected={() => setConnected(true)}
+            connectedInfo={existingInfo}
           />
         </AccordionStep>
       </div>

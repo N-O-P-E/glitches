@@ -1,6 +1,6 @@
 import AccordionStep from '../components/AccordionStep';
 import TokenInput from '../components/TokenInput';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface GitHubSetupStepProps {
   onNext: () => void;
@@ -12,6 +12,33 @@ const inlineCode = 'code-inline';
 
 export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupStepProps) {
   const [connected, setConnected] = useState(false);
+  const [existingInfo, setExistingInfo] = useState<
+    { username: string; maskedToken: string; detail: string } | undefined
+  >();
+
+  useEffect(() => {
+    chrome.storage.local.get(['githubToken'], async result => {
+      const token = result.githubToken as string | undefined;
+      if (!token) return;
+      try {
+        const res = await fetch('https://api.github.com/user', {
+          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+        });
+        if (res.ok) {
+          const user = await res.json();
+          setExistingInfo({
+            username: user.login,
+            maskedToken: `${token.slice(0, 4)}····${token.slice(-4)}`,
+            detail: 'repo scope',
+          });
+          setConnected(true);
+        }
+      } catch {
+        /* ignore */
+      }
+    });
+  }, []);
+
   const handleConnect = async (token: string) => {
     try {
       const res = await fetch('https://api.github.com/user', {
@@ -78,7 +105,12 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
         </AccordionStep>
 
         <AccordionStep number={3} title="Paste your token">
-          <TokenInput placeholder="ghp_xxxxxxxxxxxx" onConnect={handleConnect} onConnected={() => setConnected(true)} />
+          <TokenInput
+            placeholder="ghp_xxxxxxxxxxxx"
+            onConnect={handleConnect}
+            onConnected={() => setConnected(true)}
+            connectedInfo={existingInfo}
+          />
         </AccordionStep>
       </div>
 
