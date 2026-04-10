@@ -16,11 +16,8 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
     setState('validating');
     setError('');
 
-    // Simulate validation delay
     await new Promise(r => setTimeout(r, 1200));
 
-    // For now, accept any non-empty code as valid
-    // Real validation will come from backend later
     const trimmed = code.trim().toLowerCase();
     if (trimmed.length < 3) {
       setState('error');
@@ -29,30 +26,31 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
     }
 
     setState('success');
-
-    // Trigger brand reveal transition after brief success state
     setTimeout(() => {
       onBrandApplied?.({ name: code.trim(), accent: '#de0015' });
-    }, 800);
+    }, 600);
   }, [code, onBrandApplied]);
 
   return (
-    <div className="relative overflow-hidden">
-      {/* Purple gradient background */}
+    <div
+      className="relative overflow-hidden p-[var(--nope-card-padding)]"
+      style={{ background: 'rgba(91,108,247,0.03)' }}>
+      {/* Ambient glow */}
       <div
-        className="absolute inset-0"
-        style={{ background: 'linear-gradient(135deg, rgba(91,108,247,0.08) 0%, rgba(91,108,247,0.04) 100%)' }}
-      />
-      {/* Glow blob top-right */}
-      <div
-        className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full"
-        style={{ background: 'radial-gradient(circle, rgba(91,108,247,0.2), transparent 70%)' }}
+        className="pointer-events-none absolute -right-10 -top-10"
+        style={{
+          width: 200,
+          height: 200,
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(91,108,247,0.18) 0%, transparent 70%)',
+          filter: 'blur(8px)',
+        }}
       />
 
-      <div className="relative flex flex-col gap-[var(--nope-space-md)] p-[var(--nope-card-padding)]">
+      <div className="relative flex flex-col gap-[var(--nope-card-gap)]">
         {/* Label */}
         <div className="flex items-center gap-[var(--nope-space-sm)]">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
             <path
               d="M2.75 20.25L21.25 20.25"
               stroke="currentColor"
@@ -78,10 +76,10 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
               strokeWidth="1.5"
             />
           </svg>
-          <span className="text-accent text-sm font-medium">Have an invite code?</span>
+          <span className="text-accent text-[13px] font-medium">Have an invite code?</span>
         </div>
 
-        {/* Input + Apply */}
+        {/* Input row */}
         <div className="flex gap-[var(--nope-space-sm)]">
           <input
             type="text"
@@ -93,13 +91,14 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
             onKeyDown={e => e.key === 'Enter' && handleApply()}
             placeholder="Enter..."
             disabled={state === 'validating' || state === 'success'}
-            className="text-text-primary placeholder:text-text-tertiary border-accent/25 focus:border-accent/50 h-8 flex-1 rounded-[var(--nope-radius-md)] border bg-transparent px-[var(--nope-space-md)] text-sm outline-none transition-all focus:shadow-[0_0_0_3px_rgba(91,108,247,0.08)] disabled:opacity-60"
+            className="text-text-primary placeholder:text-text-tertiary h-8 flex-1 rounded-[var(--nope-radius-md)] border bg-transparent px-[var(--nope-space-md)] text-[13px] outline-none transition-all disabled:opacity-50"
+            style={{ borderColor: state === 'error' ? 'rgba(238,85,85,0.4)' : 'rgba(91,108,247,0.25)' }}
           />
           <button
             onClick={handleApply}
             disabled={state === 'validating' || state === 'success'}
-            className="bg-accent flex h-8 cursor-pointer items-center justify-center rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-60"
-            style={{ minWidth: 70 }}>
+            className="bg-accent flex h-8 cursor-pointer items-center justify-center rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-[13px] font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+            style={{ minWidth: 64 }}>
             {state === 'validating' ? (
               <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             ) : state === 'success' ? (
@@ -112,14 +111,13 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
           </button>
         </div>
 
-        {/* Error message */}
-        {state === 'error' && <p className="text-accent-red -mt-1 text-xs">{error}</p>}
+        {/* Error */}
+        {state === 'error' && <p className="text-accent-red text-[11px]">{error}</p>}
 
-        {/* Branded workspace banner */}
-        <div
-          className="flex cursor-pointer items-center gap-[var(--nope-space-md)] rounded-[var(--nope-radius-md)] p-[var(--nope-space-sm)] transition-all hover:opacity-90"
-          style={{ background: 'rgba(91,108,247,0.06)', border: '1px solid rgba(91,108,247,0.1)' }}>
-          {/* Magic wand icon */}
+        {/* Branded workspace banner — clean row, no container */}
+        <button
+          type="button"
+          className="hover:bg-accent/5 group -mx-[var(--nope-space-sm)] flex w-full cursor-pointer items-center gap-[var(--nope-space-md)] rounded-[var(--nope-radius-md)] border-none bg-transparent px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-left transition-colors">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
             <path
               fillRule="evenodd"
@@ -140,16 +138,21 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
               fill="currentColor"
             />
           </svg>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-[var(--nope-space-sm)]">
-              <span className="text-text-primary text-sm font-medium">Get your own branded workspace</span>
-              <span className="bg-accent-secondary/15 text-accent-secondary rounded-[var(--nope-radius-full)] px-2 py-0.5 text-[10px] font-semibold">
+              <span className="text-text-primary text-[13px] font-medium">Get your own branded workspace</span>
+              <span className="bg-accent-secondary/10 text-accent-secondary rounded-[var(--nope-radius-full)] px-1.5 py-px text-[9px] font-semibold">
                 Populair
               </span>
             </div>
-            <span className="text-text-tertiary text-xs">Custom branding and team management for agencies</span>
+            <span className="text-text-tertiary text-[11px]">Custom branding and team management for agencies</span>
           </div>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-accent flex-shrink-0">
+          <svg
+            width="14"
+            height="14"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="text-text-tertiary group-hover:text-accent flex-shrink-0 transition-all group-hover:translate-x-0.5">
             <path
               d="M9 6L15 12L9 18"
               stroke="currentColor"
@@ -158,7 +161,7 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
               strokeLinejoin="round"
             />
           </svg>
-        </div>
+        </button>
       </div>
     </div>
   );
