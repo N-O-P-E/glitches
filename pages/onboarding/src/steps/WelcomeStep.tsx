@@ -91,7 +91,13 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
       {/* Header area (above the container) */}
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
         {/* Robot icon */}
-        <div className="bg-bg-secondary mb-[var(--nope-space-lg)] flex h-12 w-12 items-center justify-center rounded-[var(--nope-radius-md)]">
+        <div
+          className="mb-[var(--nope-space-lg)] flex h-12 w-12 items-center justify-center rounded-[var(--nope-radius-md)]"
+          style={{
+            background: 'var(--nope-accent-10)',
+            border: '1px solid var(--nope-accent-15)',
+            color: 'var(--nope-accent)',
+          }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" className="text-text-primary">
             <path
               d="M12 3.75H6.78125C5.67668 3.75 4.78125 4.64543 4.78125 5.75V11.25C4.78125 12.3546 5.67668 13.25 6.78125 13.25H17.2188C18.3233 13.25 19.2188 12.3546 19.2188 11.25V5.75C19.2188 4.64543 18.3233 3.75 17.2188 3.75H12ZM12 3.75V1.75M8.75 7.75V9.25M15.25 7.75V9.25M5.75 13.25V14.25M5.75 14.25V15C5.75 18.4518 8.54822 21.25 12 21.25C15.4518 21.25 18.25 18.4518 18.25 15V14.25M5.75 14.25L3.75 16.25M18.25 14.25V13.25M18.25 14.25L20.25 16.25"
@@ -110,14 +116,20 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
       </div>
 
       {/* Bordered container: features + invite + CTA */}
-      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+      <div
+        className="bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)]"
+        style={{ border: '1px solid var(--nope-accent-10)' }}>
         {/* Feature rows */}
-        <div className="stagger-in divide-border divide-y">
+        <div
+          className="stagger-in divide-y"
+          style={{ '--tw-divide-opacity': 1, borderColor: 'var(--nope-accent-10)' } as React.CSSProperties}>
           {FEATURES.map(feature => (
             <div
               key={feature.title}
               className="flex items-start gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)]">
-              <div className="text-text-secondary mt-0.5 flex-shrink-0">{feature.icon}</div>
+              <div className="mt-0.5 flex-shrink-0" style={{ color: 'var(--nope-accent)' }}>
+                {feature.icon}
+              </div>
               <div className="flex flex-col gap-0.5">
                 <span className="text-text-primary text-sm font-medium">{feature.title}</span>
                 <span className="text-text-tertiary text-xs">{feature.description}</span>
@@ -132,7 +144,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
         </div> */}
 
         {/* CTA button */}
-        <div className="border-border border-t p-[var(--nope-card-padding)]">
+        <div className="border-t p-[var(--nope-card-padding)]" style={{ borderColor: 'var(--nope-accent-10)' }}>
           <button
             onClick={onNext}
             className="bg-text-primary text-bg h-10 w-full cursor-pointer rounded-[var(--nope-radius-md)] text-sm font-medium transition-opacity hover:opacity-90">
