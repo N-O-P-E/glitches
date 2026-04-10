@@ -20,29 +20,19 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
   const [email, setEmail] = useState('');
 
   useEffect(() => {
-    chrome.storage.local.get(['jiraDomain', 'jiraEmail', 'jiraToken'], async result => {
+    chrome.storage.local.get(['jiraDomain', 'jiraEmail', 'jiraToken'], result => {
       const d = result.jiraDomain as string | undefined;
       const e = result.jiraEmail as string | undefined;
       const t = result.jiraToken as string | undefined;
       if (!d || !t) return;
-      if (d) setDomain(d);
+      setDomain(d);
       if (e) setEmail(e);
-      try {
-        const res = await fetch(`https://${d}/rest/api/3/myself`, {
-          headers: { Authorization: `Basic ${btoa(`${e}:${t}`)}`, Accept: 'application/json' },
-        });
-        if (res.ok) {
-          const user = await res.json();
-          setExistingInfo({
-            username: user.displayName,
-            maskedToken: `${t.slice(0, 4)}····${t.slice(-4)}`,
-            detail: d,
-          });
-          setConnected(true);
-        }
-      } catch {
-        /* ignore */
-      }
+      setExistingInfo({
+        username: e || 'Connected',
+        maskedToken: `${t.slice(0, 4)}····${t.slice(-4)}`,
+        detail: d,
+      });
+      setConnected(true);
     });
   }, []);
 

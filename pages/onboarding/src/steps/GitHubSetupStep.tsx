@@ -17,25 +17,15 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
   >();
 
   useEffect(() => {
-    chrome.storage.local.get(['githubToken'], async result => {
+    chrome.storage.local.get(['githubToken'], result => {
       const token = result.githubToken as string | undefined;
       if (!token) return;
-      try {
-        const res = await fetch('https://api.github.com/user', {
-          headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-        });
-        if (res.ok) {
-          const user = await res.json();
-          setExistingInfo({
-            username: user.login,
-            maskedToken: `${token.slice(0, 4)}····${token.slice(-4)}`,
-            detail: 'repo scope',
-          });
-          setConnected(true);
-        }
-      } catch {
-        /* ignore */
-      }
+      setExistingInfo({
+        username: 'Connected',
+        maskedToken: `${token.slice(0, 4)}····${token.slice(-4)}`,
+        detail: 'repo scope',
+      });
+      setConnected(true);
     });
   }, []);
 
