@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import type { ReactNode } from 'react';
 
 interface AccordionStepProps {
@@ -17,12 +17,28 @@ export default function AccordionStep({
   numberStyle,
 }: AccordionStepProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState<number | undefined>(defaultOpen ? undefined : 0);
+
+  useEffect(() => {
+    if (!contentRef.current) return;
+    if (open) {
+      setHeight(contentRef.current.scrollHeight);
+      const timer = setTimeout(() => setHeight(undefined), 300);
+      return () => clearTimeout(timer);
+    } else {
+      setHeight(contentRef.current.scrollHeight);
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => setHeight(0));
+      });
+    }
+  }, [open]);
 
   return (
     <div className="border-border border-b last:border-b-0">
       <button
         onClick={() => setOpen(!open)}
-        className="hover:bg-bg-secondary flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left transition-colors">
+        className="group flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left">
         <span
           className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
           style={{ background: 'var(--nope-border-hover)', color: 'var(--nope-text-primary)', ...numberStyle }}>
@@ -34,7 +50,11 @@ export default function AccordionStep({
           height={12}
           viewBox="0 0 24 24"
           fill="none"
-          className={`text-text-tertiary transition-transform duration-200 ${open ? 'rotate-180' : ''}`}>
+          className="text-text-tertiary group-hover:text-text-primary"
+          style={{
+            transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic), color var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
+          }}>
           <path
             d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
             stroke="currentColor"
@@ -43,11 +63,17 @@ export default function AccordionStep({
           />
         </svg>
       </button>
-      {open && (
+      <div
+        ref={contentRef}
+        className="overflow-hidden"
+        style={{
+          height: height !== undefined ? height : 'auto',
+          transition: `height var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
+        }}>
         <div className="px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pl-12 text-xs leading-relaxed">
           {children}
         </div>
-      )}
+      </div>
     </div>
   );
 }
