@@ -135,7 +135,7 @@
   --nope-btn-height-lg: 40px;
   --nope-btn-padding-x: var(--nope-space-lg);
   --nope-btn-padding-x-lg: var(--nope-space-xl);
-  --nope-btn-radius: var(--nope-radius-md);
+  --nope-btn-radius: var(--nope-radius-lg);
   --nope-btn-font-size: var(--nope-text-sm);
   --nope-btn-font-weight: var(--nope-font-medium);
 

@@ -37,7 +37,7 @@ export default function AccordionStep({
   }, [open]);
 
   return (
-    <div className="border-border border-b last:border-b-0">
+    <li className="border-border list-none border-b last:border-b-0">
       <button
         onClick={() => setOpen(o => !o)}
         className="group flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left">
@@ -46,7 +46,7 @@ export default function AccordionStep({
           style={{ background: 'var(--nope-accent)', color: '#fff', ...numberStyle }}>
           {number}
         </span>
-        <span className="text-text-primary flex-1 text-sm font-medium">{title}</span>
+        <h2 className="text-text-primary flex-1 text-sm font-medium">{title}</h2>
         <svg
           width={12}
           height={12}
@@ -85,6 +85,6 @@ export default function AccordionStep({
           {children}
         </div>
       </div>
-    </div>
+    </li>
   );
 }

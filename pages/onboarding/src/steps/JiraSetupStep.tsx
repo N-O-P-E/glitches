@@ -83,77 +83,77 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
       </div>
 
       {/* Accordion card */}
-      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-        <AccordionStep number={1} title="Enter your Atlassian details" defaultOpen>
-          <div className="grid grid-cols-2 gap-[var(--nope-space-md)]">
-            <div>
-              <label htmlFor="jira-domain" className="text-text-secondary mb-1 block text-xs">
-                Domain
-              </label>
-              <input
-                id="jira-domain"
-                type="text"
-                value={domain}
-                onChange={e => setDomain(e.target.value)}
-                placeholder="yourteam.atlassian.net"
-                className={inputClass}
-              />
+      <section className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+        <ol>
+          <AccordionStep number={1} title="Enter your Atlassian details" defaultOpen>
+            <div className="grid grid-cols-2 gap-[var(--nope-space-md)]">
+              <div>
+                <label htmlFor="jira-domain" className="text-text-secondary mb-1 block text-xs">
+                  Domain
+                </label>
+                <input
+                  id="jira-domain"
+                  type="text"
+                  value={domain}
+                  onChange={e => setDomain(e.target.value)}
+                  placeholder="yourteam.atlassian.net"
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="jira-email" className="text-text-secondary mb-1 block text-xs">
+                  Email
+                </label>
+                <input
+                  id="jira-email"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className={inputClass}
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="jira-email" className="text-text-secondary mb-1 block text-xs">
-                Email
-              </label>
-              <input
-                id="jira-email"
-                type="email"
-                value={email}
-                onChange={e => setEmail(e.target.value)}
-                placeholder="you@company.com"
-                className={inputClass}
-              />
-            </div>
-          </div>
-        </AccordionStep>
+          </AccordionStep>
 
-        <AccordionStep number={2} title="Create an API token">
-          <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
-            <li>
-              Open{' '}
-              <a
-                href="https://id.atlassian.com/manage/api-tokens"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-accent underline underline-offset-2">
-                id.atlassian.com/manage/api-tokens
-              </a>
-            </li>
-            <li>
-              Click <span className={inlineCode}>Create API token</span>
-            </li>
-            <li>
-              Give it a label, e.g. <span className={inlineCode}>Visual Issue Reporter</span>
-            </li>
-            <li>Copy the generated token</li>
-          </ol>
-        </AccordionStep>
+          <AccordionStep number={2} title="Create an API token">
+            <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
+              <li>
+                Open{' '}
+                <a
+                  href="https://id.atlassian.com/manage/api-tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent underline underline-offset-2">
+                  id.atlassian.com/manage/api-tokens
+                </a>
+              </li>
+              <li>
+                Click <span className={inlineCode}>Create API token</span>
+              </li>
+              <li>
+                Give it a label, e.g. <span className={inlineCode}>Visual Issue Reporter</span>
+              </li>
+              <li>Copy the generated token</li>
+            </ol>
+          </AccordionStep>
 
-        <AccordionStep number={3} title="Paste your token">
-          <TokenInput
-            placeholder="Your Jira API token"
-            onConnect={handleConnect}
-            onConnected={() => setConnected(true)}
-            connectedInfo={existingInfo}
-          />
-        </AccordionStep>
-      </div>
+          <AccordionStep number={3} title="Paste your token">
+            <TokenInput
+              placeholder="Your Jira API token"
+              onConnect={handleConnect}
+              onConnected={() => setConnected(true)}
+              connectedInfo={existingInfo}
+            />
+          </AccordionStep>
+        </ol>
+      </section>
 
-      {/* Privacy note — between card and buttons */}
-      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
-        Stored locally in Chrome's encrypted storage.
-      </p>
+      <small className="text-text-tertiary mt-[var(--nope-space-md)] block text-center text-xs leading-relaxed">
+        Stored locally in Chrome&apos;s encrypted storage.
+      </small>
 
-      {/* Navigation */}
-      <div className="mt-[var(--nope-space-md)] flex w-full items-center justify-between">
+      <nav className="mt-[var(--nope-space-md)] flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
@@ -174,7 +174,7 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
             Skip for now
           </button>
         )}
-      </div>
+      </nav>
     </div>
   );
 }

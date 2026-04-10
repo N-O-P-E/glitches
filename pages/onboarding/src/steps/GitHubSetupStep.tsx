@@ -59,58 +59,59 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
       </div>
 
       {/* Accordion card */}
-      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-        <AccordionStep number={1} title="Create a Personal Access Token" defaultOpen>
-          <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
-            <li>
-              Open{' '}
-              <a
-                href="https://github.com/settings/tokens"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-accent underline underline-offset-2">
-                github.com/settings/tokens
-              </a>
-            </li>
-            <li>
-              Click <span className={inlineCode}>Generate new token</span> and choose{' '}
-              <span className={inlineCode}>Classic</span>
-            </li>
-            <li>Give it a descriptive name, e.g. "Visual Issue Reporter"</li>
-            <li>Set an expiration (or choose "No expiration")</li>
-          </ol>
-        </AccordionStep>
+      <section className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+        <ol>
+          <AccordionStep number={1} title="Create a Personal Access Token" defaultOpen>
+            <ol className="text-text-tertiary list-inside list-decimal space-y-1.5">
+              <li>
+                Open{' '}
+                <a
+                  href="https://github.com/settings/tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent underline underline-offset-2">
+                  github.com/settings/tokens
+                </a>
+              </li>
+              <li>
+                Click <span className={inlineCode}>Generate new token</span> and choose{' '}
+                <span className={inlineCode}>Classic</span>
+              </li>
+              <li>Give it a descriptive name, e.g. "Visual Issue Reporter"</li>
+              <li>Set an expiration (or choose "No expiration")</li>
+            </ol>
+          </AccordionStep>
 
-        <AccordionStep number={2} title="Select the repo scope">
-          <div className="text-text-tertiary space-y-1.5">
-            <p>
-              Under <strong className="text-text-primary font-medium">Select scopes</strong>, check the{' '}
-              <span className={inlineCode}>repo</span> box. This grants access to create issues and upload attachments.
-            </p>
-            <p>
-              Then click <span className={inlineCode}>Generate token</span> and copy the token that starts with{' '}
-              <span className={inlineCode}>ghp_</span>.
-            </p>
-          </div>
-        </AccordionStep>
+          <AccordionStep number={2} title="Select the repo scope">
+            <div className="text-text-tertiary space-y-1.5">
+              <p>
+                Under <strong className="text-text-primary font-medium">Select scopes</strong>, check the{' '}
+                <span className={inlineCode}>repo</span> box. This grants access to create issues and upload
+                attachments.
+              </p>
+              <p>
+                Then click <span className={inlineCode}>Generate token</span> and copy the token that starts with{' '}
+                <span className={inlineCode}>ghp_</span>.
+              </p>
+            </div>
+          </AccordionStep>
 
-        <AccordionStep number={3} title="Paste your token">
-          <TokenInput
-            placeholder="ghp_xxxxxxxxxxxx"
-            onConnect={handleConnect}
-            onConnected={() => setConnected(true)}
-            connectedInfo={existingInfo}
-          />
-        </AccordionStep>
-      </div>
+          <AccordionStep number={3} title="Paste your token">
+            <TokenInput
+              placeholder="ghp_xxxxxxxxxxxx"
+              onConnect={handleConnect}
+              onConnected={() => setConnected(true)}
+              connectedInfo={existingInfo}
+            />
+          </AccordionStep>
+        </ol>
+      </section>
 
-      {/* Privacy note — between card and buttons */}
-      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
-        Stored locally in Chrome's encrypted storage.
-      </p>
+      <small className="text-text-tertiary mt-[var(--nope-space-md)] block text-center text-xs leading-relaxed">
+        Stored locally in Chrome&apos;s encrypted storage.
+      </small>
 
-      {/* Navigation */}
-      <div className="mt-[var(--nope-space-md)] flex w-full items-center justify-between">
+      <nav className="mt-[var(--nope-space-md)] flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
@@ -131,7 +132,7 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
             Skip for now
           </button>
         )}
-      </div>
+      </nav>
     </div>
   );
 }
