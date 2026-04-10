@@ -11,7 +11,8 @@ interface JiraSetupStepProps {
 const inlineCode = 'code-inline';
 const inputClass = 'input w-full';
 
-export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
+export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepProps) {
+  const [connected, setConnected] = useState(false);
   const [domain, setDomain] = useState('');
   const [email, setEmail] = useState('');
 
@@ -117,7 +118,11 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
         </AccordionStep>
 
         <AccordionStep number={3} title="Paste your token">
-          <TokenInput placeholder="Your Jira API token" onConnect={handleConnect} />
+          <TokenInput
+            placeholder="Your Jira API token"
+            onConnect={handleConnect}
+            onConnected={() => setConnected(true)}
+          />
         </AccordionStep>
       </div>
 
@@ -139,9 +144,15 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
           </svg>
           Back
         </button>
-        <button onClick={onSkip} className="btn btn-secondary">
-          Skip for now
-        </button>
+        {connected ? (
+          <button onClick={onNext} className="btn btn-primary">
+            Continue
+          </button>
+        ) : (
+          <button onClick={onSkip} className="btn btn-secondary">
+            Skip for now
+          </button>
+        )}
       </div>
     </div>
   );

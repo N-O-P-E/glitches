@@ -1,5 +1,6 @@
 import AccordionStep from '../components/AccordionStep';
 import TokenInput from '../components/TokenInput';
+import { useState } from 'react';
 
 interface GitHubSetupStepProps {
   onNext: () => void;
@@ -9,7 +10,8 @@ interface GitHubSetupStepProps {
 
 const inlineCode = 'code-inline';
 
-export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps) {
+export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupStepProps) {
+  const [connected, setConnected] = useState(false);
   const handleConnect = async (token: string) => {
     try {
       const res = await fetch('https://api.github.com/user', {
@@ -76,7 +78,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
         </AccordionStep>
 
         <AccordionStep number={3} title="Paste your token">
-          <TokenInput placeholder="ghp_xxxxxxxxxxxx" onConnect={handleConnect} />
+          <TokenInput placeholder="ghp_xxxxxxxxxxxx" onConnect={handleConnect} onConnected={() => setConnected(true)} />
         </AccordionStep>
       </div>
 
@@ -98,9 +100,15 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
           </svg>
           Back
         </button>
-        <button onClick={onSkip} className="btn btn-secondary">
-          Skip for now
-        </button>
+        {connected ? (
+          <button onClick={onNext} className="btn btn-primary">
+            Continue
+          </button>
+        ) : (
+          <button onClick={onSkip} className="btn btn-secondary">
+            Skip for now
+          </button>
+        )}
       </div>
     </div>
   );

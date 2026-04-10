@@ -7,9 +7,15 @@ interface TokenInputProps {
   placeholder?: string;
   onConnect: (token: string) => Promise<{ success: boolean; username?: string; detail?: string; error?: string }>;
   connectedInfo?: { username: string; maskedToken: string; detail: string };
+  onConnected?: () => void;
 }
 
-export default function TokenInput({ placeholder = 'ghp_xxxxxxxxxxxx', onConnect, connectedInfo }: TokenInputProps) {
+export default function TokenInput({
+  placeholder = 'ghp_xxxxxxxxxxxx',
+  onConnect,
+  connectedInfo,
+  onConnected,
+}: TokenInputProps) {
   const [state, setState] = useState<TokenState>(connectedInfo ? 'connected' : 'default');
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +33,7 @@ export default function TokenInput({ placeholder = 'ghp_xxxxxxxxxxxx', onConnect
           maskedToken: `${token.slice(0, 4)}····${token.slice(-4)}`,
           detail: result.detail ?? '',
         });
+        onConnected?.();
       } else {
         setState('error');
         setError(result.error ?? 'Invalid or expired token');
