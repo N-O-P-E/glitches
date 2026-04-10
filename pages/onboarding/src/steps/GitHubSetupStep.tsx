@@ -62,13 +62,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
           </ol>
         </AccordionStep>
 
-        <AccordionStep
-          number={2}
-          title={
-            <>
-              Select the <span className={inlineCode}>repo</span> scope
-            </>
-          }>
+        <AccordionStep number={2} title="Select the repo scope">
           <div className="text-text-tertiary space-y-1.5">
             <p>
               Under <strong className="text-text-primary font-medium">Select scopes</strong>, check the{' '}

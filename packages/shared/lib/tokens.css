@@ -151,7 +151,7 @@
   --nope-input-border-success: rgba(0, 166, 126, 0.3);
   --nope-input-radius: var(--nope-radius-md);
   --nope-input-padding-x: var(--nope-space-md);
-  --nope-input-font-size: var(--nope-text-sm);
+  --nope-input-font-size: var(--nope-text-xs);
   --nope-input-color: var(--nope-text-primary);
   --nope-input-placeholder: var(--nope-text-tertiary);
 

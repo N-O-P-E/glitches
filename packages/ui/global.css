@@ -100,6 +100,23 @@ code {
 
 .btn-full { width: 100%; }
 
+/* Input fields */
+.input {
+  height: var(--nope-input-height);
+  padding: 0 var(--nope-input-padding-x);
+  background: var(--nope-input-bg);
+  border: 1px solid var(--nope-input-border);
+  border-radius: var(--nope-input-radius);
+  font-size: var(--nope-input-font-size);
+  font-family: var(--nope-font-sans);
+  color: var(--nope-input-color);
+  outline: none;
+  transition: border-color var(--nope-duration-fast) var(--nope-ease-out-cubic);
+}
+.input::placeholder { color: var(--nope-input-placeholder); }
+.input:focus { border-color: var(--nope-input-border-focus); }
+.input:disabled { opacity: 0.5; }
+
 /* Inline code snippets */
 .code-inline {
   background: var(--nope-bg-tertiary);

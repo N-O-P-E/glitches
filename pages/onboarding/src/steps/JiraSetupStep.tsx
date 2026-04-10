@@ -9,8 +9,7 @@ interface JiraSetupStepProps {
 }
 
 const inlineCode = 'code-inline';
-const inputClass =
-  'w-full h-8 px-[var(--nope-space-md)] bg-bg-secondary border border-border rounded-[var(--nope-radius-md)] text-sm text-text-primary placeholder:text-text-tertiary outline-none';
+const inputClass = 'input w-full';
 
 export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
   const [domain, setDomain] = useState('');

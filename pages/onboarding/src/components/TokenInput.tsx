@@ -56,13 +56,14 @@ export default function TokenInput({ placeholder = 'ghp_xxxxxxxxxxxx', onConnect
           onKeyDown={e => e.key === 'Enter' && handleConnect()}
           placeholder={placeholder}
           disabled={state === 'connected' || state === 'validating'}
-          className={`bg-bg-secondary text-text-primary placeholder:text-text-tertiary h-8 flex-1 rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] text-sm outline-none transition-colors ${
+          className="input flex-1"
+          style={
             state === 'error'
-              ? 'border-accent-red/40'
+              ? { borderColor: 'var(--nope-input-border-error)' }
               : state === 'connected'
-                ? 'border-accent-green/30'
-                : 'border-border'
-          }`}
+                ? { borderColor: 'var(--nope-input-border-success)' }
+                : undefined
+          }
         />
         <button
           onClick={state === 'connected' ? handleChange : handleConnect}

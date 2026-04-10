@@ -44,7 +44,7 @@ export default function AccordionStep({
           style={{ background: 'var(--nope-accent)', color: '#fff', ...numberStyle }}>
           {number}
         </span>
-        <span className="text-text-primary flex-1 text-sm">{title}</span>
+        <span className="text-text-primary flex-1 text-sm font-medium">{title}</span>
         <svg
           width={12}
           height={12}
