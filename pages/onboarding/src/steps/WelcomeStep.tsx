@@ -1,8 +1,8 @@
-import InviteCodeSection from '../components/InviteCodeSection';
+// import InviteCodeSection from '../components/InviteCodeSection';
 
 interface WelcomeStepProps {
   onNext: () => void;
-  onBrandApplied?: (brand: { name: string; accent: string }) => void;
+  // onBrandApplied?: (brand: { name: string; accent: string }) => void;
 }
 
 const FEATURES = [
@@ -85,7 +85,7 @@ const FEATURES = [
   },
 ];
 
-export default function WelcomeStep({ onNext, onBrandApplied }: WelcomeStepProps) {
+export default function WelcomeStep({ onNext }: WelcomeStepProps) {
   return (
     <div className="animate-in flex flex-col items-center">
       {/* Header area (above the container) */}
@@ -126,10 +126,10 @@ export default function WelcomeStep({ onNext, onBrandApplied }: WelcomeStepProps
           ))}
         </div>
 
-        {/* Invite code section */}
-        <div className="border-border border-t">
+        {/* Invite code section — hidden for now, will be implemented later */}
+        {/* <div className="border-border border-t">
           <InviteCodeSection onBrandApplied={onBrandApplied} />
-        </div>
+        </div> */}
 
         {/* CTA button */}
         <div className="border-border border-t p-[var(--nope-card-padding)]">
