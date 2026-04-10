@@ -1,0 +1,62 @@
+:root,
+[data-theme="dark"] {
+  /* Backgrounds */
+  --nope-bg: #000000;
+  --nope-bg-secondary: #0a0a0a;
+  --nope-bg-tertiary: #111111;
+
+  /* Borders */
+  --nope-border: #1a1a1a;
+  --nope-border-hover: #333333;
+
+  /* Text */
+  --nope-text-primary: #ededed;
+  --nope-text-secondary: #888888;
+  --nope-text-tertiary: #666666;
+
+  /* Accents */
+  --nope-accent: #5b6cf7;
+  --nope-accent-secondary: #f97316;
+  --nope-accent-blue: #0070f3;
+  --nope-accent-green: #00a67e;
+  --nope-accent-purple: #7c3aed;
+  --nope-accent-orange: #f5a623;
+  --nope-accent-red: #ee5555;
+
+  /* Typography */
+  --nope-font-sans: "Geist Sans", system-ui, sans-serif;
+  --nope-font-mono: "DM Mono", monospace;
+
+  /* Spacing */
+  --nope-space-xs: 4px;
+  --nope-space-sm: 8px;
+  --nope-space-md: 12px;
+  --nope-space-lg: 16px;
+  --nope-space-xl: 24px;
+
+  /* Radius */
+  --nope-radius-sm: 6px;
+  --nope-radius-md: 10px;
+  --nope-radius-lg: 14px;
+  --nope-radius-xl: 20px;
+  --nope-radius-full: 99px;
+
+  /* Card */
+  --nope-card-padding: var(--nope-space-lg);
+  --nope-card-gap: var(--nope-space-md);
+  --nope-card-radius: var(--nope-radius-lg);
+
+  /* Easings */
+  --nope-ease-out-quart: cubic-bezier(.165, .84, .44, 1);
+  --nope-ease-out-cubic: cubic-bezier(.215, .61, .355, 1);
+  --nope-ease-out-expo: cubic-bezier(.19, 1, .22, 1);
+  --nope-ease-out-back: cubic-bezier(.175, .885, .32, 1.275);
+
+  /* Status dot shadows (Central-style) */
+  --nope-dot-green-bg: #82ff8f;
+  --nope-dot-green-shadow: inset 0 -1px 3.5px #014406, inset 0 -1px .75px #0dfc21, inset 0 1px 1.5px #9affac, 0 0 9px #26ff00;
+  --nope-dot-orange-bg: #ffc46e;
+  --nope-dot-orange-shadow: inset 0 -1px 3.5px #6b3a00, inset 0 -1px .75px #fca50d, inset 0 1px 1.5px #ffe0a8, 0 0 9px #ffa200;
+  --nope-dot-red-bg: #ff8282;
+  --nope-dot-red-shadow: inset 0 -1px 3.5px #440101, inset 0 -1px .75px #fc210d, inset 0 1px 1.5px #ffacac, 0 0 9px #ff2600;
+}

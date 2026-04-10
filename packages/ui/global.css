@@ -1,3 +1,5 @@
+@import '../shared/lib/tokens.css';
+@import '../shared/lib/themes.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,15 +8,42 @@ body {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans',
-    'Helvetica Neue', sans-serif;
-
+  font-family: var(--nope-font-sans);
+  background: var(--nope-bg);
+  color: var(--nope-text-primary);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 code {
-  font-family: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+  font-family: var(--nope-font-mono);
+}
+
+/* Animations */
+@keyframes animate-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; filter: blur(3px); }
+  to { opacity: 1; filter: blur(0); }
+}
+
+.animate-in { animation: animate-in .3s var(--nope-ease-out-quart) both; }
+.fade-in { animation: fade-in .4s var(--nope-ease-out-quart) both; }
+
+.stagger-in > * { opacity: 0; animation: animate-in .3s var(--nope-ease-out-quart) both; }
+.stagger-in > *:nth-child(1) { animation-delay: 0ms; }
+.stagger-in > *:nth-child(2) { animation-delay: 40ms; }
+.stagger-in > *:nth-child(3) { animation-delay: 80ms; }
+.stagger-in > *:nth-child(4) { animation-delay: 120ms; }
+.stagger-in > *:nth-child(5) { animation-delay: 160ms; }
+.stagger-in > *:nth-child(6) { animation-delay: 200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in, .fade-in, .stagger-in > * {
+    animation: none;
+    opacity: 1;
+  }
 }
