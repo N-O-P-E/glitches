@@ -1,21 +1,49 @@
 import DotGridBackground from './components/DotGridBackground';
 import ProgressBar from './components/ProgressBar';
+import PlatformStep from './steps/PlatformStep';
 import WelcomeStep from './steps/WelcomeStep';
-import { useState } from 'react';
+import { useState, useCallback } from 'react';
 
 type Step = 'welcome' | 'platforms' | 'github' | 'jira' | 'productive' | 'complete';
 
-const STEPS: Step[] = ['welcome', 'platforms', 'github', 'jira', 'productive', 'complete'];
+const SETUP_STEPS: Step[] = ['github', 'jira', 'productive'];
 
 export default function OnboardingApp() {
   const [step, setStep] = useState<Step>('welcome');
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
 
-  const stepIndex = STEPS.indexOf(step);
+  const togglePlatform = useCallback((id: string) => {
+    setSelectedPlatforms(prev => (prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]));
+  }, []);
 
-  const goNext = () => {
-    const next = STEPS[stepIndex + 1];
-    if (next) setStep(next);
-  };
+  // Build the dynamic step sequence based on selected platforms
+  const getStepSequence = useCallback((): Step[] => {
+    const setupSteps = SETUP_STEPS.filter(s => selectedPlatforms.includes(s));
+    return ['welcome', 'platforms', ...setupSteps, 'complete'];
+  }, [selectedPlatforms]);
+
+  const goNextFrom = useCallback(
+    (current: Step) => {
+      const sequence = getStepSequence();
+      const idx = sequence.indexOf(current);
+      const next = sequence[idx + 1];
+      if (next) setStep(next);
+    },
+    [getStepSequence],
+  );
+
+  const goBackFrom = useCallback(
+    (current: Step) => {
+      const sequence = getStepSequence();
+      const idx = sequence.indexOf(current);
+      const prev = sequence[idx - 1];
+      if (prev) setStep(prev);
+    },
+    [getStepSequence],
+  );
+
+  const stepSequence = getStepSequence();
+  const stepIndex = stepSequence.indexOf(step);
 
   return (
     <div className="bg-bg relative min-h-screen font-sans">
@@ -25,19 +53,18 @@ export default function OnboardingApp() {
         <div className="w-full max-w-lg">
           {step === 'welcome' && <WelcomeStep onNext={() => setStep('platforms')} />}
           {step === 'platforms' && (
-            <div>
-              <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Choose your platforms</h1>
-              <p className="text-text-secondary mt-2 text-sm">Platform selection step — coming soon.</p>
-              <button onClick={goNext} className="text-accent mt-4 text-sm underline">
-                Next
-              </button>
-            </div>
+            <PlatformStep
+              onNext={() => goNextFrom('platforms')}
+              onBack={() => goBackFrom('platforms')}
+              selectedPlatforms={selectedPlatforms}
+              onTogglePlatform={togglePlatform}
+            />
           )}
           {step === 'github' && (
             <div>
               <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Connect GitHub</h1>
               <p className="text-text-secondary mt-2 text-sm">GitHub setup step — coming soon.</p>
-              <button onClick={goNext} className="text-accent mt-4 text-sm underline">
+              <button onClick={() => goNextFrom('github')} className="text-accent mt-4 text-sm underline">
                 Next
               </button>
             </div>
@@ -46,7 +73,7 @@ export default function OnboardingApp() {
             <div>
               <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Connect Jira</h1>
               <p className="text-text-secondary mt-2 text-sm">Jira setup step — coming soon.</p>
-              <button onClick={goNext} className="text-accent mt-4 text-sm underline">
+              <button onClick={() => goNextFrom('jira')} className="text-accent mt-4 text-sm underline">
                 Next
               </button>
             </div>
@@ -55,7 +82,7 @@ export default function OnboardingApp() {
             <div>
               <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Connect Productive</h1>
               <p className="text-text-secondary mt-2 text-sm">Productive setup step — coming soon.</p>
-              <button onClick={goNext} className="text-accent mt-4 text-sm underline">
+              <button onClick={() => goNextFrom('productive')} className="text-accent mt-4 text-sm underline">
                 Next
               </button>
             </div>
