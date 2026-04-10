@@ -122,9 +122,32 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
 
         {/* Privacy note */}
         <div className="p-[var(--nope-card-padding)]">
-          <p className="text-text-tertiary text-xs leading-relaxed">
-            Stored locally in Chrome's encrypted storage. Never sent anywhere except your Jira instance.
-          </p>
+          <div className="text-text-tertiary flex items-start gap-[var(--nope-space-sm)] text-xs leading-relaxed">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="mt-px flex-shrink-0">
+              <path
+                d="M4.75 11.75C4.75 10.6454 5.64543 9.75 6.75 9.75H17.25C18.3546 9.75 19.25 10.6454 19.25 11.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V11.75Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M16.25 9.75V7.25C16.25 4.90279 14.3472 3 12 3C9.65279 3 7.75 4.90279 7.75 7.25V9.75"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M12 14V17"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+            <span>Stored locally in Chrome's encrypted storage. Never sent anywhere except your Jira instance.</span>
+          </div>
         </div>
       </div>
 
