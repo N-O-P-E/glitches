@@ -14,16 +14,12 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
   const [hovered, setHovered] = useState(false);
 
   const borderStyle = selected
-    ? '1.5px solid rgba(91,108,247,0.5)'
+    ? '1px solid var(--nope-accent-50)'
     : hovered && !disabled
-      ? '1.5px solid rgba(91,108,247,0.3)'
-      : '1.5px dashed var(--nope-border-hover)';
+      ? '1px solid var(--nope-accent-25)'
+      : '1px solid var(--nope-accent-10)';
 
-  const boxShadow = selected
-    ? '0 0 24px rgba(91,108,247,0.12), 0 0 48px rgba(91,108,247,0.06)'
-    : hovered && !disabled
-      ? '0 0 16px rgba(91,108,247,0.06)'
-      : 'none';
+  const boxShadow = selected ? 'var(--nope-card-active-glow)' : 'none';
 
   return (
     <button
@@ -31,13 +27,15 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
       disabled={disabled}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="relative flex cursor-pointer flex-col items-center justify-center gap-[var(--nope-space-md)] overflow-hidden rounded-[var(--nope-radius-xl)] p-[var(--nope-space-lg)]"
+      className="relative flex cursor-pointer flex-col items-center justify-center gap-[var(--nope-space-md)] overflow-hidden rounded-[var(--nope-radius-xl)]"
       style={{
         background: 'var(--nope-bg)',
         border: borderStyle,
         boxShadow,
+        padding: 'var(--nope-space-xl) var(--nope-space-lg)',
         cursor: disabled ? 'default' : 'pointer',
-        transition: `border var(--nope-duration-slow) var(--nope-ease-out-quart), box-shadow var(--nope-duration-slow) var(--nope-ease-out-quart)`,
+        transition:
+          'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)',
       }}>
       {/* Glow effect — visible on selected and hover */}
       {(selected || (hovered && !disabled)) && (
@@ -52,12 +50,13 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
       {/* Checkmark circle */}
       {!comingSoon && (
         <div
-          className="absolute right-[var(--nope-space-md)] top-[var(--nope-space-md)] z-[1] flex h-5 w-5 items-center justify-center rounded-full transition-all"
-          style={
-            selected
-              ? { background: 'var(--nope-accent)', boxShadow: '0 0 10px rgba(91,108,247,0.5)' }
-              : { border: '1.5px dashed var(--nope-border-hover)' }
-          }>
+          className="absolute right-[var(--nope-space-md)] top-[var(--nope-space-md)] z-[1] flex h-5 w-5 items-center justify-center rounded-full"
+          style={{
+            background: selected ? 'var(--nope-accent)' : 'transparent',
+            border: selected ? 'none' : '1.5px solid var(--nope-accent-15)',
+            boxShadow: selected ? '0 0 10px var(--nope-accent-50)' : 'none',
+            transition: 'all var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+          }}>
           {selected && (
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
               <path d="M4.75 12.75L10 18.25L19.25 5.75" stroke="white" strokeWidth="2.5" strokeLinecap="round" />
