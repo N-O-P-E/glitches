@@ -113,6 +113,13 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
+// Open onboarding page on fresh install
+chrome.runtime.onInstalled.addListener(details => {
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
+  }
+});
+
 // Set uninstall feedback URL
 chrome.runtime.setUninstallURL('https://visual-issue-reporter.studionope.nl/uninstall-feedback');
 
