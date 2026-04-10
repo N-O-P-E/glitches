@@ -82,7 +82,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
 
       {/* Privacy note — between card and buttons */}
       <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
-        Stored locally in Chrome's encrypted storage. Never sent anywhere except GitHub's API.
+        Stored locally in Chrome's encrypted storage.
       </p>
 
       {/* Navigation */}
