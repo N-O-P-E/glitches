@@ -31,12 +31,13 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
       disabled={disabled}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="relative flex cursor-pointer flex-col items-center justify-center gap-[var(--nope-space-md)] overflow-hidden rounded-[var(--nope-radius-xl)] p-[var(--nope-space-lg)] transition-all duration-200"
+      className="relative flex cursor-pointer flex-col items-center justify-center gap-[var(--nope-space-md)] overflow-hidden rounded-[var(--nope-radius-xl)] p-[var(--nope-space-lg)]"
       style={{
         background: 'var(--nope-bg)',
         border: borderStyle,
         boxShadow,
         cursor: disabled ? 'default' : 'pointer',
+        transition: `border var(--nope-duration-slow) var(--nope-ease-out-quart), box-shadow var(--nope-duration-slow) var(--nope-ease-out-quart)`,
       }}>
       {/* Glow effect — visible on selected and hover */}
       {(selected || (hovered && !disabled)) && (
