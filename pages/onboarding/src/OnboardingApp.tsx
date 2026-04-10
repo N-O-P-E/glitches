@@ -1,5 +1,6 @@
 import DotGridBackground from './components/DotGridBackground';
 import ProgressBar from './components/ProgressBar';
+import ThemeToggle from './components/ThemeToggle';
 import CompleteStep from './steps/CompleteStep';
 import GitHubSetupStep from './steps/GitHubSetupStep';
 import JiraSetupStep from './steps/JiraSetupStep';
@@ -51,6 +52,23 @@ export default function OnboardingApp() {
   return (
     <div className="bg-bg relative min-h-screen font-sans">
       <DotGridBackground />
+      {/* Top bar */}
+      <div className="fixed right-0 top-0 z-20 flex items-center gap-1 p-3">
+        <ThemeToggle />
+        <button
+          onClick={() => window.close()}
+          className="text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary flex cursor-pointer items-center gap-1 rounded-[var(--nope-radius-md)] px-2.5 py-1 text-xs transition-colors">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </svg>
+          Close
+        </button>
+      </div>
       <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />
       <div className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8">
         <div className="w-full max-w-lg">
