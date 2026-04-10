@@ -7,7 +7,7 @@ interface GitHubSetupStepProps {
   onSkip: () => void;
 }
 
-const inlineCode = 'bg-bg-tertiary px-1.5 py-0.5 rounded text-[11px] text-text-primary font-mono';
+const inlineCode = 'code-inline';
 
 export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps) {
   const handleConnect = async (token: string) => {
@@ -95,9 +95,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
 
       {/* Navigation — matches Platform step pattern */}
       <div className="mt-[var(--nope-space-xl)] flex w-full items-center justify-between">
-        <button
-          onClick={onBack}
-          className="bg-bg-tertiary text-text-primary border-border flex h-9 cursor-pointer items-center gap-1 rounded-[var(--nope-radius-md)] border px-[var(--nope-space-lg)] text-[13px] font-medium transition-opacity hover:opacity-90">
+        <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
               d="M15 20L7.707 12.707a1 1 0 010-1.414L15 4"
@@ -108,9 +106,7 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
           </svg>
           Back
         </button>
-        <button
-          onClick={onSkip}
-          className="text-text-tertiary h-9 cursor-pointer text-[13px] font-medium transition-opacity hover:opacity-80">
+        <button onClick={onSkip} className="btn btn-ghost">
           Skip for now
         </button>
       </div>

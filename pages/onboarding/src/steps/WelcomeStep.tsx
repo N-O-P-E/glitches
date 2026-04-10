@@ -137,9 +137,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
 
         {/* CTA button */}
         <div className="border-border border-t p-[var(--nope-card-padding)]">
-          <button
-            onClick={onNext}
-            className="bg-text-primary text-bg h-10 w-full cursor-pointer rounded-[var(--nope-radius-md)] text-sm font-medium transition-opacity hover:opacity-90">
+          <button onClick={onNext} className="btn btn-primary btn-full">
             Get started
           </button>
         </div>

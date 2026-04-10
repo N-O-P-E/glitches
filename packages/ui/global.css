@@ -53,3 +53,59 @@ code {
     opacity: 1;
   }
 }
+
+/* ═══════════════════════════════════════
+   Component classes — DRY button styles
+   ═══════════════════════════════════════ */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nope-space-xs);
+  height: var(--nope-btn-height);
+  padding: 0 var(--nope-btn-padding-x);
+  border-radius: var(--nope-btn-radius);
+  font-size: var(--nope-btn-font-size);
+  font-weight: var(--nope-font-medium);
+  font-family: var(--nope-font-sans);
+  cursor: pointer;
+  transition: opacity var(--nope-duration-fast) var(--nope-ease-out-cubic);
+  border: none;
+}
+.btn:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--nope-btn-primary-bg);
+  color: var(--nope-btn-primary-color);
+}
+
+.btn-secondary {
+  background: var(--nope-btn-secondary-bg);
+  color: var(--nope-btn-secondary-color);
+  border: 1px solid var(--nope-btn-secondary-border);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--nope-btn-ghost-color);
+}
+.btn-ghost:hover { color: var(--nope-btn-ghost-hover-color); }
+
+.btn-accent {
+  background: var(--nope-btn-accent-bg);
+  color: var(--nope-btn-accent-color);
+}
+
+.btn-full { width: 100%; }
+
+/* Inline code snippets */
+.code-inline {
+  background: var(--nope-bg-tertiary);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: var(--nope-text-xs);
+  color: var(--nope-text-primary);
+  font-family: var(--nope-font-mono);
+}

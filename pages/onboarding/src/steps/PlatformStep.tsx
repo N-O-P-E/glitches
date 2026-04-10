@@ -96,9 +96,7 @@ export default function PlatformStep({ onNext, onBack, selectedPlatforms, onTogg
 
       {/* Navigation buttons */}
       <div className="flex w-full items-center justify-between">
-        <button
-          onClick={onBack}
-          className="bg-bg-tertiary text-text-primary border-border flex h-9 cursor-pointer items-center gap-1 rounded-[var(--nope-radius-md)] border px-[var(--nope-space-lg)] text-[13px] font-medium transition-opacity hover:opacity-90">
+        <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
               d="M15 20L7.707 12.707a1 1 0 010-1.414L15 4"
@@ -112,7 +110,7 @@ export default function PlatformStep({ onNext, onBack, selectedPlatforms, onTogg
         <button
           onClick={onNext}
           disabled={!hasSelection}
-          className={`bg-text-primary text-bg h-9 rounded-[var(--nope-radius-md)] px-[var(--nope-space-xl)] text-[13px] font-medium transition-opacity ${
+          className={`btn btn-primary ${
             hasSelection ? 'cursor-pointer hover:opacity-90' : 'cursor-not-allowed opacity-40'
           }`}>
           Continue
