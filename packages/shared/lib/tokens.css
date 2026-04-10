@@ -165,6 +165,9 @@
   --nope-card-padding: var(--nope-space-lg);
   --nope-card-gap: var(--nope-space-md);
 
+  /* Card — checkbox inset */
+  --nope-card-checkbox-inset: 9px;
+
   /* Card — selected/active */
   --nope-card-active-border: var(--nope-accent-50);
   --nope-card-active-glow: 0 0 24px var(--nope-accent-10), 0 0 48px var(--nope-accent-5);

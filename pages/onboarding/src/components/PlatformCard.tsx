@@ -17,7 +17,7 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
     ? '1px solid var(--nope-accent-50)'
     : hovered && !disabled
       ? '1px solid var(--nope-accent-25)'
-      : '1px solid var(--nope-accent-10)';
+      : '1px solid var(--nope-accent-15)';
 
   const boxShadow = selected ? 'var(--nope-card-active-glow)' : 'none';
 
@@ -32,7 +32,7 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
         background: 'var(--nope-bg)',
         border: borderStyle,
         boxShadow,
-        padding: 'var(--nope-space-xl) var(--nope-space-lg)',
+        padding: 'var(--nope-space-2xl) var(--nope-space-lg)',
         cursor: disabled ? 'default' : 'pointer',
         transition:
           'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)',
@@ -50,10 +50,12 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
       {/* Checkmark circle */}
       {!comingSoon && (
         <div
-          className="absolute right-[var(--nope-space-md)] top-[var(--nope-space-md)] z-[1] flex h-5 w-5 items-center justify-center rounded-full"
+          className="absolute z-[1] flex h-5 w-5 items-center justify-center rounded-full"
           style={{
+            right: 'var(--nope-card-checkbox-inset)',
+            top: 'var(--nope-card-checkbox-inset)',
             background: selected ? 'var(--nope-accent)' : 'transparent',
-            border: selected ? 'none' : '1.5px solid var(--nope-accent-15)',
+            border: selected ? 'none' : '1.5px solid var(--nope-accent-25)',
             boxShadow: selected ? '0 0 10px var(--nope-accent-50)' : 'none',
             transition: 'all var(--nope-duration-normal) var(--nope-ease-out-cubic)',
           }}>
