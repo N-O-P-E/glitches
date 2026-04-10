@@ -119,16 +119,14 @@ export default function JiraSetupStep({ onBack, onSkip }: JiraSetupStepProps) {
         <AccordionStep number={3} title="Paste your token">
           <TokenInput placeholder="Your Jira API token" onConnect={handleConnect} />
         </AccordionStep>
-
-        {/* Privacy note */}
-        <div className="p-[var(--nope-card-padding)]">
-          <p className="text-text-tertiary text-xs leading-relaxed">
-            Stored locally in Chrome's encrypted storage. Never sent anywhere except your Jira instance.
-          </p>
-        </div>
       </div>
 
-      {/* Navigation — matches other steps */}
+      {/* Privacy note — between card and buttons */}
+      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
+        Stored locally in Chrome's encrypted storage. Never sent anywhere except your Jira instance.
+      </p>
+
+      {/* Navigation */}
       <div className="mt-[var(--nope-space-xl)] flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">

@@ -78,16 +78,14 @@ export default function GitHubSetupStep({ onBack, onSkip }: GitHubSetupStepProps
         <AccordionStep number={3} title="Paste your token">
           <TokenInput placeholder="ghp_xxxxxxxxxxxx" onConnect={handleConnect} />
         </AccordionStep>
-
-        {/* Privacy note */}
-        <div className="p-[var(--nope-card-padding)]">
-          <p className="text-text-tertiary text-xs leading-relaxed">
-            Stored locally in Chrome's encrypted storage. Never sent anywhere except GitHub's API.
-          </p>
-        </div>
       </div>
 
-      {/* Navigation — matches Platform step pattern */}
+      {/* Privacy note — between card and buttons */}
+      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-xs leading-relaxed">
+        Stored locally in Chrome's encrypted storage. Never sent anywhere except GitHub's API.
+      </p>
+
+      {/* Navigation */}
       <div className="mt-[var(--nope-space-xl)] flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
