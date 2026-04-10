@@ -162,8 +162,8 @@
   --nope-card-bg: var(--nope-bg);
   --nope-card-border: var(--nope-border);
   --nope-card-padding: var(--nope-space-lg);
-  /* outer radius = inner element radius (btn-radius: 10px) + card padding (16px) = 26px */
-  --nope-card-radius: 26px;
+  /* outer radius = inner element radius + card padding, rounded to 24px */
+  --nope-card-radius: 24px;
   --nope-card-gap: var(--nope-space-md);
 
   /* Card — checkbox inset */
