@@ -1350,7 +1350,7 @@ export default function OptionsApp() {
                       {isConnected && (
                         <div>
                           <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
-                          <div className="flex gap-1">
+                          <div className="grid grid-cols-2 gap-1">
                             {MODELS.map(m => (
                               <button
                                 key={m.id}
@@ -1358,7 +1358,7 @@ export default function OptionsApp() {
                                   setSelectedModel(m.id);
                                   setTimeout(saveAutoFixSettings, 0);
                                 }}
-                                className="flex-1 cursor-pointer rounded-[var(--nope-radius-sm)] border px-1.5 py-[var(--nope-space-sm)] text-center transition-all"
+                                className="cursor-pointer rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-md)] text-center transition-all"
                                 style={{
                                   borderColor: selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
                                   background:
@@ -1366,16 +1366,70 @@ export default function OptionsApp() {
                                   color:
                                     selectedModel === m.id ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
                                 }}>
-                                <div className="text-[10px] font-medium leading-tight">
+                                <div className="text-[11px] font-medium leading-tight">
                                   {m.label.replace('Claude ', '')}
                                 </div>
-                                <div className="text-[8px] opacity-50">{m.desc}</div>
+                                <div className="mt-px text-[9px] opacity-50">{m.desc}</div>
                               </button>
                             ))}
                           </div>
-                          <span className="text-text-tertiary mt-[var(--nope-space-xs)] block text-[10px]">
-                            Override via <span className={inlineCode}>CLAUDE_MODEL</span> variable
-                          </span>
+                        </div>
+                      )}
+
+                      {/* System Prompt — collapsible, below models */}
+                      {isConnected && (
+                        <div
+                          className="border-border rounded-[var(--nope-radius-sm)] border"
+                          style={{ background: 'var(--nope-bg-secondary)' }}>
+                          <button
+                            onClick={() => setSystemPromptOpen(o => !o)}
+                            className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-left">
+                            <span className="text-text-secondary text-xs">System Prompt</span>
+                            <div className="flex items-center gap-[var(--nope-space-sm)]">
+                              {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
+                                <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
+                                  Modified
+                                </span>
+                              )}
+                              <svg
+                                width="12"
+                                height="12"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                className="text-text-tertiary flex-shrink-0"
+                                style={{
+                                  transform: systemPromptOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                                  transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
+                                }}>
+                                <path
+                                  d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
+                                  stroke="currentColor"
+                                  strokeWidth="1.5"
+                                  strokeLinecap="round"
+                                />
+                              </svg>
+                            </div>
+                          </button>
+                          {systemPromptOpen && (
+                            <div className="border-border border-t px-[var(--nope-space-md)] pb-[var(--nope-space-md)]">
+                              <textarea
+                                value={systemPrompt}
+                                onChange={e => setSystemPrompt(e.target.value)}
+                                onBlur={saveAutoFixSettings}
+                                placeholder="Instructions for Claude when fixing issues..."
+                                className="border-border bg-bg text-text-primary mt-[var(--nope-space-sm)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
+                                style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
+                              />
+                              <button
+                                onClick={() => {
+                                  setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+                                  setTimeout(saveAutoFixSettings, 0);
+                                }}
+                                className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                                Reset to default
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1642,66 +1696,6 @@ export default function OptionsApp() {
                         </>
                       )}
                     </div>
-                  </div>
-
-                  {/* ── System Prompt (collapsible) ── */}
-                  <div
-                    className="border-border border-t"
-                    style={{
-                      opacity: isConnected ? 1 : 0.35,
-                      pointerEvents: isConnected ? 'auto' : 'none',
-                      transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
-                    }}>
-                    <button
-                      onClick={() => setSystemPromptOpen(o => !o)}
-                      className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
-                      <span className="text-text-secondary text-xs">System Prompt</span>
-                      <div className="flex items-center gap-[var(--nope-space-md)]">
-                        {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
-                          <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
-                            Modified
-                          </span>
-                        )}
-                        <svg
-                          width="12"
-                          height="12"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          className="text-text-tertiary flex-shrink-0"
-                          style={{
-                            transform: systemPromptOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                            transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-                          }}>
-                          <path
-                            d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      </div>
-                    </button>
-
-                    {systemPromptOpen && (
-                      <div className="border-border border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)]">
-                        <textarea
-                          value={systemPrompt}
-                          onChange={e => setSystemPrompt(e.target.value)}
-                          onBlur={saveAutoFixSettings}
-                          placeholder="Instructions for Claude when fixing issues..."
-                          className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
-                          style={{ minHeight: 200, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
-                        />
-                        <button
-                          onClick={() => {
-                            setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-                            setTimeout(saveAutoFixSettings, 0);
-                          }}
-                          className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                          Reset to default
-                        </button>
-                      </div>
-                    )}
                   </div>
                 </div>
               );
