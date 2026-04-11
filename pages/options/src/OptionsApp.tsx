@@ -1414,7 +1414,7 @@ export default function OptionsApp() {
                         {isConnected && (
                           <div>
                             <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
-                            <div className="grid grid-cols-2 gap-[var(--nope-space-md)]">
+                            <div className="grid grid-cols-2 gap-[var(--nope-space-sm)]">
                               {MODELS.map(m => {
                                 const active = selectedModel === m.id;
                                 return (
@@ -1429,7 +1429,7 @@ export default function OptionsApp() {
                                       background: 'var(--nope-bg)',
                                       border: `1px solid ${active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)'}`,
                                       boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
-                                      padding: 'var(--nope-space-lg) var(--nope-space-md)',
+                                      padding: 'var(--nope-space-xl) var(--nope-space-md)',
                                       transition: `border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
                                     }}>
                                     {/* Glow overlay when active */}
@@ -1466,14 +1466,14 @@ export default function OptionsApp() {
                                     </div>
                                     {/* Label */}
                                     <div
-                                      className="relative z-[1] text-sm font-medium"
+                                      className="relative z-[1] text-xs font-medium"
                                       style={{
                                         color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
                                       }}>
                                       {m.label.replace('Claude ', '')}
                                     </div>
                                     <div
-                                      className="relative z-[1] mt-0.5 text-[10px]"
+                                      className="relative z-[1] mt-0.5 text-[11px]"
                                       style={{ color: 'var(--nope-text-tertiary)' }}>
                                       {m.desc}
                                     </div>
