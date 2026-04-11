@@ -154,6 +154,43 @@ jobs:
 
 const inlineCode = 'code-inline';
 
+// ── Shared SVG icons for token field actions ──────────────────────────
+const IconEdit = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M4.75 19.25L9 18.25L18.2929 8.95711C18.6834 8.56658 18.6834 7.93342 18.2929 7.54289L16.4571 5.70711C16.0666 5.31658 15.4334 5.31658 15.0429 5.70711L5.75 15L4.75 19.25Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const IconTrash = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M5.75 7.75L6.59115 17.4233C6.68102 18.4568 7.54622 19.25 8.58363 19.25H15.4164C16.4538 19.25 17.319 18.4568 17.4088 17.4233L18.25 7.75M9.75 7.5V6.75C9.75 5.64543 10.6454 4.75 11.75 4.75H12.25C13.3546 4.75 14.25 5.64543 14.25 6.75V7.5M4.75 7.75H19.25"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const IconCheck = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M5.75 12.75L9.25 16.25L18.25 7.75"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
 // ── Multi-select picker with search ──────────────────────────────────
 
 interface MultiPickerProps {
@@ -781,17 +818,29 @@ export default function OptionsApp() {
                     {githubConnected && !changingGithubToken ? (
                       <button
                         onClick={() => setChangingGithubToken(true)}
-                        className="btn btn-secondary"
-                        style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
-                        Change
+                        title="Change token"
+                        className="btn btn-secondary flex items-center justify-center"
+                        style={{
+                          height: 32,
+                          width: 32,
+                          padding: 0,
+                          borderRadius: 'var(--nope-input-radius)',
+                          flexShrink: 0,
+                        }}>
+                        <IconEdit />
                       </button>
                     ) : (
                       <>
                         <button
                           onClick={() => handleGitHubConnect(githubTokenInput)}
                           disabled={githubTokenValidating || !githubTokenInput.trim()}
-                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                          {githubTokenValidating ? '...' : 'Connect'}
+                          title="Save token"
+                          className="bg-text-primary text-bg flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--nope-radius-md)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                          {githubTokenValidating ? (
+                            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                          ) : (
+                            <IconCheck />
+                          )}
                         </button>
                         {changingGithubToken && (
                           <button
@@ -810,7 +859,9 @@ export default function OptionsApp() {
                   {githubConnected && !changingGithubToken && (
                     <button
                       onClick={handleGitHubDisconnect}
-                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                      title="Remove token"
+                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
+                      <IconTrash />
                       Remove token
                     </button>
                   )}
@@ -966,17 +1017,29 @@ export default function OptionsApp() {
                     {jiraConnected && !changingJiraToken ? (
                       <button
                         onClick={() => setChangingJiraToken(true)}
-                        className="btn btn-secondary"
-                        style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
-                        Change
+                        title="Change token"
+                        className="btn btn-secondary flex items-center justify-center"
+                        style={{
+                          height: 32,
+                          width: 32,
+                          padding: 0,
+                          borderRadius: 'var(--nope-input-radius)',
+                          flexShrink: 0,
+                        }}>
+                        <IconEdit />
                       </button>
                     ) : (
                       <>
                         <button
                           onClick={() => handleJiraConnect(jiraTokenInput)}
                           disabled={jiraTokenValidating || !jiraTokenInput.trim()}
-                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                          {jiraTokenValidating ? '...' : 'Connect'}
+                          title="Save token"
+                          className="bg-text-primary text-bg flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--nope-radius-md)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                          {jiraTokenValidating ? (
+                            <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                          ) : (
+                            <IconCheck />
+                          )}
                         </button>
                         {changingJiraToken && (
                           <button
@@ -995,7 +1058,9 @@ export default function OptionsApp() {
                   {jiraConnected && !changingJiraToken && (
                     <button
                       onClick={handleJiraDisconnect}
-                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                      title="Remove token"
+                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
+                      <IconTrash />
                       Remove token
                     </button>
                   )}
@@ -1123,17 +1188,29 @@ export default function OptionsApp() {
                                 setAnthropicKeyChanging(true);
                                 setAnthropicApiKey('');
                               }}
-                              className="btn btn-secondary"
-                              style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
-                              Change
+                              title="Change key"
+                              className="btn btn-secondary flex items-center justify-center"
+                              style={{
+                                height: 32,
+                                width: 32,
+                                padding: 0,
+                                borderRadius: 'var(--nope-input-radius)',
+                                flexShrink: 0,
+                              }}>
+                              <IconEdit />
                             </button>
                           ) : (
                             <>
                               <button
                                 onClick={() => void validateAnthropicKey()}
                                 disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
-                                className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-input-radius)] px-[var(--nope-space-lg)] text-xs font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                                {anthropicKeyStatus === 'validating' ? '…' : 'Validate'}
+                                title="Validate key"
+                                className="bg-text-primary text-bg flex h-8 w-8 flex-shrink-0 cursor-pointer items-center justify-center rounded-[var(--nope-input-radius)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                                {anthropicKeyStatus === 'validating' ? (
+                                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                                ) : (
+                                  <IconCheck />
+                                )}
                               </button>
                               {anthropicKeyChanging && (
                                 <button
@@ -1157,7 +1234,9 @@ export default function OptionsApp() {
                         {isConnected && !anthropicKeyChanging && (
                           <button
                             onClick={disconnectAnthropicKey}
-                            className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                            title="Remove key"
+                            className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
+                            <IconTrash />
                             Remove key
                           </button>
                         )}
