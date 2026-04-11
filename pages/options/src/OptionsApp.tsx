@@ -1439,17 +1439,9 @@ export default function OptionsApp() {
                                   }}>
                                   {/* Repo header row */}
                                   <div className="flex items-center gap-[var(--nope-space-sm)] px-[var(--nope-space-md)] py-[var(--nope-space-sm)]">
-                                    <span
-                                      className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
-                                      style={{
-                                        background: isChecking
-                                          ? 'var(--nope-text-tertiary)'
-                                          : isOutdated
-                                            ? 'var(--nope-accent-orange)'
-                                            : isReady
-                                              ? 'var(--nope-accent-green)'
-                                              : 'var(--nope-accent-red)',
-                                      }}
+                                    <StatusDot
+                                      status={isChecking ? 'orange' : isOutdated ? 'orange' : isReady ? 'green' : 'red'}
+                                      size={7}
                                     />
                                     <span
                                       className="min-w-0 flex-1 truncate text-xs font-medium"
@@ -1457,23 +1449,13 @@ export default function OptionsApp() {
                                       title={repo}>
                                       {repoShort}
                                     </span>
-                                    <span
-                                      className="flex-shrink-0 text-[10px]"
-                                      style={{
-                                        color: !hasOrgPrefix
-                                          ? 'var(--nope-accent-orange)'
-                                          : 'var(--nope-text-tertiary)',
-                                      }}>
-                                      {!hasOrgPrefix
-                                        ? 'Needs owner/repo format'
-                                        : isChecking
-                                          ? 'Checking…'
-                                          : isReady && !isOutdated
-                                            ? 'Ready'
-                                            : isOutdated
-                                              ? 'Outdated'
-                                              : ''}
-                                    </span>
+                                    {!hasOrgPrefix && (
+                                      <span
+                                        className="text-text-tertiary flex-shrink-0 text-[10px]"
+                                        style={{ color: 'var(--nope-accent-orange)' }}>
+                                        Needs owner/repo format
+                                      </span>
+                                    )}
                                     {hasOrgPrefix && !isChecking && (
                                       <button
                                         onClick={() => recheckRepo(repo)}
