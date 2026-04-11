@@ -1241,149 +1241,152 @@ export default function OptionsApp() {
                   {/* ── Two-column body ── */}
                   <div className="divide-border grid grid-cols-[1fr_1fr] divide-x">
                     {/* LEFT: Configuration */}
-                    <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
-                      {/* API Key — same pattern as PAT / Jira token */}
-                      <div>
-                        <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
-                        <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
-                          Required to run Claude Code on your repositories —{' '}
-                          <a
-                            href="https://console.anthropic.com/settings/keys"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-accent underline-offset-2 hover:underline">
-                            get yours
-                          </a>
-                        </span>
+                    <div className="flex flex-col">
+                      <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
+                        {/* API Key — same pattern as PAT / Jira token */}
+                        <div>
+                          <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
+                          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                            Required to run Claude Code on your repositories —{' '}
+                            <a
+                              href="https://console.anthropic.com/settings/keys"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent underline-offset-2 hover:underline">
+                              get yours
+                            </a>
+                          </span>
 
-                        <div className="flex gap-[var(--nope-space-sm)]">
-                          <input
-                            type={isConnected && !anthropicKeyChanging ? 'text' : 'password'}
-                            value={isConnected && !anthropicKeyChanging ? anthropicApiKeyMasked : anthropicApiKey}
-                            onChange={e => {
-                              setAnthropicApiKey(e.target.value);
-                              setAnthropicKeyStatus('idle');
-                            }}
-                            onKeyDown={e => {
-                              if (e.key === 'Enter' && !isConnected) void validateAnthropicKey();
-                            }}
-                            placeholder="sk-ant-..."
-                            disabled={(isConnected && !anthropicKeyChanging) || anthropicKeyStatus === 'validating'}
-                            className="input flex-1"
-                            style={isConnected && !anthropicKeyChanging ? { opacity: 1 } : undefined}
-                          />
-                          {isConnected && !anthropicKeyChanging ? (
-                            <>
-                              <button
-                                onClick={() => {
-                                  setAnthropicKeyChanging(true);
-                                  setAnthropicApiKey('');
-                                }}
-                                title="Change key"
-                                className="btn btn-secondary flex items-center justify-center"
-                                style={{
-                                  height: 32,
-                                  width: 32,
-                                  padding: 0,
-                                  borderRadius: 'var(--nope-input-radius)',
-                                  flexShrink: 0,
-                                }}>
-                                <IconEdit />
-                              </button>
-                              <button
-                                onClick={disconnectAnthropicKey}
-                                title="Remove key"
-                                className="btn btn-secondary flex items-center justify-center"
-                                style={{
-                                  height: 32,
-                                  width: 32,
-                                  padding: 0,
-                                  borderRadius: 'var(--nope-input-radius)',
-                                  flexShrink: 0,
-                                  color: 'var(--nope-accent-red)',
-                                }}>
-                                <IconTrash />
-                              </button>
-                            </>
-                          ) : (
-                            <>
-                              <button
-                                onClick={() => void validateAnthropicKey()}
-                                disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
-                                title="Validate key"
-                                className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
-                                style={{
-                                  height: 32,
-                                  width: 32,
-                                  padding: 0,
-                                  borderRadius: 'var(--nope-input-radius)',
-                                  flexShrink: 0,
-                                }}>
-                                {anthropicKeyStatus === 'validating' ? (
-                                  <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
-                                ) : (
-                                  <IconCheck />
-                                )}
-                              </button>
-                              {anthropicKeyChanging && (
+                          <div className="flex gap-[var(--nope-space-sm)]">
+                            <input
+                              type={isConnected && !anthropicKeyChanging ? 'text' : 'password'}
+                              value={isConnected && !anthropicKeyChanging ? anthropicApiKeyMasked : anthropicApiKey}
+                              onChange={e => {
+                                setAnthropicApiKey(e.target.value);
+                                setAnthropicKeyStatus('idle');
+                              }}
+                              onKeyDown={e => {
+                                if (e.key === 'Enter' && !isConnected) void validateAnthropicKey();
+                              }}
+                              placeholder="sk-ant-..."
+                              disabled={(isConnected && !anthropicKeyChanging) || anthropicKeyStatus === 'validating'}
+                              className="input flex-1"
+                              style={isConnected && !anthropicKeyChanging ? { opacity: 1 } : undefined}
+                            />
+                            {isConnected && !anthropicKeyChanging ? (
+                              <>
                                 <button
                                   onClick={() => {
-                                    setAnthropicKeyChanging(false);
+                                    setAnthropicKeyChanging(true);
                                     setAnthropicApiKey('');
-                                    setAnthropicKeyStatus('valid');
                                   }}
-                                  className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
-                                  Cancel
+                                  title="Change key"
+                                  className="btn btn-secondary flex items-center justify-center"
+                                  style={{
+                                    height: 32,
+                                    width: 32,
+                                    padding: 0,
+                                    borderRadius: 'var(--nope-input-radius)',
+                                    flexShrink: 0,
+                                  }}>
+                                  <IconEdit />
                                 </button>
-                              )}
-                            </>
+                                <button
+                                  onClick={disconnectAnthropicKey}
+                                  title="Remove key"
+                                  className="btn btn-secondary flex items-center justify-center"
+                                  style={{
+                                    height: 32,
+                                    width: 32,
+                                    padding: 0,
+                                    borderRadius: 'var(--nope-input-radius)',
+                                    flexShrink: 0,
+                                    color: 'var(--nope-accent-red)',
+                                  }}>
+                                  <IconTrash />
+                                </button>
+                              </>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => void validateAnthropicKey()}
+                                  disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
+                                  title="Validate key"
+                                  className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                                  style={{
+                                    height: 32,
+                                    width: 32,
+                                    padding: 0,
+                                    borderRadius: 'var(--nope-input-radius)',
+                                    flexShrink: 0,
+                                  }}>
+                                  {anthropicKeyStatus === 'validating' ? (
+                                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                                  ) : (
+                                    <IconCheck />
+                                  )}
+                                </button>
+                                {anthropicKeyChanging && (
+                                  <button
+                                    onClick={() => {
+                                      setAnthropicKeyChanging(false);
+                                      setAnthropicApiKey('');
+                                      setAnthropicKeyStatus('valid');
+                                    }}
+                                    className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
+                                    Cancel
+                                  </button>
+                                )}
+                              </>
+                            )}
+                          </div>
+                          {anthropicKeyStatus === 'invalid' && (
+                            <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                              Invalid API key — check and try again.
+                            </span>
                           )}
                         </div>
-                        {anthropicKeyStatus === 'invalid' && (
-                          <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
-                            Invalid API key — check and try again.
-                          </span>
+
+                        {/* Model — only when connected */}
+                        {isConnected && (
+                          <div>
+                            <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
+                            <div className="grid grid-cols-2 gap-1">
+                              {MODELS.map(m => (
+                                <button
+                                  key={m.id}
+                                  onClick={() => {
+                                    setSelectedModel(m.id);
+                                    setTimeout(saveAutoFixSettings, 0);
+                                  }}
+                                  className="cursor-pointer rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-md)] text-center transition-all"
+                                  style={{
+                                    borderColor:
+                                      selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
+                                    background:
+                                      selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
+                                    color:
+                                      selectedModel === m.id
+                                        ? 'var(--nope-text-primary)'
+                                        : 'var(--nope-text-secondary)',
+                                  }}>
+                                  <div className="text-[11px] font-medium leading-tight">
+                                    {m.label.replace('Claude ', '')}
+                                  </div>
+                                  <div className="mt-px text-[9px] opacity-50">{m.desc}</div>
+                                </button>
+                              ))}
+                            </div>
+                          </div>
                         )}
                       </div>
 
-                      {/* Model — only when connected */}
+                      {/* System Prompt — full-width border-top section at bottom of left column */}
                       {isConnected && (
-                        <div>
-                          <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
-                          <div className="grid grid-cols-2 gap-1">
-                            {MODELS.map(m => (
-                              <button
-                                key={m.id}
-                                onClick={() => {
-                                  setSelectedModel(m.id);
-                                  setTimeout(saveAutoFixSettings, 0);
-                                }}
-                                className="cursor-pointer rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-md)] text-center transition-all"
-                                style={{
-                                  borderColor: selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
-                                  background:
-                                    selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
-                                  color:
-                                    selectedModel === m.id ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                                }}>
-                                <div className="text-[11px] font-medium leading-tight">
-                                  {m.label.replace('Claude ', '')}
-                                </div>
-                                <div className="mt-px text-[9px] opacity-50">{m.desc}</div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* System Prompt — collapsible, below models */}
-                      {isConnected && (
-                        <div
-                          className="border-border rounded-[var(--nope-radius-sm)] border"
-                          style={{ background: 'var(--nope-bg-secondary)' }}>
+                        <div className="border-border border-t">
                           <button
                             onClick={() => setSystemPromptOpen(o => !o)}
-                            className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-left">
+                            className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
                             <span className="text-text-secondary text-xs">System Prompt</span>
                             <div className="flex items-center gap-[var(--nope-space-sm)]">
                               {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
@@ -1411,13 +1414,13 @@ export default function OptionsApp() {
                             </div>
                           </button>
                           {systemPromptOpen && (
-                            <div className="border-border border-t px-[var(--nope-space-md)] pb-[var(--nope-space-md)]">
+                            <div className="border-border border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)]">
                               <textarea
                                 value={systemPrompt}
                                 onChange={e => setSystemPrompt(e.target.value)}
                                 onBlur={saveAutoFixSettings}
                                 placeholder="Instructions for Claude when fixing issues..."
-                                className="border-border bg-bg text-text-primary mt-[var(--nope-space-sm)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
+                                className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
                                 style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
                               />
                               <button
