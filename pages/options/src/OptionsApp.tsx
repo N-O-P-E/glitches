@@ -310,6 +310,7 @@ export default function OptionsApp() {
   const [keyCopied, setKeyCopied] = useState(false);
   const [yamlCopied, setYamlCopied] = useState(false);
   const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
+  const [systemPromptOpen, setSystemPromptOpen] = useState(false);
 
   // Section refs
   const githubRef = useRef<HTMLElement>(null);
@@ -1018,405 +1019,491 @@ export default function OptionsApp() {
              Auto-fix with Claude Code — full width
              ═══════════════════════════════════════ */}
           <section ref={autofixRef} className="col-span-2">
-            <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-              {/* Header */}
-              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-                <StatusDot
-                  status={
-                    anthropicKeyStatus === 'valid'
-                      ? selectedRepos.length > 0 &&
-                        selectedRepos.every(
-                          r =>
-                            repoSecretStatus[r] === true &&
-                            repoWorkflowStatus[r] === true &&
-                            repoWorkflowCurrentStatus[r] !== false,
-                        )
-                        ? 'green'
-                        : 'orange'
-                      : 'red'
-                  }
-                />
-                <div>
-                  <span className="text-text-primary block text-sm font-medium">Auto-fix with Claude Code</span>
-                  <span className="text-text-tertiary text-[11px]">
-                    Let Claude Code automatically analyze reported issues and open a PR with the fix
-                  </span>
-                </div>
-                <span className="text-text-tertiary ml-auto text-xs">
-                  {anthropicKeyStatus !== 'valid'
-                    ? 'Not configured'
-                    : selectedRepos.length === 0
-                      ? 'No repos'
-                      : (() => {
-                          const readyCount = selectedRepos.filter(
-                            r =>
-                              repoSecretStatus[r] === true &&
-                              repoWorkflowStatus[r] === true &&
-                              repoWorkflowCurrentStatus[r] !== false,
-                          ).length;
-                          return readyCount === selectedRepos.length
+            {(() => {
+              const isConnected = anthropicKeyStatus === 'valid';
+              const readyCount = isConnected
+                ? selectedRepos.filter(
+                    r =>
+                      repoSecretStatus[r] === true &&
+                      repoWorkflowStatus[r] === true &&
+                      repoWorkflowCurrentStatus[r] !== false,
+                  ).length
+                : 0;
+              const allReady = isConnected && selectedRepos.length > 0 && readyCount === selectedRepos.length;
+              const isYamlStale =
+                !!lastCopiedSnapshot &&
+                (lastCopiedSnapshot.model !== selectedModel || lastCopiedSnapshot.systemPrompt !== systemPrompt);
+
+              return (
+                <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+                  {/* ── Card header ── */}
+                  <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                    <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
+                    <div>
+                      <span className="text-text-primary block text-sm font-medium">Auto-fix with Claude Code</span>
+                      <span className="text-text-tertiary text-[11px]">
+                        Let Claude Code analyze issues and open a fix PR automatically
+                      </span>
+                    </div>
+                    <span
+                      className="ml-auto text-xs"
+                      style={{
+                        color: allReady
+                          ? 'var(--nope-accent-green)'
+                          : isConnected
+                            ? 'var(--nope-accent-orange)'
+                            : 'var(--nope-text-tertiary)',
+                      }}>
+                      {!isConnected
+                        ? 'Not configured'
+                        : selectedRepos.length === 0
+                          ? 'No repos selected'
+                          : allReady
                             ? selectedRepos.length === 1
                               ? 'Ready'
                               : `${readyCount}/${selectedRepos.length} repos ready`
                             : readyCount > 0
                               ? `${readyCount}/${selectedRepos.length} repos ready`
-                              : 'Setup incomplete';
-                        })()}
-                </span>
-              </div>
+                              : 'Setup incomplete'}
+                    </span>
+                  </div>
 
-              {/* Body */}
-              <div className="divide-border grid grid-cols-[1fr_1fr_1fr] divide-x">
-                {/* Col 1: API Key */}
-                <div className="p-[var(--nope-card-padding)]">
-                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
-                    Anthropic API Key
-                    {anthropicKeyStatus !== 'valid' && (
-                      <span>
-                        {' '}
-                        —{' '}
-                        <a
-                          href="https://console.anthropic.com/settings/keys"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-accent underline-offset-2 hover:underline">
-                          get yours
-                        </a>
-                      </span>
-                    )}
-                  </span>
-
-                  {anthropicKeyStatus !== 'valid' ? (
-                    <div>
-                      <div className="flex gap-[var(--nope-space-sm)]">
-                        <input
-                          type="password"
-                          placeholder="sk-ant-..."
-                          value={anthropicApiKey}
-                          onChange={e => {
-                            setAnthropicApiKey(e.target.value);
-                            setAnthropicKeyStatus('idle');
-                          }}
-                          onKeyDown={e => {
-                            if (e.key === 'Enter') void validateAnthropicKey();
-                          }}
-                          className="input flex-1"
-                        />
-                        <button
-                          onClick={() => void validateAnthropicKey()}
-                          disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
-                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-input-radius)] px-[var(--nope-space-lg)] text-xs font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                          {anthropicKeyStatus === 'validating' ? '…' : 'Validate'}
-                        </button>
-                      </div>
-                      {anthropicKeyStatus === 'invalid' && (
-                        <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
-                          Invalid API key — check and try again.
+                  {/* ── Two-column body ── */}
+                  <div className="divide-border grid grid-cols-[1fr_1fr] divide-x">
+                    {/* LEFT: Configuration */}
+                    <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
+                      {/* API Key */}
+                      <div>
+                        <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
+                          Anthropic API Key
+                          {!isConnected && (
+                            <span>
+                              {' '}
+                              —{' '}
+                              <a
+                                href="https://console.anthropic.com/settings/keys"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-accent underline-offset-2 hover:underline">
+                                get yours
+                              </a>
+                            </span>
+                          )}
                         </span>
+
+                        {!isConnected ? (
+                          <>
+                            <div className="flex gap-[var(--nope-space-sm)]">
+                              <input
+                                type="password"
+                                placeholder="sk-ant-..."
+                                value={anthropicApiKey}
+                                onChange={e => {
+                                  setAnthropicApiKey(e.target.value);
+                                  setAnthropicKeyStatus('idle');
+                                }}
+                                onKeyDown={e => {
+                                  if (e.key === 'Enter') void validateAnthropicKey();
+                                }}
+                                className="input flex-1"
+                              />
+                              <button
+                                onClick={() => void validateAnthropicKey()}
+                                disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
+                                className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-input-radius)] px-[var(--nope-space-lg)] text-xs font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                                {anthropicKeyStatus === 'validating' ? '…' : 'Validate'}
+                              </button>
+                            </div>
+                            {anthropicKeyStatus === 'invalid' && (
+                              <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                                Invalid API key — check and try again.
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <div className="flex items-center gap-[var(--nope-space-sm)]">
+                            <StatusDot status="green" size={6} />
+                            <span className="text-text-secondary flex-1 text-xs">Connected</span>
+                            <button
+                              onClick={disconnectAnthropicKey}
+                              className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                              Disconnect
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Model — only when connected */}
+                      {isConnected && (
+                        <div>
+                          <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
+                          <div className="flex gap-1">
+                            {MODELS.map(m => (
+                              <button
+                                key={m.id}
+                                onClick={() => {
+                                  setSelectedModel(m.id);
+                                  setTimeout(saveAutoFixSettings, 0);
+                                }}
+                                className="flex-1 cursor-pointer rounded-[var(--nope-radius-sm)] border px-1.5 py-[var(--nope-space-sm)] text-center transition-all"
+                                style={{
+                                  borderColor: selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
+                                  background:
+                                    selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
+                                  color:
+                                    selectedModel === m.id ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                                }}>
+                                <div className="text-[10px] font-medium leading-tight">
+                                  {m.label.replace('Claude ', '')}
+                                </div>
+                                <div className="text-[8px] opacity-50">{m.desc}</div>
+                              </button>
+                            ))}
+                          </div>
+                          <span className="text-text-tertiary mt-[var(--nope-space-xs)] block text-[10px]">
+                            Override via <span className={inlineCode}>CLAUDE_MODEL</span> variable
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Enable by default — only when connected */}
+                      {isConnected && (
+                        <div className="border-border bg-bg-secondary flex items-center gap-[var(--nope-space-md)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)]">
+                          <div className="flex-1">
+                            <div className="text-text-primary text-xs font-medium">Enable by default</div>
+                            <div className="text-text-tertiary mt-px text-[10px]">
+                              Pre-check auto-fix when creating issues
+                            </div>
+                          </div>
+                          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+                          <div
+                            onClick={() => {
+                              const newVal = !autoFixByDefault;
+                              setAutoFixByDefault(newVal);
+                              chrome.storage.local.set({
+                                autoFixSettings: {
+                                  enabled: true,
+                                  anthropicApiKey: anthropicApiKey || undefined,
+                                  systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
+                                  model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
+                                  autoFixByDefault: newVal || undefined,
+                                },
+                              });
+                            }}
+                            className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full"
+                            style={{
+                              background: autoFixByDefault ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
+                              transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                            }}>
+                            <div
+                              className="absolute top-0.5 h-4 w-4 rounded-full bg-white"
+                              style={{
+                                left: autoFixByDefault ? 18 : 2,
+                                transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                                boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
+                              }}
+                            />
+                          </div>
+                        </div>
                       )}
                     </div>
-                  ) : (
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-[var(--nope-space-sm)]">
-                        <StatusDot status="green" size={6} />
-                        <span className="text-text-secondary text-xs">Connected</span>
-                      </div>
-                      <button
-                        onClick={disconnectAnthropicKey}
-                        className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
-                        Disconnect
-                      </button>
-                    </div>
-                  )}
 
-                  {/* Model picker */}
-                  {anthropicKeyStatus === 'valid' && (
-                    <div className="mt-[var(--nope-space-lg)]">
-                      <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
-                      <div className="grid grid-cols-2 gap-1">
-                        {MODELS.map(m => (
+                    {/* RIGHT: Repository setup */}
+                    <div
+                      className="p-[var(--nope-card-padding)]"
+                      style={{
+                        opacity: isConnected ? 1 : 0.35,
+                        pointerEvents: isConnected ? 'auto' : 'none',
+                        transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+                      }}>
+                      <div className="mb-[var(--nope-space-md)] flex items-center justify-between">
+                        <span className="text-text-secondary text-xs">Repository setup</span>
+                        {selectedRepos.length > 0 && (
                           <button
-                            key={m.id}
-                            onClick={() => {
-                              setSelectedModel(m.id);
-                              setTimeout(saveAutoFixSettings, 0);
-                            }}
-                            className="cursor-pointer rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)] text-center transition-all"
-                            style={{
-                              borderColor: selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
-                              background: selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
-                              color: selectedModel === m.id ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                            }}>
-                            <div className="text-[11px] font-medium">{m.label.replace('Claude ', '')}</div>
-                            <div className="mt-px text-[9px] opacity-60">{m.desc}</div>
+                            onClick={recheckRepos}
+                            className="text-text-tertiary hover:text-text-secondary cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                            Re-check
                           </button>
-                        ))}
-                      </div>
-                      <span className="text-text-tertiary mt-[var(--nope-space-sm)] block text-[10px] leading-relaxed">
-                        Override via repo Settings → Variables: <span className={inlineCode}>CLAUDE_MODEL</span>
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Auto-fix by default toggle */}
-                  {anthropicKeyStatus === 'valid' && (
-                    <div className="border-border bg-bg-secondary mt-[var(--nope-space-lg)] flex items-center justify-between gap-[var(--nope-space-md)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)]">
-                      <div>
-                        <div className="text-text-primary text-xs font-medium">Enable by default</div>
-                        <div className="text-text-tertiary mt-px text-[10px] leading-relaxed">
-                          Pre-check auto-fix when creating issues
-                        </div>
-                      </div>
-                      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-                      <div
-                        onClick={() => {
-                          const newVal = !autoFixByDefault;
-                          setAutoFixByDefault(newVal);
-                          const settings: AutoFixSettings = {
-                            enabled: true,
-                            anthropicApiKey: anthropicApiKey || undefined,
-                            systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
-                            model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
-                            autoFixByDefault: newVal || undefined,
-                          };
-                          chrome.storage.local.set({ autoFixSettings: settings });
-                        }}
-                        className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full"
-                        style={{
-                          background: autoFixByDefault ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
-                          transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                        }}>
-                        <div
-                          className="absolute top-0.5 h-4 w-4 rounded-full bg-white"
-                          style={{
-                            left: autoFixByDefault ? 18 : 2,
-                            transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Col 2: Repository setup */}
-                <div
-                  className="p-[var(--nope-card-padding)]"
-                  style={{
-                    opacity: anthropicKeyStatus === 'valid' ? 1 : 0.35,
-                    pointerEvents: anthropicKeyStatus === 'valid' ? 'auto' : 'none',
-                    transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
-                  }}>
-                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Repository setup</span>
-
-                  {selectedRepos.length === 0 ? (
-                    <span className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</span>
-                  ) : (
-                    <>
-                      {/* Copy buttons */}
-                      <div className="mb-[var(--nope-space-md)] flex gap-[var(--nope-space-sm)]">
-                        <button
-                          onClick={() => {
-                            navigator.clipboard.writeText(anthropicApiKey);
-                            setKeyCopied(true);
-                            setTimeout(() => setKeyCopied(false), 2000);
-                          }}
-                          className="border-border bg-bg-secondary flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-[10px] font-medium transition-all hover:opacity-80"
-                          style={{
-                            color: keyCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-primary)',
-                            borderColor: keyCopied ? 'var(--nope-accent-green)' : undefined,
-                          }}>
-                          {keyCopied ? '✓ Copied!' : 'Copy API key'}
-                        </button>
-                        <button
-                          onClick={() => {
-                            const yaml = buildWorkflowYaml(systemPrompt, selectedModel);
-                            navigator.clipboard.writeText(yaml);
-                            const snapshot = { model: selectedModel, systemPrompt };
-                            setLastCopiedSnapshot(snapshot);
-                            chrome.storage.local.set({ yamlCopiedSnapshot: snapshot });
-                            setYamlCopied(true);
-                            setTimeout(() => setYamlCopied(false), 2000);
-                          }}
-                          className="border-border bg-bg-secondary flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-[10px] font-medium transition-all hover:opacity-80"
-                          style={{
-                            color: yamlCopied
-                              ? 'var(--nope-accent-green)'
-                              : lastCopiedSnapshot &&
-                                  (lastCopiedSnapshot.model !== selectedModel ||
-                                    lastCopiedSnapshot.systemPrompt !== systemPrompt)
-                                ? 'var(--nope-accent-orange)'
-                                : 'var(--nope-text-primary)',
-                            borderColor: yamlCopied
-                              ? 'var(--nope-accent-green)'
-                              : lastCopiedSnapshot &&
-                                  (lastCopiedSnapshot.model !== selectedModel ||
-                                    lastCopiedSnapshot.systemPrompt !== systemPrompt)
-                                ? 'var(--nope-accent-orange)'
-                                : undefined,
-                          }}>
-                          {yamlCopied
-                            ? '✓ Copied!'
-                            : lastCopiedSnapshot &&
-                                (lastCopiedSnapshot.model !== selectedModel ||
-                                  lastCopiedSnapshot.systemPrompt !== systemPrompt)
-                              ? 'Re-copy YAML'
-                              : 'Copy YAML'}
-                        </button>
+                        )}
                       </div>
 
-                      {/* Repo checklist */}
-                      <div className="space-y-1">
-                        {selectedRepos.map(repo => {
-                          const hasSecret = repoSecretStatus[repo];
-                          const hasWorkflow = repoWorkflowStatus[repo];
-                          const isCurrent = repoWorkflowCurrentStatus[repo];
-                          const isOutdated = hasWorkflow === true && isCurrent === false;
-                          const allReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
-                          const isChecking = hasSecret === null && hasWorkflow === null;
+                      {selectedRepos.length === 0 ? (
+                        <p className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</p>
+                      ) : (
+                        <>
+                          {/* Copy buttons */}
+                          <div className="mb-[var(--nope-space-md)] flex gap-[var(--nope-space-sm)]">
+                            {[
+                              {
+                                label: keyCopied ? 'Copied!' : 'Copy API key',
+                                copied: keyCopied,
+                                stale: false,
+                                onClick: () => {
+                                  navigator.clipboard.writeText(anthropicApiKey);
+                                  setKeyCopied(true);
+                                  setTimeout(() => setKeyCopied(false), 2000);
+                                },
+                                icon: (
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                    <path
+                                      d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2v-2M8 4v2a2 2 0 002 2h4M8 4a2 2 0 012-2h3.17a2 2 0 011.41.59l4.83 4.83A2 2 0 0120 8.83V14a2 2 0 01-2 2h-2"
+                                      stroke="currentColor"
+                                      strokeWidth="1.5"
+                                      strokeLinecap="round"
+                                    />
+                                  </svg>
+                                ),
+                              },
+                              {
+                                label: yamlCopied ? 'Copied!' : isYamlStale ? 'Re-copy YAML' : 'Copy YAML',
+                                copied: yamlCopied,
+                                stale: isYamlStale,
+                                onClick: () => {
+                                  const yaml = buildWorkflowYaml(systemPrompt, selectedModel);
+                                  navigator.clipboard.writeText(yaml);
+                                  const snapshot = { model: selectedModel, systemPrompt };
+                                  setLastCopiedSnapshot(snapshot);
+                                  chrome.storage.local.set({ yamlCopiedSnapshot: snapshot });
+                                  setYamlCopied(true);
+                                  setTimeout(() => setYamlCopied(false), 2000);
+                                },
+                                icon: (
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                    <path
+                                      d="M8 4H6a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2v-2M8 4v2a2 2 0 002 2h4M8 4a2 2 0 012-2h3.17a2 2 0 011.41.59l4.83 4.83A2 2 0 0120 8.83V14a2 2 0 01-2 2h-2"
+                                      stroke="currentColor"
+                                      strokeWidth="1.5"
+                                      strokeLinecap="round"
+                                    />
+                                  </svg>
+                                ),
+                              },
+                            ].map(btn => (
+                              <button
+                                key={btn.label}
+                                onClick={btn.onClick}
+                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
+                                style={{
+                                  background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
+                                  borderColor: btn.copied
+                                    ? 'var(--nope-accent-green)'
+                                    : btn.stale
+                                      ? 'var(--nope-accent-orange)'
+                                      : 'var(--nope-border)',
+                                  color: btn.copied
+                                    ? 'var(--nope-accent-green)'
+                                    : btn.stale
+                                      ? 'var(--nope-accent-orange)'
+                                      : 'var(--nope-text-primary)',
+                                }}>
+                                {btn.copied ? (
+                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                    <path
+                                      d="M5 13l4 4L19 7"
+                                      stroke="currentColor"
+                                      strokeWidth="2"
+                                      strokeLinecap="round"
+                                    />
+                                  </svg>
+                                ) : (
+                                  btn.icon
+                                )}
+                                {btn.label}
+                              </button>
+                            ))}
+                          </div>
 
-                          return (
-                            <div
-                              key={repo}
-                              className="rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)]"
-                              style={{
-                                background: 'var(--nope-bg-secondary)',
-                                borderColor: isOutdated
-                                  ? 'var(--nope-accent-orange)'
-                                  : allReady
-                                    ? 'var(--nope-accent-green-10)'
-                                    : 'var(--nope-border)',
-                                transition: 'border-color var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                              }}>
-                              <div className="mb-1 flex items-center gap-[var(--nope-space-sm)]">
-                                <span
-                                  className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                          {/* Repo rows */}
+                          <div className="space-y-1.5">
+                            {selectedRepos.map(repo => {
+                              const hasSecret = repoSecretStatus[repo];
+                              const hasWorkflow = repoWorkflowStatus[repo];
+                              const isCurrent = repoWorkflowCurrentStatus[repo];
+                              const isOutdated = hasWorkflow === true && isCurrent === false;
+                              const isReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
+                              const isChecking = hasSecret === null && hasWorkflow === null;
+                              const repoShort = repo.split('/')[1] ?? repo;
+
+                              return (
+                                <div
+                                  key={repo}
+                                  className="rounded-[var(--nope-radius-sm)] border"
                                   style={{
-                                    background: isChecking
-                                      ? 'var(--nope-text-tertiary)'
+                                    background: 'var(--nope-bg-secondary)',
+                                    borderColor: isReady
+                                      ? 'var(--nope-border)'
                                       : isOutdated
                                         ? 'var(--nope-accent-orange)'
-                                        : allReady
-                                          ? 'var(--nope-accent-green)'
-                                          : 'var(--nope-accent-red)',
-                                  }}
-                                />
-                                <span className="text-text-primary min-w-0 flex-1 truncate text-xs" title={repo}>
-                                  {repo}
-                                </span>
-                                {isChecking && (
-                                  <span className="text-text-tertiary flex-shrink-0 text-[10px]">Checking…</span>
-                                )}
-                                {allReady && !isOutdated && (
-                                  <span
-                                    className="flex-shrink-0 text-[10px]"
-                                    style={{ color: 'var(--nope-accent-green)' }}>
-                                    Ready
-                                  </span>
-                                )}
-                                {isOutdated && (
-                                  <span
-                                    className="flex-shrink-0 text-[10px]"
-                                    style={{ color: 'var(--nope-accent-orange)' }}>
-                                    Outdated
-                                  </span>
-                                )}
-                              </div>
-                              {!allReady && !isChecking && (
-                                <div className="space-y-1 pl-[var(--nope-space-md)]">
-                                  <div className="flex items-center justify-between">
+                                        : 'var(--nope-border)',
+                                  }}>
+                                  {/* Repo header row */}
+                                  <div className="flex items-center gap-[var(--nope-space-sm)] px-[var(--nope-space-md)] py-[var(--nope-space-sm)]">
                                     <span
-                                      className="text-[10px]"
+                                      className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
                                       style={{
-                                        color:
-                                          hasSecret === true
-                                            ? 'var(--nope-accent-green)'
-                                            : 'var(--nope-text-secondary)',
-                                      }}>
-                                      {hasSecret === true ? '✓' : '○'} ANTHROPIC_API_KEY secret
-                                    </span>
-                                    {hasSecret === false && (
-                                      <a
-                                        href={`https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-accent text-[10px] no-underline hover:underline">
-                                        Add →
-                                      </a>
-                                    )}
-                                  </div>
-                                  <div className="flex items-center justify-between">
+                                        background: isChecking
+                                          ? 'var(--nope-text-tertiary)'
+                                          : isOutdated
+                                            ? 'var(--nope-accent-orange)'
+                                            : isReady
+                                              ? 'var(--nope-accent-green)'
+                                              : 'var(--nope-accent-red)',
+                                      }}
+                                    />
                                     <span
-                                      className="text-[10px]"
-                                      style={{
-                                        color: isOutdated
-                                          ? 'var(--nope-accent-orange)'
-                                          : hasWorkflow === true
-                                            ? 'var(--nope-accent-green)'
-                                            : 'var(--nope-text-secondary)',
-                                      }}>
-                                      {isOutdated ? '!' : hasWorkflow === true ? '✓' : '○'} Workflow file
-                                      {isOutdated ? ' (outdated)' : ''}
+                                      className="min-w-0 flex-1 truncate text-xs font-medium"
+                                      style={{ color: 'var(--nope-text-primary)' }}
+                                      title={repo}>
+                                      {repoShort}
                                     </span>
-                                    {hasWorkflow === false && (
-                                      <a
-                                        href={`https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-accent text-[10px] no-underline hover:underline">
-                                        Add →
-                                      </a>
-                                    )}
-                                    {isOutdated && (
-                                      <span className="text-text-tertiary text-[10px]">Re-copy YAML above</span>
-                                    )}
+                                    <span className="text-text-tertiary flex-shrink-0 text-[10px]">
+                                      {isChecking
+                                        ? 'Checking…'
+                                        : isReady && !isOutdated
+                                          ? 'Ready'
+                                          : isOutdated
+                                            ? 'Outdated'
+                                            : ''}
+                                    </span>
                                   </div>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      <button
-                        onClick={recheckRepos}
-                        className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                        Re-check repos
-                      </button>
-                      <p className="text-text-tertiary mt-[var(--nope-space-sm)] text-[10px] leading-relaxed">
-                        Each repo needs the API key as a secret and the workflow file. Copy above, then use the "Add →"
-                        links.
-                      </p>
-                    </>
-                  )}
-                </div>
 
-                {/* Col 3: System Prompt */}
-                <div
-                  className="p-[var(--nope-card-padding)]"
-                  style={{
-                    opacity: anthropicKeyStatus === 'valid' ? 1 : 0.35,
-                    pointerEvents: anthropicKeyStatus === 'valid' ? 'auto' : 'none',
-                    transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
-                  }}>
-                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">System Prompt</span>
-                  <textarea
-                    value={systemPrompt}
-                    onChange={e => setSystemPrompt(e.target.value)}
-                    onBlur={saveAutoFixSettings}
-                    placeholder="Instructions for Claude when fixing issues..."
-                    className="border-border bg-bg-secondary text-text-primary w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-all focus:border-[color:var(--nope-border-hover)]"
-                    style={{ minHeight: 220, resize: 'vertical', fontFamily: 'var(--nope-font-sans)' }}
-                  />
-                  <button
-                    onClick={() => {
-                      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-                      setTimeout(saveAutoFixSettings, 0);
-                    }}
-                    className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                    Reset to default
-                  </button>
+                                  {/* Sub-rows — only shown when not ready */}
+                                  {!isReady && !isChecking && (
+                                    <div
+                                      className="border-border space-y-px border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                                      style={{ background: 'var(--nope-bg)' }}>
+                                      {[
+                                        {
+                                          label: 'ANTHROPIC_API_KEY secret',
+                                          done: hasSecret === true,
+                                          href: `https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`,
+                                          action: 'Add →',
+                                          show: hasSecret !== true,
+                                        },
+                                        {
+                                          label: `Workflow file${isOutdated ? ' (outdated)' : ''}`,
+                                          done: hasWorkflow === true && !isOutdated,
+                                          href: `https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`,
+                                          action: isOutdated ? undefined : 'Add →',
+                                          note: isOutdated ? 'Re-copy YAML' : undefined,
+                                          show: hasWorkflow !== true || isOutdated,
+                                        },
+                                      ].map(item => (
+                                        <div key={item.label} className="flex items-center justify-between py-px">
+                                          <div className="flex items-center gap-1.5">
+                                            <span
+                                              className="h-1 w-1 flex-shrink-0 rounded-full"
+                                              style={{
+                                                background: item.done
+                                                  ? 'var(--nope-accent-green)'
+                                                  : 'var(--nope-border-hover)',
+                                              }}
+                                            />
+                                            <span
+                                              className="text-[10px]"
+                                              style={{
+                                                color: item.done
+                                                  ? 'var(--nope-accent-green)'
+                                                  : 'var(--nope-text-secondary)',
+                                              }}>
+                                              {item.label}
+                                            </span>
+                                          </div>
+                                          {item.show && item.action && (
+                                            <a
+                                              href={item.href}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-accent flex-shrink-0 text-[10px] no-underline hover:underline">
+                                              {item.action}
+                                            </a>
+                                          )}
+                                          {item.show && item.note && (
+                                            <span
+                                              className="flex-shrink-0 text-[10px]"
+                                              style={{ color: 'var(--nope-accent-orange)' }}>
+                                              {item.note}
+                                            </span>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          <p className="text-text-tertiary mt-[var(--nope-space-md)] text-[10px] leading-relaxed">
+                            Copy the API key and YAML above, then use "Add →" links to configure each repo.
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* ── System Prompt (collapsible) ── */}
+                  <div
+                    className="border-border border-t"
+                    style={{
+                      opacity: isConnected ? 1 : 0.35,
+                      pointerEvents: isConnected ? 'auto' : 'none',
+                      transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+                    }}>
+                    <button
+                      onClick={() => setSystemPromptOpen(o => !o)}
+                      className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
+                      <span className="text-text-secondary text-xs">System Prompt</span>
+                      <div className="flex items-center gap-[var(--nope-space-md)]">
+                        {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
+                          <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
+                            Modified
+                          </span>
+                        )}
+                        <svg
+                          width="12"
+                          height="12"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          className="text-text-tertiary flex-shrink-0"
+                          style={{
+                            transform: systemPromptOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                            transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
+                          }}>
+                          <path
+                            d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </div>
+                    </button>
+
+                    {systemPromptOpen && (
+                      <div className="border-border border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)]">
+                        <textarea
+                          value={systemPrompt}
+                          onChange={e => setSystemPrompt(e.target.value)}
+                          onBlur={saveAutoFixSettings}
+                          placeholder="Instructions for Claude when fixing issues..."
+                          className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
+                          style={{ minHeight: 200, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
+                        />
+                        <button
+                          onClick={() => {
+                            setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+                            setTimeout(saveAutoFixSettings, 0);
+                          }}
+                          className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                          Reset to default
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            </div>
+              );
+            })()}
           </section>
 
           {/* ═══════════════════════════════════════
