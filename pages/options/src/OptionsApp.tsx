@@ -849,8 +849,14 @@ export default function OptionsApp() {
                           onClick={() => handleGitHubConnect(githubTokenInput)}
                           disabled={githubTokenValidating || !githubTokenInput.trim()}
                           title="Save token"
-                          className="btn btn-secondary flex h-8 w-8 flex-shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{ padding: 0, borderRadius: 'var(--nope-input-radius)' }}>
+                          className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                          }}>
                           {githubTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
                           ) : (
@@ -865,8 +871,14 @@ export default function OptionsApp() {
                               setGithubTokenError('');
                             }}
                             title="Cancel"
-                            className="btn btn-secondary flex h-8 w-8 flex-shrink-0 items-center justify-center"
-                            style={{ padding: 0, borderRadius: 'var(--nope-input-radius)' }}>
+                            className="btn btn-secondary flex items-center justify-center"
+                            style={{
+                              height: 32,
+                              width: 32,
+                              padding: 0,
+                              borderRadius: 'var(--nope-input-radius)',
+                              flexShrink: 0,
+                            }}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
                               <path
                                 d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
@@ -1065,8 +1077,14 @@ export default function OptionsApp() {
                           onClick={() => handleJiraConnect(jiraTokenInput)}
                           disabled={jiraTokenValidating || !jiraTokenInput.trim()}
                           title="Save token"
-                          className="btn btn-secondary flex h-8 w-8 flex-shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
-                          style={{ padding: 0, borderRadius: 'var(--nope-input-radius)' }}>
+                          className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                          }}>
                           {jiraTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
                           ) : (
@@ -1081,8 +1099,14 @@ export default function OptionsApp() {
                               setJiraTokenError('');
                             }}
                             title="Cancel"
-                            className="btn btn-secondary flex h-8 w-8 flex-shrink-0 items-center justify-center"
-                            style={{ padding: 0, borderRadius: 'var(--nope-input-radius)' }}>
+                            className="btn btn-secondary flex items-center justify-center"
+                            style={{
+                              height: 32,
+                              width: 32,
+                              padding: 0,
+                              borderRadius: 'var(--nope-input-radius)',
+                              flexShrink: 0,
+                            }}>
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
                               <path
                                 d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
@@ -1253,8 +1277,14 @@ export default function OptionsApp() {
                                 onClick={() => void validateAnthropicKey()}
                                 disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
                                 title="Validate key"
-                                className="btn btn-secondary flex h-8 w-8 flex-shrink-0 items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
-                                style={{ padding: 0, borderRadius: 'var(--nope-input-radius)' }}>
+                                className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                                style={{
+                                  height: 32,
+                                  width: 32,
+                                  padding: 0,
+                                  borderRadius: 'var(--nope-input-radius)',
+                                  flexShrink: 0,
+                                }}>
                                 {anthropicKeyStatus === 'validating' ? (
                                   <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
                                 ) : (
