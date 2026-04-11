@@ -470,15 +470,17 @@ export default function OptionsApp() {
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
         (response: { success: boolean; exists?: boolean }) => {
-          if (response?.success) setRepoSecretStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+          // Always resolve — false on error so status doesn't stay "Checking…"
+          setRepoSecretStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
         },
       );
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
         (response: { success: boolean; exists?: boolean; current?: boolean }) => {
-          if (response?.success) {
-            setRepoWorkflowStatus(prev => ({ ...prev, [repo]: !!response.exists }));
-            if (response.exists) setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
+          // Always resolve
+          setRepoWorkflowStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
+          if (response?.success && response.exists) {
+            setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
           }
         },
       );
@@ -665,15 +667,17 @@ export default function OptionsApp() {
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
         (response: { success: boolean; exists?: boolean }) => {
-          if (response?.success) setRepoSecretStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+          // Always resolve — false on error so status doesn't stay "Checking…"
+          setRepoSecretStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
         },
       );
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
         (response: { success: boolean; exists?: boolean; current?: boolean }) => {
-          if (response?.success) {
-            setRepoWorkflowStatus(prev => ({ ...prev, [repo]: !!response.exists }));
-            if (response.exists) setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
+          // Always resolve
+          setRepoWorkflowStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
+          if (response?.success && response.exists) {
+            setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
           }
         },
       );
@@ -1059,7 +1063,6 @@ export default function OptionsApp() {
                   <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
                     <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
                     <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
-                    {isConnected && <span className="text-text-tertiary ml-auto text-xs">{anthropicApiKeyMasked}</span>}
                   </div>
 
                   {/* ── Two-column body ── */}
