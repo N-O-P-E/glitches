@@ -2,6 +2,155 @@ import DotGridBackground from './components/DotGridBackground';
 import StatusDot from './components/StatusDot';
 import ThemeToggle from './components/ThemeToggle';
 import { useEffect, useState, useRef, useCallback } from 'react';
+import type { AutoFixSettings } from '@extension/shared';
+
+const MODELS = [
+  { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', desc: 'Latest & fast' },
+  { id: 'claude-opus-4-6', label: 'Opus 4.6', desc: 'Most capable' },
+  { id: 'claude-sonnet-4', label: 'Sonnet 4', desc: 'Fast & stable' },
+  { id: 'claude-haiku-4-5', label: 'Haiku 4.5', desc: 'Cheapest' },
+] as const;
+
+const DEFAULT_MODEL = MODELS[0].id;
+
+const DEFAULT_SYSTEM_PROMPT = `You fix visual issues reported via the Visual Issue Reporter Chrome extension.
+
+The issue body follows this structure — read EVERY section before touching any code:
+
+## Recording (optional)
+A screen recording showing the bug in action. You cannot watch video, but note it exists and that the reporter's description likely describes what they recorded.
+
+## Screenshot
+An annotated screenshot: \`![Screenshot](<url>)\`. The URL is a private GitHub release asset — download it:
+  curl -sL -H "Authorization: token $GITHUB_TOKEN" "<url>" -o /tmp/issue-screenshot.jpg
+Then use the Read tool to view /tmp/issue-screenshot.jpg.
+
+The reporter annotates using these tools, all sharing the same 8-color palette (purple, red, amber, green, blue, pink, white, black):
+- **Selection rectangles** — dashed border with semi-transparent fill, drawn over the problem area
+- **Freehand strokes** — hand-drawn lines or circles emphasizing something; stroke width (thin/medium/thick) indicates emphasis level
+- **Text comments** — colored pill-shaped bubbles with typed text, placed near the problem
+- **Pasted reference images** — comparison images the reporter dropped onto the screenshot
+
+**Color semantics are critical:** annotations of the same color belong to the same problem or are explicitly connected. For example, a red selection rectangle + a red comment bubble are describing the same issue. Different colors mark separate, independent problems. Purple is the default color. When you see multiple colors, treat each color group as a distinct issue the reporter is calling out.
+
+## Description
+The reporter's free-text description of the problem. Read it carefully — it explains what is wrong and often points to exactly what needs fixing.
+
+## Details
+Structured metadata about the page:
+- Page: the URL where the issue occurs
+- Store / Environment: Shopify store name and environment (production, preview, etc.)
+- Template: the Shopify template file in use
+- Theme / Theme ID: the active theme name and ID
+- Editor: a direct link to the Theme Editor section/block — use this to identify exactly which section or block to edit
+- Viewport: browser viewport size at the time of capture
+- Region: coordinates of the selected element (if the inspector tool was used)
+
+## Environment
+- Browser name, version, and engine
+- OS and device type
+- Screen resolution and pixel ratio
+- Zoom level (if not 100%, visual sizing may appear different)
+- Color scheme (light/dark — relevant for theme/color bugs)
+- Language and connection type
+
+## Console Errors (optional)
+Browser console errors and warnings logged at the time of capture. Check these for JavaScript errors or failed network requests that may relate to the visual issue.
+
+## HTML Snippet (optional)
+The raw HTML of the affected element as captured from the live page. Use this to identify the exact CSS classes, data attributes, and DOM structure — cross-reference with the source files.
+
+---
+
+Steps:
+1. Read the full issue body top to bottom — do not skip any section
+2. Download and view the screenshot (see instructions above under Screenshot)
+3. Note the video if present — the description will explain what it shows
+4. Use Details (Editor URL, Theme, Template, Theme ID) to locate the exact Shopify section/block
+5. Use the HTML Snippet to identify CSS classes and structure; find matching source files
+6. Check Console Errors for related JS errors or failed requests
+7. Consider Environment: zoom level, color scheme, viewport, and pixel ratio may be root causes
+8. Create a minimal, targeted fix — touch only what is needed to resolve the reported issue
+9. Open a PR with a clear title referencing the issue number
+
+Do not refactor surrounding code. Do not add unrelated features. Fix only what was reported.`;
+
+const buildWorkflowYaml = (systemPrompt: string, model: string): string => {
+  const escaped = systemPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+  return `# visual-issue-reporter: v10
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned, labeled]
+  pull_request_review:
+    types: [submitted]
+
+concurrency:
+  group: claude-\${{ github.event.issue.number || github.event.pull_request.number || github.run_id }}-\${{ (github.event.comment.user.type == 'Bot' || github.event.sender.type == 'Bot') && 'bot' || 'human' }}\${{ github.event.label.name && format('-{0}', github.event.label.name) || '' }}
+  cancel-in-progress: true
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') && github.event.comment.user.type != 'Bot') ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') && github.event.comment.user.type != 'Bot') ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.action == 'labeled' && github.event.label.name == 'auto-fix' && github.event.sender.type != 'Bot') ||
+      (github.event_name == 'issues' && (github.event.action == 'opened' || github.event.action == 'assigned') && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+
+      - name: Clean up stale Claude branches for this issue
+        if: github.event.issue.number != ''
+        run: |
+          git fetch origin --prune 2>/dev/null || true
+          ISSUE_NUM="\${{ github.event.issue.number }}"
+          git ls-remote --heads origin "claude/issue-\${ISSUE_NUM}-*" | awk '{print $2}' | sed 's|refs/heads/||' | while read -r branch; do
+            echo "Deleting stale branch: $branch"
+            git push origin --delete "$branch" 2>/dev/null || true
+          done
+
+      - name: Run Claude Code
+        id: claude
+        continue-on-error: true
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
+          label_trigger: auto-fix
+          claude_args: |
+            --model \${{ vars.CLAUDE_MODEL || '${model}' }}
+            --append-system-prompt "${escaped}"
+            --allowedTools "Edit,MultiEdit,Glob,Grep,LS,Read,Write,Bash(git add:*),Bash(git checkout:*),Bash(git commit:*),Bash(git diff:*),Bash(git log:*),Bash(git status:*),Bash(git branch:*),Bash(git switch:*),Bash(git push:*),Bash(git restore:*),Bash(npm run:*),Bash(npm install:*),Bash(pnpm run:*),Bash(pnpm install:*),Bash(npx:*),Bash(curl:*)"
+
+      - name: Run Claude Code (fallback)
+        id: claude_fallback
+        if: steps.claude.outcome == 'failure'
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: \${{ secrets.ANTHROPIC_API_KEY }}
+          label_trigger: auto-fix
+          claude_args: |
+            --model \${{ vars.CLAUDE_FALLBACK_MODEL || 'claude-haiku-4-5' }}
+            --append-system-prompt "${escaped}"
+            --allowedTools "Edit,MultiEdit,Glob,Grep,LS,Read,Write,Bash(git add:*),Bash(git checkout:*),Bash(git commit:*),Bash(git diff:*),Bash(git log:*),Bash(git status:*),Bash(git branch:*),Bash(git switch:*),Bash(git push:*),Bash(git restore:*),Bash(npm run:*),Bash(npm install:*),Bash(pnpm run:*),Bash(pnpm install:*),Bash(npx:*),Bash(curl:*)"
+`;
+};
 
 const inlineCode = 'code-inline';
 
@@ -151,15 +300,16 @@ export default function OptionsApp() {
 
   // Auto-fix state
   const [anthropicApiKey, setAnthropicApiKey] = useState('');
-  const [autoFixSaved, setAutoFixSaved] = useState(false);
-  const [autoFixEditing, setAutoFixEditing] = useState(false);
-  const [autoFixMasked, setAutoFixMasked] = useState('');
+  const [anthropicKeyStatus, setAnthropicKeyStatus] = useState<'idle' | 'validating' | 'valid' | 'invalid'>('idle');
+  const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
+  const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL);
   const [autoFixByDefault, setAutoFixByDefault] = useState(false);
-  const [repoWorkflowStatus, setRepoWorkflowStatus] = useState<
-    Record<string, 'checking' | 'installed' | 'outdated' | 'missing'>
-  >({});
-  const [repoSecretStatus, setRepoSecretStatus] = useState<Record<string, 'checking' | 'set' | 'missing'>>({});
-  const [installingWorkflow, setInstallingWorkflow] = useState<string | null>(null);
+  const [repoWorkflowStatus, setRepoWorkflowStatus] = useState<Record<string, boolean | null>>({});
+  const [repoWorkflowCurrentStatus, setRepoWorkflowCurrentStatus] = useState<Record<string, boolean | null>>({});
+  const [repoSecretStatus, setRepoSecretStatus] = useState<Record<string, boolean | null>>({});
+  const [keyCopied, setKeyCopied] = useState(false);
+  const [yamlCopied, setYamlCopied] = useState(false);
+  const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
 
   // Section refs
   const githubRef = useRef<HTMLElement>(null);
@@ -241,12 +391,17 @@ export default function OptionsApp() {
           setSelectedJiraProjects([singleProject]);
         }
 
-        const autoFix = result.autoFixSettings as { anthropicApiKey?: string; autoFixByDefault?: boolean } | undefined;
-        if (autoFix?.autoFixByDefault) setAutoFixByDefault(true);
+        const autoFix = result.autoFixSettings as AutoFixSettings | undefined;
         if (autoFix?.anthropicApiKey) {
-          const key = autoFix.anthropicApiKey;
-          setAutoFixSaved(true);
-          setAutoFixMasked(`${key.slice(0, 7)}····${key.slice(-4)}`);
+          setAnthropicApiKey(autoFix.anthropicApiKey);
+          setAnthropicKeyStatus('valid');
+        }
+        if (autoFix?.systemPrompt) setSystemPrompt(autoFix.systemPrompt);
+        if (autoFix?.model) setSelectedModel(autoFix.model);
+        if (autoFix?.autoFixByDefault) setAutoFixByDefault(true);
+
+        if (result.yamlCopiedSnapshot) {
+          setLastCopiedSnapshot(result.yamlCopiedSnapshot as { model: string; systemPrompt: string });
         }
       },
     );
@@ -295,29 +450,27 @@ export default function OptionsApp() {
     });
   }, [githubConnected]);
 
-  // Check workflow/secret status per selected repo when auto-fix is enabled
+  // Check workflow/secret status per selected repo when auto-fix key is valid
   useEffect(() => {
-    if (!autoFixSaved || selectedRepos.length === 0) return;
+    if (anthropicKeyStatus !== 'valid' || selectedRepos.length === 0) return;
     for (const repo of selectedRepos) {
-      setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'checking' }));
-      setRepoSecretStatus(prev => ({ ...prev, [repo]: 'checking' }));
-      chrome.runtime
-        .sendMessage({ type: 'CHECK_REPO_WORKFLOW', payload: { repo } })
-        .then((res: { success: boolean; exists?: boolean; current?: boolean }) => {
-          setRepoWorkflowStatus(prev => ({
-            ...prev,
-            [repo]: res.success && res.exists ? (res.current ? 'installed' : 'outdated') : 'missing',
-          }));
-        })
-        .catch(() => setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'missing' })));
-      chrome.runtime
-        .sendMessage({ type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } })
-        .then((res: { success: boolean; exists?: boolean }) => {
-          setRepoSecretStatus(prev => ({ ...prev, [repo]: res.success && res.exists ? 'set' : 'missing' }));
-        })
-        .catch(() => setRepoSecretStatus(prev => ({ ...prev, [repo]: 'missing' })));
+      chrome.runtime.sendMessage(
+        { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
+        (response: { success: boolean; exists?: boolean }) => {
+          if (response?.success) setRepoSecretStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+        },
+      );
+      chrome.runtime.sendMessage(
+        { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
+        (response: { success: boolean; exists?: boolean; current?: boolean }) => {
+          if (response?.success) {
+            setRepoWorkflowStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+            if (response.exists) setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
+          }
+        },
+      );
     }
-  }, [autoFixSaved, selectedRepos]);
+  }, [anthropicKeyStatus, selectedRepos]);
 
   // Fetch Jira projects when connected
   useEffect(() => {
@@ -438,51 +591,73 @@ export default function OptionsApp() {
     chrome.storage.local.set({ selectedJiraProjects: projects, selectedJiraProject: projects[0] ?? '' });
   };
 
-  const handleAutoFixSave = () => {
-    const key = anthropicApiKey.trim();
-    if (!key) return;
-    chrome.storage.local.get('autoFixSettings', result => {
-      const current = (result.autoFixSettings as Record<string, unknown>) ?? {};
-      chrome.storage.local.set({
-        autoFixSettings: { ...current, enabled: true, anthropicApiKey: key },
-      });
-    });
-    setAutoFixSaved(true);
-    setAutoFixEditing(false);
-    setAutoFixMasked(`${key.slice(0, 7)}····${key.slice(-4)}`);
-    setAnthropicApiKey('');
-  };
+  const saveAutoFixSettings = useCallback(() => {
+    const settings: AutoFixSettings = {
+      enabled: !!anthropicApiKey.trim(),
+      anthropicApiKey: anthropicApiKey || undefined,
+      systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
+      model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
+      autoFixByDefault: autoFixByDefault || undefined,
+    };
+    chrome.storage.local.set({ autoFixSettings: settings });
+  }, [anthropicApiKey, systemPrompt, selectedModel, autoFixByDefault]);
 
-  const handleInstallWorkflow = async (repo: string) => {
-    setInstallingWorkflow(repo);
+  const validateAnthropicKey = useCallback(async () => {
+    if (!anthropicApiKey.trim()) return;
+    setAnthropicKeyStatus('validating');
     try {
-      const res = (await chrome.runtime.sendMessage({
-        type: 'ENSURE_AUTO_FIX_WORKFLOW',
-        payload: { repo },
-      })) as { success: boolean; error?: string };
-      if (res.success) {
-        setRepoWorkflowStatus(prev => ({ ...prev, [repo]: 'installed' }));
+      const res = await fetch('https://api.anthropic.com/v1/models', {
+        headers: {
+          'x-api-key': anthropicApiKey.trim(),
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+      });
+      if (res.ok) {
+        setAnthropicKeyStatus('valid');
+        const settings: AutoFixSettings = {
+          enabled: true,
+          anthropicApiKey: anthropicApiKey.trim(),
+          systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
+          model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
+          autoFixByDefault: autoFixByDefault || undefined,
+        };
+        chrome.storage.local.set({ autoFixSettings: settings });
+      } else {
+        setAnthropicKeyStatus('invalid');
       }
     } catch {
-      // ignore
+      setAnthropicKeyStatus('invalid');
     }
-    setInstallingWorkflow(null);
-  };
+  }, [anthropicApiKey, systemPrompt, selectedModel, autoFixByDefault]);
 
-  const handleAutoFixByDefaultToggle = (checked: boolean) => {
-    setAutoFixByDefault(checked);
-    chrome.storage.local.get('autoFixSettings', result => {
-      const current = (result.autoFixSettings as Record<string, unknown>) ?? {};
-      chrome.storage.local.set({ autoFixSettings: { ...current, autoFixByDefault: checked } });
-    });
-  };
-
-  const handleAutoFixClear = () => {
-    chrome.storage.local.remove(['autoFixSettings']);
-    setAutoFixSaved(false);
-    setAutoFixEditing(false);
-    setAutoFixMasked('');
+  const disconnectAnthropicKey = useCallback(() => {
     setAnthropicApiKey('');
+    setAnthropicKeyStatus('idle');
+    chrome.storage.local.set({ autoFixSettings: { enabled: false } });
+  }, []);
+
+  const recheckRepos = () => {
+    setRepoSecretStatus({});
+    setRepoWorkflowStatus({});
+    setRepoWorkflowCurrentStatus({});
+    for (const repo of selectedRepos) {
+      chrome.runtime.sendMessage(
+        { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
+        (response: { success: boolean; exists?: boolean }) => {
+          if (response?.success) setRepoSecretStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+        },
+      );
+      chrome.runtime.sendMessage(
+        { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
+        (response: { success: boolean; exists?: boolean; current?: boolean }) => {
+          if (response?.success) {
+            setRepoWorkflowStatus(prev => ({ ...prev, [repo]: !!response.exists }));
+            if (response.exists) setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
+          }
+        },
+      );
+    }
   };
 
   const jiraProjectLabel = (key: string) => {
@@ -842,168 +1017,407 @@ export default function OptionsApp() {
           {/* ═══════════════════════════════════════
              Auto-fix with Claude Code — full width
              ═══════════════════════════════════════ */}
-          {githubConnected && (
-            <section ref={autofixRef} className="col-span-2">
-              <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-                {/* Header */}
-                <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-                  <StatusDot status={autoFixSaved ? 'green' : 'red'} />
-                  <div className="flex flex-col">
-                    <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
-                    <span className="text-text-tertiary text-[11px]">
-                      Automatically create fix PRs for reported issues using Claude Code
-                    </span>
-                  </div>
-                  {/* Enable by default toggle — top right */}
-                  <div className="ml-auto flex items-center gap-[var(--nope-space-md)]">
-                    <span className="text-text-tertiary text-[11px]">Auto-fix by default</span>
-                    <button
-                      onClick={() => handleAutoFixByDefaultToggle(!autoFixByDefault)}
-                      className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full border-none"
-                      style={{
-                        background: autoFixByDefault ? 'var(--nope-accent-green)' : 'var(--nope-border-hover)',
-                        transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                        opacity: autoFixSaved ? 1 : 0.3,
-                        pointerEvents: autoFixSaved ? 'auto' : 'none',
-                      }}>
-                      <span
-                        className="absolute top-0.5 block h-4 w-4 rounded-full bg-white"
-                        style={{
-                          left: autoFixByDefault ? 18 : 2,
-                          transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                        }}
-                      />
-                    </button>
-                  </div>
+          <section ref={autofixRef} className="col-span-2">
+            <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+              {/* Header */}
+              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                <StatusDot
+                  status={
+                    anthropicKeyStatus === 'valid'
+                      ? selectedRepos.length > 0 &&
+                        selectedRepos.every(
+                          r =>
+                            repoSecretStatus[r] === true &&
+                            repoWorkflowStatus[r] === true &&
+                            repoWorkflowCurrentStatus[r] !== false,
+                        )
+                        ? 'green'
+                        : 'orange'
+                      : 'red'
+                  }
+                />
+                <div>
+                  <span className="text-text-primary block text-sm font-medium">Auto-fix with Claude Code</span>
+                  <span className="text-text-tertiary text-[11px]">
+                    Let Claude Code automatically analyze reported issues and open a PR with the fix
+                  </span>
                 </div>
+                <span className="text-text-tertiary ml-auto text-xs">
+                  {anthropicKeyStatus !== 'valid'
+                    ? 'Not configured'
+                    : selectedRepos.length === 0
+                      ? 'No repos'
+                      : (() => {
+                          const readyCount = selectedRepos.filter(
+                            r =>
+                              repoSecretStatus[r] === true &&
+                              repoWorkflowStatus[r] === true &&
+                              repoWorkflowCurrentStatus[r] !== false,
+                          ).length;
+                          return readyCount === selectedRepos.length
+                            ? selectedRepos.length === 1
+                              ? 'Ready'
+                              : `${readyCount}/${selectedRepos.length} repos ready`
+                            : readyCount > 0
+                              ? `${readyCount}/${selectedRepos.length} repos ready`
+                              : 'Setup incomplete';
+                        })()}
+                </span>
+              </div>
 
-                {/* Two-column body: left = API key config, right = repo status */}
-                <div className="grid grid-cols-2">
-                  {/* Left: API key */}
-                  <div className="border-border border-r p-[var(--nope-card-padding)]">
-                    <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
-                    <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
-                      Required to run Claude Code on your repositories
-                    </span>
-                    <div className="flex gap-[var(--nope-space-sm)]">
-                      <input
-                        type={autoFixSaved && !autoFixEditing ? 'text' : 'password'}
-                        value={autoFixSaved && !autoFixEditing ? autoFixMasked : anthropicApiKey}
-                        onChange={e => setAnthropicApiKey(e.target.value)}
-                        onKeyDown={e => e.key === 'Enter' && handleAutoFixSave()}
-                        placeholder="sk-ant-api03-..."
-                        disabled={autoFixSaved && !autoFixEditing}
-                        className="input flex-1"
-                        style={autoFixSaved && !autoFixEditing ? { opacity: 1 } : undefined}
-                      />
-                      {autoFixSaved && !autoFixEditing ? (
+              {/* Body */}
+              <div className="divide-border grid grid-cols-[1fr_1fr_1fr] divide-x">
+                {/* Col 1: API Key */}
+                <div className="p-[var(--nope-card-padding)]">
+                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
+                    Anthropic API Key
+                    {anthropicKeyStatus !== 'valid' && (
+                      <span>
+                        {' '}
+                        —{' '}
+                        <a
+                          href="https://console.anthropic.com/settings/keys"
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-accent underline-offset-2 hover:underline">
+                          get yours
+                        </a>
+                      </span>
+                    )}
+                  </span>
+
+                  {anthropicKeyStatus !== 'valid' ? (
+                    <div>
+                      <div className="flex gap-[var(--nope-space-sm)]">
+                        <input
+                          type="password"
+                          placeholder="sk-ant-..."
+                          value={anthropicApiKey}
+                          onChange={e => {
+                            setAnthropicApiKey(e.target.value);
+                            setAnthropicKeyStatus('idle');
+                          }}
+                          onKeyDown={e => {
+                            if (e.key === 'Enter') void validateAnthropicKey();
+                          }}
+                          className="input flex-1"
+                        />
                         <button
-                          onClick={() => setAutoFixEditing(true)}
-                          className="btn btn-secondary"
-                          style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
-                          Change
+                          onClick={() => void validateAnthropicKey()}
+                          disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
+                          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-input-radius)] px-[var(--nope-space-lg)] text-xs font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+                          {anthropicKeyStatus === 'validating' ? '…' : 'Validate'}
                         </button>
-                      ) : (
-                        <>
-                          <button
-                            onClick={handleAutoFixSave}
-                            disabled={!anthropicApiKey.trim()}
-                            className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
-                            Save
-                          </button>
-                          {autoFixEditing && (
-                            <button
-                              onClick={() => setAutoFixEditing(false)}
-                              className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
-                              Cancel
-                            </button>
-                          )}
-                        </>
+                      </div>
+                      {anthropicKeyStatus === 'invalid' && (
+                        <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                          Invalid API key — check and try again.
+                        </span>
                       )}
                     </div>
-                    {autoFixSaved && !autoFixEditing && (
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-[var(--nope-space-sm)]">
+                        <StatusDot status="green" size={6} />
+                        <span className="text-text-secondary text-xs">Connected</span>
+                      </div>
                       <button
-                        onClick={handleAutoFixClear}
-                        className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
-                        Remove key
+                        onClick={disconnectAnthropicKey}
+                        className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                        Disconnect
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
-                  {/* Right: per-repo setup status */}
-                  <div
-                    className="p-[var(--nope-card-padding)]"
-                    style={{
-                      opacity: autoFixSaved ? 1 : 0.3,
-                      pointerEvents: autoFixSaved ? 'auto' : 'none',
-                      transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
-                    }}>
-                    <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
-                    <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
-                      Each repo needs a workflow file and the API key as a secret
-                    </span>
+                  {/* Model picker */}
+                  {anthropicKeyStatus === 'valid' && (
+                    <div className="mt-[var(--nope-space-lg)]">
+                      <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
+                      <div className="grid grid-cols-2 gap-1">
+                        {MODELS.map(m => (
+                          <button
+                            key={m.id}
+                            onClick={() => {
+                              setSelectedModel(m.id);
+                              setTimeout(saveAutoFixSettings, 0);
+                            }}
+                            className="cursor-pointer rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)] text-center transition-all"
+                            style={{
+                              borderColor: selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
+                              background: selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
+                              color: selectedModel === m.id ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                            }}>
+                            <div className="text-[11px] font-medium">{m.label.replace('Claude ', '')}</div>
+                            <div className="mt-px text-[9px] opacity-60">{m.desc}</div>
+                          </button>
+                        ))}
+                      </div>
+                      <span className="text-text-tertiary mt-[var(--nope-space-sm)] block text-[10px] leading-relaxed">
+                        Override via repo Settings → Variables: <span className={inlineCode}>CLAUDE_MODEL</span>
+                      </span>
+                    </div>
+                  )}
 
-                    {selectedRepos.length === 0 ? (
-                      <p className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</p>
-                    ) : (
-                      <div className="space-y-[var(--nope-space-sm)]">
+                  {/* Auto-fix by default toggle */}
+                  {anthropicKeyStatus === 'valid' && (
+                    <div className="border-border bg-bg-secondary mt-[var(--nope-space-lg)] flex items-center justify-between gap-[var(--nope-space-md)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)]">
+                      <div>
+                        <div className="text-text-primary text-xs font-medium">Enable by default</div>
+                        <div className="text-text-tertiary mt-px text-[10px] leading-relaxed">
+                          Pre-check auto-fix when creating issues
+                        </div>
+                      </div>
+                      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+                      <div
+                        onClick={() => {
+                          const newVal = !autoFixByDefault;
+                          setAutoFixByDefault(newVal);
+                          const settings: AutoFixSettings = {
+                            enabled: true,
+                            anthropicApiKey: anthropicApiKey || undefined,
+                            systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
+                            model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
+                            autoFixByDefault: newVal || undefined,
+                          };
+                          chrome.storage.local.set({ autoFixSettings: settings });
+                        }}
+                        className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full"
+                        style={{
+                          background: autoFixByDefault ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
+                          transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                        }}>
+                        <div
+                          className="absolute top-0.5 h-4 w-4 rounded-full bg-white"
+                          style={{
+                            left: autoFixByDefault ? 18 : 2,
+                            transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Col 2: Repository setup */}
+                <div
+                  className="p-[var(--nope-card-padding)]"
+                  style={{
+                    opacity: anthropicKeyStatus === 'valid' ? 1 : 0.35,
+                    pointerEvents: anthropicKeyStatus === 'valid' ? 'auto' : 'none',
+                    transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+                  }}>
+                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Repository setup</span>
+
+                  {selectedRepos.length === 0 ? (
+                    <span className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</span>
+                  ) : (
+                    <>
+                      {/* Copy buttons */}
+                      <div className="mb-[var(--nope-space-md)] flex gap-[var(--nope-space-sm)]">
+                        <button
+                          onClick={() => {
+                            navigator.clipboard.writeText(anthropicApiKey);
+                            setKeyCopied(true);
+                            setTimeout(() => setKeyCopied(false), 2000);
+                          }}
+                          className="border-border bg-bg-secondary flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-[10px] font-medium transition-all hover:opacity-80"
+                          style={{
+                            color: keyCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-primary)',
+                            borderColor: keyCopied ? 'var(--nope-accent-green)' : undefined,
+                          }}>
+                          {keyCopied ? '✓ Copied!' : 'Copy API key'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            const yaml = buildWorkflowYaml(systemPrompt, selectedModel);
+                            navigator.clipboard.writeText(yaml);
+                            const snapshot = { model: selectedModel, systemPrompt };
+                            setLastCopiedSnapshot(snapshot);
+                            chrome.storage.local.set({ yamlCopiedSnapshot: snapshot });
+                            setYamlCopied(true);
+                            setTimeout(() => setYamlCopied(false), 2000);
+                          }}
+                          className="border-border bg-bg-secondary flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-sm)] text-[10px] font-medium transition-all hover:opacity-80"
+                          style={{
+                            color: yamlCopied
+                              ? 'var(--nope-accent-green)'
+                              : lastCopiedSnapshot &&
+                                  (lastCopiedSnapshot.model !== selectedModel ||
+                                    lastCopiedSnapshot.systemPrompt !== systemPrompt)
+                                ? 'var(--nope-accent-orange)'
+                                : 'var(--nope-text-primary)',
+                            borderColor: yamlCopied
+                              ? 'var(--nope-accent-green)'
+                              : lastCopiedSnapshot &&
+                                  (lastCopiedSnapshot.model !== selectedModel ||
+                                    lastCopiedSnapshot.systemPrompt !== systemPrompt)
+                                ? 'var(--nope-accent-orange)'
+                                : undefined,
+                          }}>
+                          {yamlCopied
+                            ? '✓ Copied!'
+                            : lastCopiedSnapshot &&
+                                (lastCopiedSnapshot.model !== selectedModel ||
+                                  lastCopiedSnapshot.systemPrompt !== systemPrompt)
+                              ? 'Re-copy YAML'
+                              : 'Copy YAML'}
+                        </button>
+                      </div>
+
+                      {/* Repo checklist */}
+                      <div className="space-y-1">
                         {selectedRepos.map(repo => {
-                          const wf = repoWorkflowStatus[repo] ?? 'checking';
-                          const sec = repoSecretStatus[repo] ?? 'checking';
-                          const allGood = wf === 'installed' && sec === 'set';
-                          const repoName = repo.includes('/') ? repo.split('/')[1] : repo;
+                          const hasSecret = repoSecretStatus[repo];
+                          const hasWorkflow = repoWorkflowStatus[repo];
+                          const isCurrent = repoWorkflowCurrentStatus[repo];
+                          const isOutdated = hasWorkflow === true && isCurrent === false;
+                          const allReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
+                          const isChecking = hasSecret === null && hasWorkflow === null;
 
                           return (
                             <div
                               key={repo}
-                              className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)]">
-                              <StatusDot
-                                status={allGood ? 'green' : wf === 'checking' || sec === 'checking' ? 'orange' : 'red'}
-                                size={6}
-                              />
-                              <span className="text-text-secondary min-w-0 flex-1 truncate text-xs" title={repo}>
-                                {repoName}
-                              </span>
-
-                              {/* Workflow status */}
-                              {wf === 'checking' ? (
-                                <span className="text-text-tertiary text-[10px]">...</span>
-                              ) : wf !== 'installed' ? (
-                                <button
-                                  onClick={() => handleInstallWorkflow(repo)}
-                                  disabled={installingWorkflow === repo}
-                                  className="text-accent cursor-pointer whitespace-nowrap border-none bg-transparent text-[10px] hover:underline disabled:opacity-50">
-                                  {installingWorkflow === repo
-                                    ? '...'
-                                    : wf === 'outdated'
-                                      ? 'Update workflow'
-                                      : 'Install workflow'}
-                                </button>
-                              ) : null}
-
-                              {/* Secret status */}
-                              {sec === 'checking' ? null : sec !== 'set' ? (
-                                <a
-                                  href={`https://github.com/${repo}/settings/secrets/actions/new?name=ANTHROPIC_API_KEY`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-accent whitespace-nowrap text-[10px] no-underline hover:underline">
-                                  Add secret
-                                </a>
-                              ) : null}
-
-                              {/* All good checkmark */}
-                              {allGood && <span className="text-accent-green text-[10px]">Ready</span>}
+                              className="rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-sm)]"
+                              style={{
+                                background: 'var(--nope-bg-secondary)',
+                                borderColor: isOutdated
+                                  ? 'var(--nope-accent-orange)'
+                                  : allReady
+                                    ? 'var(--nope-accent-green-10)'
+                                    : 'var(--nope-border)',
+                                transition: 'border-color var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                              }}>
+                              <div className="mb-1 flex items-center gap-[var(--nope-space-sm)]">
+                                <span
+                                  className="h-1.5 w-1.5 flex-shrink-0 rounded-full"
+                                  style={{
+                                    background: isChecking
+                                      ? 'var(--nope-text-tertiary)'
+                                      : isOutdated
+                                        ? 'var(--nope-accent-orange)'
+                                        : allReady
+                                          ? 'var(--nope-accent-green)'
+                                          : 'var(--nope-accent-red)',
+                                  }}
+                                />
+                                <span className="text-text-primary min-w-0 flex-1 truncate text-xs" title={repo}>
+                                  {repo}
+                                </span>
+                                {isChecking && (
+                                  <span className="text-text-tertiary flex-shrink-0 text-[10px]">Checking…</span>
+                                )}
+                                {allReady && !isOutdated && (
+                                  <span
+                                    className="flex-shrink-0 text-[10px]"
+                                    style={{ color: 'var(--nope-accent-green)' }}>
+                                    Ready
+                                  </span>
+                                )}
+                                {isOutdated && (
+                                  <span
+                                    className="flex-shrink-0 text-[10px]"
+                                    style={{ color: 'var(--nope-accent-orange)' }}>
+                                    Outdated
+                                  </span>
+                                )}
+                              </div>
+                              {!allReady && !isChecking && (
+                                <div className="space-y-1 pl-[var(--nope-space-md)]">
+                                  <div className="flex items-center justify-between">
+                                    <span
+                                      className="text-[10px]"
+                                      style={{
+                                        color:
+                                          hasSecret === true
+                                            ? 'var(--nope-accent-green)'
+                                            : 'var(--nope-text-secondary)',
+                                      }}>
+                                      {hasSecret === true ? '✓' : '○'} ANTHROPIC_API_KEY secret
+                                    </span>
+                                    {hasSecret === false && (
+                                      <a
+                                        href={`https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-accent text-[10px] no-underline hover:underline">
+                                        Add →
+                                      </a>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span
+                                      className="text-[10px]"
+                                      style={{
+                                        color: isOutdated
+                                          ? 'var(--nope-accent-orange)'
+                                          : hasWorkflow === true
+                                            ? 'var(--nope-accent-green)'
+                                            : 'var(--nope-text-secondary)',
+                                      }}>
+                                      {isOutdated ? '!' : hasWorkflow === true ? '✓' : '○'} Workflow file
+                                      {isOutdated ? ' (outdated)' : ''}
+                                    </span>
+                                    {hasWorkflow === false && (
+                                      <a
+                                        href={`https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-accent text-[10px] no-underline hover:underline">
+                                        Add →
+                                      </a>
+                                    )}
+                                    {isOutdated && (
+                                      <span className="text-text-tertiary text-[10px]">Re-copy YAML above</span>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
                             </div>
                           );
                         })}
                       </div>
-                    )}
-                  </div>
+                      <button
+                        onClick={recheckRepos}
+                        className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                        Re-check repos
+                      </button>
+                      <p className="text-text-tertiary mt-[var(--nope-space-sm)] text-[10px] leading-relaxed">
+                        Each repo needs the API key as a secret and the workflow file. Copy above, then use the "Add →"
+                        links.
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                {/* Col 3: System Prompt */}
+                <div
+                  className="p-[var(--nope-card-padding)]"
+                  style={{
+                    opacity: anthropicKeyStatus === 'valid' ? 1 : 0.35,
+                    pointerEvents: anthropicKeyStatus === 'valid' ? 'auto' : 'none',
+                    transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+                  }}>
+                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">System Prompt</span>
+                  <textarea
+                    value={systemPrompt}
+                    onChange={e => setSystemPrompt(e.target.value)}
+                    onBlur={saveAutoFixSettings}
+                    placeholder="Instructions for Claude when fixing issues..."
+                    className="border-border bg-bg-secondary text-text-primary w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-all focus:border-[color:var(--nope-border-hover)]"
+                    style={{ minHeight: 220, resize: 'vertical', fontFamily: 'var(--nope-font-sans)' }}
+                  />
+                  <button
+                    onClick={() => {
+                      setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+                      setTimeout(saveAutoFixSettings, 0);
+                    }}
+                    className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                    Reset to default
+                  </button>
                 </div>
               </div>
-            </section>
-          )}
+            </div>
+          </section>
 
           {/* ═══════════════════════════════════════
              Appearance
