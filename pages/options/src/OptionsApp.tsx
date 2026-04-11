@@ -209,11 +209,14 @@ const MultiPicker = ({
           {selected.map((item, i) => (
             <span
               key={item}
-              className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 truncate rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs">
+              className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs"
+              style={{ minWidth: 0 }}>
               {i === 0 && (
-                <span className="text-accent text-[9px] font-semibold uppercase tracking-wider">Default</span>
+                <span className="text-accent flex-shrink-0 text-[9px] font-semibold uppercase tracking-wider">
+                  Default
+                </span>
               )}
-              {label(item)}
+              <span className="truncate">{label(item)}</span>
               <button
                 onClick={() => remove(item)}
                 className="text-text-tertiary hover:text-text-primary -mr-0.5 cursor-pointer border-none bg-transparent p-0 transition-colors">
@@ -300,6 +303,8 @@ export default function OptionsApp() {
 
   // Auto-fix state
   const [anthropicApiKey, setAnthropicApiKey] = useState('');
+  const [anthropicApiKeyMasked, setAnthropicApiKeyMasked] = useState('');
+  const [anthropicKeyChanging, setAnthropicKeyChanging] = useState(false);
   const [anthropicKeyStatus, setAnthropicKeyStatus] = useState<'idle' | 'validating' | 'valid' | 'invalid'>('idle');
   const [systemPrompt, setSystemPrompt] = useState(DEFAULT_SYSTEM_PROMPT);
   const [selectedModel, setSelectedModel] = useState(DEFAULT_MODEL);
@@ -394,7 +399,9 @@ export default function OptionsApp() {
 
         const autoFix = result.autoFixSettings as AutoFixSettings | undefined;
         if (autoFix?.anthropicApiKey) {
-          setAnthropicApiKey(autoFix.anthropicApiKey);
+          const k = autoFix.anthropicApiKey;
+          setAnthropicApiKey(k);
+          setAnthropicApiKeyMasked(`${k.slice(0, 7)}····${k.slice(-4)}`);
           setAnthropicKeyStatus('valid');
         }
         if (autoFix?.systemPrompt) setSystemPrompt(autoFix.systemPrompt);
@@ -454,6 +461,11 @@ export default function OptionsApp() {
   // Check workflow/secret status per selected repo when auto-fix key is valid
   useEffect(() => {
     if (anthropicKeyStatus !== 'valid' || selectedRepos.length === 0) return;
+    // Set all to null so checking state shows immediately
+    const nullState: Record<string, null> = Object.fromEntries(selectedRepos.map(r => [r, null]));
+    setRepoSecretStatus(nullState);
+    setRepoWorkflowStatus(nullState);
+    setRepoWorkflowCurrentStatus({});
     for (const repo of selectedRepos) {
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
@@ -615,10 +627,13 @@ export default function OptionsApp() {
         },
       });
       if (res.ok) {
+        const k = anthropicApiKey.trim();
         setAnthropicKeyStatus('valid');
+        setAnthropicApiKeyMasked(`${k.slice(0, 7)}····${k.slice(-4)}`);
+        setAnthropicKeyChanging(false);
         const settings: AutoFixSettings = {
           enabled: true,
-          anthropicApiKey: anthropicApiKey.trim(),
+          anthropicApiKey: k,
           systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
           model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
           autoFixByDefault: autoFixByDefault || undefined,
@@ -634,13 +649,17 @@ export default function OptionsApp() {
 
   const disconnectAnthropicKey = useCallback(() => {
     setAnthropicApiKey('');
+    setAnthropicApiKeyMasked('');
     setAnthropicKeyStatus('idle');
+    setAnthropicKeyChanging(false);
     chrome.storage.local.set({ autoFixSettings: { enabled: false } });
   }, []);
 
   const recheckRepos = () => {
-    setRepoSecretStatus({});
-    setRepoWorkflowStatus({});
+    // Set all repos to null (checking state) first so the UI shows loading
+    const nullState: Record<string, null> = Object.fromEntries(selectedRepos.map(r => [r, null]));
+    setRepoSecretStatus(nullState);
+    setRepoWorkflowStatus(nullState);
     setRepoWorkflowCurrentStatus({});
     for (const repo of selectedRepos) {
       chrome.runtime.sendMessage(
@@ -1039,97 +1058,87 @@ export default function OptionsApp() {
                   {/* ── Card header ── */}
                   <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
                     <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
-                    <div>
-                      <span className="text-text-primary block text-sm font-medium">Auto-fix with Claude Code</span>
-                      <span className="text-text-tertiary text-[11px]">
-                        Let Claude Code analyze issues and open a fix PR automatically
-                      </span>
-                    </div>
-                    <span
-                      className="ml-auto text-xs"
-                      style={{
-                        color: allReady
-                          ? 'var(--nope-accent-green)'
-                          : isConnected
-                            ? 'var(--nope-accent-orange)'
-                            : 'var(--nope-text-tertiary)',
-                      }}>
-                      {!isConnected
-                        ? 'Not configured'
-                        : selectedRepos.length === 0
-                          ? 'No repos selected'
-                          : allReady
-                            ? selectedRepos.length === 1
-                              ? 'Ready'
-                              : `${readyCount}/${selectedRepos.length} repos ready`
-                            : readyCount > 0
-                              ? `${readyCount}/${selectedRepos.length} repos ready`
-                              : 'Setup incomplete'}
-                    </span>
+                    <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
+                    {isConnected && <span className="text-text-tertiary ml-auto text-xs">{anthropicApiKeyMasked}</span>}
                   </div>
 
                   {/* ── Two-column body ── */}
                   <div className="divide-border grid grid-cols-[1fr_1fr] divide-x">
                     {/* LEFT: Configuration */}
                     <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
-                      {/* API Key */}
+                      {/* API Key — same pattern as PAT / Jira token */}
                       <div>
-                        <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
-                          Anthropic API Key
-                          {!isConnected && (
-                            <span>
-                              {' '}
-                              —{' '}
-                              <a
-                                href="https://console.anthropic.com/settings/keys"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-accent underline-offset-2 hover:underline">
-                                get yours
-                              </a>
-                            </span>
-                          )}
+                        <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
+                        <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                          Required to run Claude Code on your repositories —{' '}
+                          <a
+                            href="https://console.anthropic.com/settings/keys"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-accent underline-offset-2 hover:underline">
+                            get yours
+                          </a>
                         </span>
 
-                        {!isConnected ? (
-                          <>
-                            <div className="flex gap-[var(--nope-space-sm)]">
-                              <input
-                                type="password"
-                                placeholder="sk-ant-..."
-                                value={anthropicApiKey}
-                                onChange={e => {
-                                  setAnthropicApiKey(e.target.value);
-                                  setAnthropicKeyStatus('idle');
-                                }}
-                                onKeyDown={e => {
-                                  if (e.key === 'Enter') void validateAnthropicKey();
-                                }}
-                                className="input flex-1"
-                              />
+                        <div className="flex gap-[var(--nope-space-sm)]">
+                          <input
+                            type={isConnected && !anthropicKeyChanging ? 'text' : 'password'}
+                            value={isConnected && !anthropicKeyChanging ? anthropicApiKeyMasked : anthropicApiKey}
+                            onChange={e => {
+                              setAnthropicApiKey(e.target.value);
+                              setAnthropicKeyStatus('idle');
+                            }}
+                            onKeyDown={e => {
+                              if (e.key === 'Enter' && !isConnected) void validateAnthropicKey();
+                            }}
+                            placeholder="sk-ant-..."
+                            disabled={(isConnected && !anthropicKeyChanging) || anthropicKeyStatus === 'validating'}
+                            className="input flex-1"
+                            style={isConnected && !anthropicKeyChanging ? { opacity: 1 } : undefined}
+                          />
+                          {isConnected && !anthropicKeyChanging ? (
+                            <button
+                              onClick={() => {
+                                setAnthropicKeyChanging(true);
+                                setAnthropicApiKey('');
+                              }}
+                              className="btn btn-secondary"
+                              style={{ height: 32, borderRadius: 'var(--nope-input-radius)' }}>
+                              Change
+                            </button>
+                          ) : (
+                            <>
                               <button
                                 onClick={() => void validateAnthropicKey()}
                                 disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
                                 className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-input-radius)] px-[var(--nope-space-lg)] text-xs font-medium transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
                                 {anthropicKeyStatus === 'validating' ? '…' : 'Validate'}
                               </button>
-                            </div>
-                            {anthropicKeyStatus === 'invalid' && (
-                              <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
-                                Invalid API key — check and try again.
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <div className="flex items-center gap-[var(--nope-space-sm)]">
-                            <StatusDot status="green" size={6} />
-                            <span className="text-text-secondary flex-1 text-xs">Connected</span>
-                            <button
-                              onClick={disconnectAnthropicKey}
-                              className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
-                              Disconnect
-                            </button>
-                          </div>
+                              {anthropicKeyChanging && (
+                                <button
+                                  onClick={() => {
+                                    setAnthropicKeyChanging(false);
+                                    setAnthropicApiKey('');
+                                    setAnthropicKeyStatus('valid');
+                                  }}
+                                  className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
+                                  Cancel
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                        {anthropicKeyStatus === 'invalid' && (
+                          <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                            Invalid API key — check and try again.
+                          </span>
+                        )}
+                        {isConnected && !anthropicKeyChanging && (
+                          <button
+                            onClick={disconnectAnthropicKey}
+                            className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                            Remove key
+                          </button>
                         )}
                       </div>
 
