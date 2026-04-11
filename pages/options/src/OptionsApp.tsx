@@ -1396,8 +1396,23 @@ export default function OptionsApp() {
                                       setAnthropicApiKey('');
                                       setAnthropicKeyStatus('valid');
                                     }}
-                                    className="text-text-tertiary cursor-pointer border-none bg-transparent text-xs hover:underline">
-                                    Cancel
+                                    title="Cancel"
+                                    className="btn btn-secondary flex items-center justify-center"
+                                    style={{
+                                      height: 32,
+                                      width: 32,
+                                      padding: 0,
+                                      borderRadius: 'var(--nope-input-radius)',
+                                      flexShrink: 0,
+                                    }}>
+                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                                      <path
+                                        d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="round"
+                                      />
+                                    </svg>
                                   </button>
                                 )}
                               </>
