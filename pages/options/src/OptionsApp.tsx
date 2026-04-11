@@ -1570,7 +1570,7 @@ export default function OptionsApp() {
                               return (
                                 <div
                                   key={repo}
-                                  className="rounded-[var(--nope-radius-sm)] border"
+                                  className="overflow-hidden rounded-[var(--nope-radius-sm)] border"
                                   style={{
                                     background: 'var(--nope-bg-secondary)',
                                     borderColor: isReady
@@ -1607,8 +1607,8 @@ export default function OptionsApp() {
                                     )}
                                   </div>
 
-                                  {/* Sub-rows — always shown so you can see what's done vs missing */}
-                                  {!isChecking && (
+                                  {/* Sub-rows — only when not fully ready */}
+                                  {!isChecking && !isReady && (
                                     <div
                                       className="border-border space-y-[var(--nope-space-xs)] border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                                       style={{ background: 'var(--nope-bg)' }}>
