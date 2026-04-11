@@ -1414,31 +1414,72 @@ export default function OptionsApp() {
                         {isConnected && (
                           <div>
                             <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
-                            <div className="grid grid-cols-2 gap-1">
-                              {MODELS.map(m => (
-                                <button
-                                  key={m.id}
-                                  onClick={() => {
-                                    setSelectedModel(m.id);
-                                    setTimeout(saveAutoFixSettings, 0);
-                                  }}
-                                  className="cursor-pointer rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-sm)] py-[var(--nope-space-md)] text-center transition-all"
-                                  style={{
-                                    borderColor:
-                                      selectedModel === m.id ? 'var(--nope-accent-25)' : 'var(--nope-border)',
-                                    background:
-                                      selectedModel === m.id ? 'var(--nope-accent-10)' : 'var(--nope-bg-secondary)',
-                                    color:
-                                      selectedModel === m.id
-                                        ? 'var(--nope-text-primary)'
-                                        : 'var(--nope-text-secondary)',
-                                  }}>
-                                  <div className="text-[11px] font-medium leading-tight">
-                                    {m.label.replace('Claude ', '')}
-                                  </div>
-                                  <div className="mt-px text-[9px] opacity-50">{m.desc}</div>
-                                </button>
-                              ))}
+                            <div className="grid grid-cols-2 gap-[var(--nope-space-md)]">
+                              {MODELS.map(m => {
+                                const active = selectedModel === m.id;
+                                return (
+                                  <button
+                                    key={m.id}
+                                    onClick={() => {
+                                      setSelectedModel(m.id);
+                                      setTimeout(saveAutoFixSettings, 0);
+                                    }}
+                                    className="relative cursor-pointer overflow-hidden rounded-[var(--nope-radius-xl)] text-center"
+                                    style={{
+                                      background: 'var(--nope-bg)',
+                                      border: `1px solid ${active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)'}`,
+                                      boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
+                                      padding: 'var(--nope-space-lg) var(--nope-space-md)',
+                                      transition: `border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
+                                    }}>
+                                    {/* Glow overlay when active */}
+                                    {active && (
+                                      <div
+                                        className="pointer-events-none absolute inset-0"
+                                        style={{
+                                          background:
+                                            'radial-gradient(circle at 50% 30%, rgba(91,108,247,0.12) 0%, transparent 70%)',
+                                        }}
+                                      />
+                                    )}
+                                    {/* Checkmark */}
+                                    <div
+                                      className="absolute flex h-5 w-5 items-center justify-center rounded-full"
+                                      style={{
+                                        right: 'var(--nope-card-checkbox-inset)',
+                                        top: 'var(--nope-card-checkbox-inset)',
+                                        background: active ? 'var(--nope-accent)' : 'transparent',
+                                        border: active ? 'none' : '1px solid var(--nope-accent-15)',
+                                        boxShadow: active ? '0 0 10px var(--nope-accent-50)' : 'none',
+                                        transition: `all var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
+                                      }}>
+                                      {active && (
+                                        <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
+                                          <path
+                                            d="M4.75 12.75L10 18.25L19.25 5.75"
+                                            stroke="white"
+                                            strokeWidth="2.5"
+                                            strokeLinecap="round"
+                                          />
+                                        </svg>
+                                      )}
+                                    </div>
+                                    {/* Label */}
+                                    <div
+                                      className="relative z-[1] text-sm font-medium"
+                                      style={{
+                                        color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                                      }}>
+                                      {m.label.replace('Claude ', '')}
+                                    </div>
+                                    <div
+                                      className="relative z-[1] mt-0.5 text-[10px]"
+                                      style={{ color: 'var(--nope-text-tertiary)' }}>
+                                      {m.desc}
+                                    </div>
+                                  </button>
+                                );
+                              })}
                             </div>
                           </div>
                         )}
