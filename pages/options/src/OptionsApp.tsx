@@ -1202,6 +1202,40 @@ export default function OptionsApp() {
                   <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
                     <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
                     <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
+                    {isConnected && (
+                      <div className="ml-auto flex items-center gap-[var(--nope-space-sm)]">
+                        <span className="text-text-tertiary text-xs">Enable by default</span>
+                        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
+                        <div
+                          onClick={() => {
+                            const newVal = !autoFixByDefault;
+                            setAutoFixByDefault(newVal);
+                            chrome.storage.local.set({
+                              autoFixSettings: {
+                                enabled: true,
+                                anthropicApiKey: anthropicApiKey || undefined,
+                                systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
+                                model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
+                                autoFixByDefault: newVal || undefined,
+                              },
+                            });
+                          }}
+                          className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full"
+                          style={{
+                            background: autoFixByDefault ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
+                            transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                          }}>
+                          <div
+                            className="absolute top-0.5 h-4 w-4 rounded-full bg-white"
+                            style={{
+                              left: autoFixByDefault ? 18 : 2,
+                              transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
+                              boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
+                            }}
+                          />
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* ── Two-column body ── */}
@@ -1342,47 +1376,6 @@ export default function OptionsApp() {
                           <span className="text-text-tertiary mt-[var(--nope-space-xs)] block text-[10px]">
                             Override via <span className={inlineCode}>CLAUDE_MODEL</span> variable
                           </span>
-                        </div>
-                      )}
-
-                      {/* Enable by default — only when connected */}
-                      {isConnected && (
-                        <div className="border-border bg-bg-secondary flex items-center gap-[var(--nope-space-md)] rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)]">
-                          <div className="flex-1">
-                            <div className="text-text-primary text-xs font-medium">Enable by default</div>
-                            <div className="text-text-tertiary mt-px text-[10px]">
-                              Pre-check auto-fix when creating issues
-                            </div>
-                          </div>
-                          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-                          <div
-                            onClick={() => {
-                              const newVal = !autoFixByDefault;
-                              setAutoFixByDefault(newVal);
-                              chrome.storage.local.set({
-                                autoFixSettings: {
-                                  enabled: true,
-                                  anthropicApiKey: anthropicApiKey || undefined,
-                                  systemPrompt: systemPrompt !== DEFAULT_SYSTEM_PROMPT ? systemPrompt : undefined,
-                                  model: selectedModel !== DEFAULT_MODEL ? selectedModel : undefined,
-                                  autoFixByDefault: newVal || undefined,
-                                },
-                              });
-                            }}
-                            className="relative h-5 w-9 flex-shrink-0 cursor-pointer rounded-full"
-                            style={{
-                              background: autoFixByDefault ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
-                              transition: 'background var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                            }}>
-                            <div
-                              className="absolute top-0.5 h-4 w-4 rounded-full bg-white"
-                              style={{
-                                left: autoFixByDefault ? 18 : 2,
-                                transition: 'left var(--nope-duration-fast) var(--nope-ease-out-cubic)',
-                                boxShadow: '0 1px 3px rgba(0,0,0,0.4)',
-                              }}
-                            />
-                          </div>
                         </div>
                       )}
                     </div>
