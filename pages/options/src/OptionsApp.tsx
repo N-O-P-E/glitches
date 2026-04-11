@@ -711,32 +711,30 @@ export default function OptionsApp() {
     chrome.storage.local.set({ autoFixSettings: { enabled: false } });
   }, []);
 
-  const recheckRepos = () => {
-    const checkable = selectedRepos.filter(r => r.includes('/'));
-    if (checkable.length === 0) return;
-    const nullState: Record<string, null> = Object.fromEntries(checkable.map(r => [r, null]));
-    setRepoSecretStatus(nullState);
-    setRepoWorkflowStatus(nullState);
-    setRepoWorkflowCurrentStatus({});
-    for (const repo of checkable) {
-      chrome.runtime.sendMessage(
-        { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
-        (response: { success: boolean; exists?: boolean }) => {
-          // Always resolve — false on error so status doesn't stay "Checking…"
-          setRepoSecretStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
-        },
-      );
-      chrome.runtime.sendMessage(
-        { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
-        (response: { success: boolean; exists?: boolean; current?: boolean }) => {
-          // Always resolve
-          setRepoWorkflowStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
-          if (response?.success && response.exists) {
-            setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
-          }
-        },
-      );
-    }
+  const recheckRepo = (repo: string) => {
+    if (!repo.includes('/')) return;
+    setRepoSecretStatus(prev => ({ ...prev, [repo]: null }));
+    setRepoWorkflowStatus(prev => ({ ...prev, [repo]: null }));
+    setRepoWorkflowCurrentStatus(prev => {
+      const n = { ...prev };
+      delete n[repo];
+      return n;
+    });
+    chrome.runtime.sendMessage(
+      { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
+      (response: { success: boolean; exists?: boolean }) => {
+        setRepoSecretStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
+      },
+    );
+    chrome.runtime.sendMessage(
+      { type: 'CHECK_REPO_WORKFLOW', payload: { repo } },
+      (response: { success: boolean; exists?: boolean; current?: boolean }) => {
+        setRepoWorkflowStatus(prev => ({ ...prev, [repo]: response?.success ? !!response.exists : false }));
+        if (response?.success && response.exists) {
+          setRepoWorkflowCurrentStatus(prev => ({ ...prev, [repo]: !!response.current }));
+        }
+      },
+    );
   };
 
   const jiraProjectLabel = (key: string) => {
@@ -1325,15 +1323,8 @@ export default function OptionsApp() {
                         pointerEvents: isConnected ? 'auto' : 'none',
                         transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
                       }}>
-                      <div className="mb-[var(--nope-space-md)] flex items-center justify-between">
+                      <div className="mb-[var(--nope-space-md)]">
                         <span className="text-text-secondary text-xs">Repository setup</span>
-                        {selectedRepos.length > 0 && (
-                          <button
-                            onClick={recheckRepos}
-                            className="text-text-tertiary hover:text-text-secondary cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                            Re-check
-                          </button>
-                        )}
                       </div>
 
                       {selectedRepos.length === 0 ? (
@@ -1483,6 +1474,13 @@ export default function OptionsApp() {
                                               ? 'Outdated'
                                               : ''}
                                     </span>
+                                    {hasOrgPrefix && !isChecking && (
+                                      <button
+                                        onClick={() => recheckRepo(repo)}
+                                        className="text-text-tertiary hover:text-text-secondary flex-shrink-0 cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                                        Re-check
+                                      </button>
+                                    )}
                                   </div>
 
                                   {/* Sub-rows — only shown when not ready */}
