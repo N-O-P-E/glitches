@@ -790,7 +790,15 @@ export default function OptionsApp() {
               <div className="border-border border-b p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
                 <span className="text-text-tertiary mb-1.5 block text-[11px]">
-                  Used to create issues and upload screenshots to your repositories
+                  Used to create issues and upload screenshots.{' '}
+                  <a
+                    href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent underline-offset-2 hover:underline">
+                    Create a classic token with repo scope
+                  </a>
+                  .
                 </span>
                 <div>
                   <div className="flex gap-[var(--nope-space-sm)]">
@@ -1018,7 +1026,15 @@ export default function OptionsApp() {
               <div className="border-border border-b p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">API Token</span>
                 <span className="text-text-tertiary mb-1.5 block text-[11px]">
-                  Used to create and manage Jira tickets from the browser
+                  Used to create and manage Jira tickets.{' '}
+                  <a
+                    href="https://id.atlassian.com/manage/api-tokens"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent underline-offset-2 hover:underline">
+                    Create an API token at id.atlassian.com
+                  </a>
+                  .
                 </span>
                 <div>
                   <div className="flex gap-[var(--nope-space-sm)]">
@@ -1247,14 +1263,15 @@ export default function OptionsApp() {
                         <div>
                           <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
                           <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
-                            Required to run Claude Code on your repositories —{' '}
+                            Required to run Claude Code.{' '}
                             <a
                               href="https://console.anthropic.com/settings/keys"
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-accent underline-offset-2 hover:underline">
-                              get yours
+                              Create a key at console.anthropic.com
                             </a>
+                            .
                           </span>
 
                           <div className="flex gap-[var(--nope-space-sm)]">
@@ -1446,7 +1463,10 @@ export default function OptionsApp() {
                         transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
                       }}>
                       <div className="mb-[var(--nope-space-md)]">
-                        <span className="text-text-secondary text-xs">Repository setup</span>
+                        <span className="text-text-primary block text-xs font-medium">Repository setup</span>
+                        <span className="text-text-tertiary mt-px block text-[11px]">
+                          Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
+                        </span>
                       </div>
 
                       {selectedRepos.length === 0 ? (
@@ -1692,10 +1712,6 @@ export default function OptionsApp() {
                               );
                             })}
                           </div>
-
-                          <p className="text-text-tertiary mt-[var(--nope-space-md)] text-[10px] leading-relaxed">
-                            Copy the API key and YAML above, then use "Add →" links to configure each repo.
-                          </p>
                         </>
                       )}
                     </div>
