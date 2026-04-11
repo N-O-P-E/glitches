@@ -331,6 +331,8 @@ export default function OptionsApp() {
     chrome.storage.local.get(
       [
         'githubToken',
+        'githubPat',
+        'githubPatUser',
         'repoList',
         'selectedRepos',
         'selectedRepo',
@@ -343,8 +345,13 @@ export default function OptionsApp() {
         'autoFixSettings',
       ],
       result => {
-        const ghToken = result.githubToken as string | undefined;
+        // Read from both key names — githubToken (onboarding) and githubPat (side panel / background)
+        const ghToken = (result.githubToken ?? result.githubPat) as string | undefined;
         if (ghToken) {
+          // Backfill both keys if only one exists
+          if (!result.githubToken || !result.githubPat) {
+            chrome.storage.local.set({ githubToken: ghToken, githubPat: ghToken });
+          }
           setGithubConnected(true);
           setGithubMaskedToken(`${ghToken.slice(0, 4)}····${ghToken.slice(-4)}`);
           fetch('https://api.github.com/user', {
@@ -438,8 +445,8 @@ export default function OptionsApp() {
   useEffect(() => {
     if (!githubConnected) return;
     setReposLoading(true);
-    chrome.storage.local.get('githubToken', result => {
-      const token = result.githubToken as string;
+    chrome.storage.local.get(['githubToken', 'githubPat'], result => {
+      const token = (result.githubToken ?? result.githubPat) as string;
       if (!token) {
         setReposLoading(false);
         return;
@@ -516,7 +523,8 @@ export default function OptionsApp() {
       });
       if (res.ok) {
         const user = await res.json();
-        await chrome.storage.local.set({ githubToken: token });
+        // Save under both keys: githubToken (onboarding/options) and githubPat (background/side-panel)
+        await chrome.storage.local.set({ githubToken: token, githubPat: token, githubPatUser: user.login });
         setGithubConnected(true);
         setGithubUsername(user.login);
         setGithubMaskedToken(`${token.slice(0, 4)}····${token.slice(-4)}`);
@@ -532,7 +540,14 @@ export default function OptionsApp() {
   }, []);
 
   const handleGitHubDisconnect = () => {
-    chrome.storage.local.remove(['githubToken', 'repoList', 'selectedRepo', 'selectedRepos']);
+    chrome.storage.local.remove([
+      'githubToken',
+      'githubPat',
+      'githubPatUser',
+      'repoList',
+      'selectedRepo',
+      'selectedRepos',
+    ]);
     setGithubConnected(false);
     setGithubUsername('');
     setGithubMaskedToken('');
