@@ -461,12 +461,14 @@ export default function OptionsApp() {
   // Check workflow/secret status per selected repo when auto-fix key is valid
   useEffect(() => {
     if (anthropicKeyStatus !== 'valid' || selectedRepos.length === 0) return;
-    // Set all to null so checking state shows immediately
-    const nullState: Record<string, null> = Object.fromEntries(selectedRepos.map(r => [r, null]));
+    // Only check repos in owner/repo format — short names can't be resolved by the background
+    const checkable = selectedRepos.filter(r => r.includes('/'));
+    if (checkable.length === 0) return;
+    const nullState: Record<string, null> = Object.fromEntries(checkable.map(r => [r, null]));
     setRepoSecretStatus(nullState);
     setRepoWorkflowStatus(nullState);
     setRepoWorkflowCurrentStatus({});
-    for (const repo of selectedRepos) {
+    for (const repo of checkable) {
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
         (response: { success: boolean; exists?: boolean }) => {
@@ -658,12 +660,13 @@ export default function OptionsApp() {
   }, []);
 
   const recheckRepos = () => {
-    // Set all repos to null (checking state) first so the UI shows loading
-    const nullState: Record<string, null> = Object.fromEntries(selectedRepos.map(r => [r, null]));
+    const checkable = selectedRepos.filter(r => r.includes('/'));
+    if (checkable.length === 0) return;
+    const nullState: Record<string, null> = Object.fromEntries(checkable.map(r => [r, null]));
     setRepoSecretStatus(nullState);
     setRepoWorkflowStatus(nullState);
     setRepoWorkflowCurrentStatus({});
-    for (const repo of selectedRepos) {
+    for (const repo of checkable) {
       chrome.runtime.sendMessage(
         { type: 'CHECK_REPO_SECRET', payload: { repo, secretName: 'ANTHROPIC_API_KEY' } },
         (response: { success: boolean; exists?: boolean }) => {
@@ -1328,12 +1331,13 @@ export default function OptionsApp() {
                           {/* Repo rows */}
                           <div className="space-y-1.5">
                             {selectedRepos.map(repo => {
+                              const hasOrgPrefix = repo.includes('/');
                               const hasSecret = repoSecretStatus[repo];
                               const hasWorkflow = repoWorkflowStatus[repo];
                               const isCurrent = repoWorkflowCurrentStatus[repo];
                               const isOutdated = hasWorkflow === true && isCurrent === false;
                               const isReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
-                              const isChecking = hasSecret === null && hasWorkflow === null;
+                              const isChecking = hasOrgPrefix && hasSecret === null && hasWorkflow === null;
                               const repoShort = repo.split('/')[1] ?? repo;
 
                               return (
@@ -1368,14 +1372,22 @@ export default function OptionsApp() {
                                       title={repo}>
                                       {repoShort}
                                     </span>
-                                    <span className="text-text-tertiary flex-shrink-0 text-[10px]">
-                                      {isChecking
-                                        ? 'Checking…'
-                                        : isReady && !isOutdated
-                                          ? 'Ready'
-                                          : isOutdated
-                                            ? 'Outdated'
-                                            : ''}
+                                    <span
+                                      className="flex-shrink-0 text-[10px]"
+                                      style={{
+                                        color: !hasOrgPrefix
+                                          ? 'var(--nope-accent-orange)'
+                                          : 'var(--nope-text-tertiary)',
+                                      }}>
+                                      {!hasOrgPrefix
+                                        ? 'Needs owner/repo format'
+                                        : isChecking
+                                          ? 'Checking…'
+                                          : isReady && !isOutdated
+                                            ? 'Ready'
+                                            : isOutdated
+                                              ? 'Outdated'
+                                              : ''}
                                     </span>
                                   </div>
 
