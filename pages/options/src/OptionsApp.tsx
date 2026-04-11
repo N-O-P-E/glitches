@@ -831,7 +831,7 @@ export default function OptionsApp() {
               </div>
 
               {/* Token row */}
-              <div className="border-border border-b p-[var(--nope-card-padding)]">
+              <div className="p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
                 <span className="text-text-tertiary mb-1.5 block text-[11px]">
                   Used to create issues and upload screenshots.{' '}
@@ -992,7 +992,7 @@ export default function OptionsApp() {
 
               {/* Repositories */}
               {githubConnected && (
-                <div className="p-[var(--nope-card-padding)]">
+                <div className="border-border border-t p-[var(--nope-card-padding)]">
                   <span className="text-text-secondary mb-1.5 block text-xs">Repositories</span>
                   <MultiPicker
                     items={allRepos}
@@ -1068,7 +1068,7 @@ export default function OptionsApp() {
               </div>
 
               {/* Token row */}
-              <div className="border-border border-b p-[var(--nope-card-padding)]">
+              <div className="p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">API Token</span>
                 <span className="text-text-tertiary mb-1.5 block text-[11px]">
                   Used to create and manage Jira tickets.{' '}
@@ -1223,7 +1223,7 @@ export default function OptionsApp() {
 
               {/* Projects */}
               {jiraConnected && (
-                <div className="p-[var(--nope-card-padding)]">
+                <div className="border-border border-t p-[var(--nope-card-padding)]">
                   <span className="text-text-secondary mb-1.5 block text-xs">Projects</span>
                   <MultiPicker
                     items={allJiraProjects.map(p => p.key)}
@@ -1264,7 +1264,7 @@ export default function OptionsApp() {
                     <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
                     <LogoClaudeCode />
                     <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
-                    {isConnected && (
+                    {isConnected && allReady && (
                       <div className="ml-auto flex items-center gap-[var(--nope-space-sm)]">
                         <span className="text-text-tertiary text-xs">Enable by default</span>
                         {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
@@ -1557,7 +1557,9 @@ export default function OptionsApp() {
                       </div>
 
                       {selectedRepos.length === 0 ? (
-                        <p className="text-text-tertiary text-xs">Select repositories in the GitHub card first.</p>
+                        <p className="text-text-tertiary text-xs">
+                          Set up the GitHub connector and select repositories to configure Claude Code per repo.
+                        </p>
                       ) : (
                         <>
                           {/* Copy buttons */}
