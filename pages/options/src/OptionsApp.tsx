@@ -857,7 +857,7 @@ export default function OptionsApp() {
                           onClick={() => handleGitHubConnect(githubTokenInput)}
                           disabled={githubTokenValidating || !githubTokenInput.trim()}
                           title="Save token"
-                          className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${githubTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
                           style={{
                             height: 32,
                             width: 32,
@@ -1093,7 +1093,7 @@ export default function OptionsApp() {
                           onClick={() => handleJiraConnect(jiraTokenInput)}
                           disabled={jiraTokenValidating || !jiraTokenInput.trim()}
                           title="Save token"
-                          className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                          className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${jiraTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
                           style={{
                             height: 32,
                             width: 32,
@@ -1329,7 +1329,7 @@ export default function OptionsApp() {
                                   onClick={() => void validateAnthropicKey()}
                                   disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
                                   title="Validate key"
-                                  className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                                  className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${anthropicApiKey.trim() ? 'btn-primary' : 'btn-secondary'}`}
                                   style={{
                                     height: 32,
                                     width: 32,
