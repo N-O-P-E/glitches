@@ -1465,62 +1465,101 @@ export default function OptionsApp() {
                                     )}
                                   </div>
 
-                                  {/* Sub-rows — only shown when not ready */}
-                                  {!isReady && !isChecking && (
+                                  {/* Sub-rows — always shown so you can see what's done vs missing */}
+                                  {!isChecking && (
                                     <div
-                                      className="border-border space-y-px border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                                      className="border-border space-y-[var(--nope-space-xs)] border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                                       style={{ background: 'var(--nope-bg)' }}>
                                       {[
                                         {
                                           label: 'ANTHROPIC_API_KEY secret',
                                           done: hasSecret === true,
                                           href: `https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`,
-                                          action: 'Add →',
-                                          show: hasSecret !== true,
+                                          outdated: false,
                                         },
                                         {
-                                          label: `Workflow file${isOutdated ? ' (outdated)' : ''}`,
+                                          label: 'Workflow file',
                                           done: hasWorkflow === true && !isOutdated,
                                           href: `https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`,
-                                          action: isOutdated ? undefined : 'Add →',
-                                          note: isOutdated ? 'Re-copy YAML' : undefined,
-                                          show: hasWorkflow !== true || isOutdated,
+                                          outdated: isOutdated,
                                         },
                                       ].map(item => (
-                                        <div key={item.label} className="flex items-center justify-between py-px">
-                                          <div className="flex items-center gap-1.5">
-                                            <span
-                                              className="h-1 w-1 flex-shrink-0 rounded-full"
-                                              style={{
-                                                background: item.done
-                                                  ? 'var(--nope-accent-green)'
-                                                  : 'var(--nope-border-hover)',
-                                              }}
-                                            />
-                                            <span
-                                              className="text-[10px]"
-                                              style={{
-                                                color: item.done
-                                                  ? 'var(--nope-accent-green)'
-                                                  : 'var(--nope-text-secondary)',
-                                              }}>
-                                              {item.label}
-                                            </span>
-                                          </div>
-                                          {item.show && item.action && (
+                                        <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
+                                          {/* State icon */}
+                                          {item.done ? (
+                                            <svg
+                                              width="12"
+                                              height="12"
+                                              viewBox="0 0 24 24"
+                                              fill="none"
+                                              className="flex-shrink-0"
+                                              style={{ color: 'var(--nope-accent-green)' }}>
+                                              <path
+                                                d="M5.75 12.75L9.25 16.25L18.25 7.75"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                              />
+                                            </svg>
+                                          ) : item.outdated ? (
+                                            <svg
+                                              width="12"
+                                              height="12"
+                                              viewBox="0 0 24 24"
+                                              fill="none"
+                                              className="flex-shrink-0"
+                                              style={{ color: 'var(--nope-accent-orange)' }}>
+                                              <path
+                                                d="M12 9.75V13.25M12 16.25V16.26M10.284 4.298L3.19 16.725C2.456 18.016 3.39 19.625 4.906 19.625H19.094C20.61 19.625 21.544 18.016 20.81 16.725L13.716 4.298C12.979 3.002 11.021 3.002 10.284 4.298Z"
+                                                stroke="currentColor"
+                                                strokeWidth="1.5"
+                                                strokeLinecap="round"
+                                              />
+                                            </svg>
+                                          ) : (
+                                            <svg
+                                              width="12"
+                                              height="12"
+                                              viewBox="0 0 24 24"
+                                              fill="none"
+                                              className="flex-shrink-0"
+                                              style={{ color: 'var(--nope-text-tertiary)' }}>
+                                              <circle
+                                                cx="12"
+                                                cy="12"
+                                                r="7.25"
+                                                stroke="currentColor"
+                                                strokeWidth="1.5"
+                                              />
+                                            </svg>
+                                          )}
+
+                                          {/* Label */}
+                                          <span
+                                            className="min-w-0 flex-1 truncate text-[10px]"
+                                            style={{ color: 'var(--nope-text-secondary)' }}>
+                                            {item.label}
+                                            {item.outdated && (
+                                              <span style={{ color: 'var(--nope-accent-orange)' }}> — outdated</span>
+                                            )}
+                                          </span>
+
+                                          {/* Action */}
+                                          {!item.done && !item.outdated && (
                                             <a
                                               href={item.href}
                                               target="_blank"
                                               rel="noopener noreferrer"
                                               className="text-accent flex-shrink-0 text-[10px] no-underline hover:underline">
-                                              {item.action}
+                                              Add →
                                             </a>
                                           )}
-                                          {item.show && item.note && (
+                                          {item.outdated && (
                                             <span
                                               className="flex-shrink-0 text-[10px]"
                                               style={{ color: 'var(--nope-accent-orange)' }}>
-                                              {item.note}
+                                              Re-copy YAML
                                             </span>
                                           )}
                                         </div>
