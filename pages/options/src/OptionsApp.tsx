@@ -814,19 +814,35 @@ export default function OptionsApp() {
                       }
                     />
                     {githubConnected && !changingGithubToken ? (
-                      <button
-                        onClick={() => setChangingGithubToken(true)}
-                        title="Change token"
-                        className="btn btn-secondary flex items-center justify-center"
-                        style={{
-                          height: 32,
-                          width: 32,
-                          padding: 0,
-                          borderRadius: 'var(--nope-input-radius)',
-                          flexShrink: 0,
-                        }}>
-                        <IconEdit />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => setChangingGithubToken(true)}
+                          title="Change token"
+                          className="btn btn-secondary flex items-center justify-center"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                          }}>
+                          <IconEdit />
+                        </button>
+                        <button
+                          onClick={handleGitHubDisconnect}
+                          title="Remove token"
+                          className="btn btn-secondary flex items-center justify-center"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                            color: 'var(--nope-accent-red)',
+                          }}>
+                          <IconTrash />
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
@@ -854,15 +870,6 @@ export default function OptionsApp() {
                       </>
                     )}
                   </div>
-                  {githubConnected && !changingGithubToken && (
-                    <button
-                      onClick={handleGitHubDisconnect}
-                      title="Remove token"
-                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
-                      <IconTrash />
-                      Remove token
-                    </button>
-                  )}
                   {githubTokenError && (
                     <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
                       <StatusDot status="red" />
@@ -1013,19 +1020,35 @@ export default function OptionsApp() {
                       }
                     />
                     {jiraConnected && !changingJiraToken ? (
-                      <button
-                        onClick={() => setChangingJiraToken(true)}
-                        title="Change token"
-                        className="btn btn-secondary flex items-center justify-center"
-                        style={{
-                          height: 32,
-                          width: 32,
-                          padding: 0,
-                          borderRadius: 'var(--nope-input-radius)',
-                          flexShrink: 0,
-                        }}>
-                        <IconEdit />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => setChangingJiraToken(true)}
+                          title="Change token"
+                          className="btn btn-secondary flex items-center justify-center"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                          }}>
+                          <IconEdit />
+                        </button>
+                        <button
+                          onClick={handleJiraDisconnect}
+                          title="Remove token"
+                          className="btn btn-secondary flex items-center justify-center"
+                          style={{
+                            height: 32,
+                            width: 32,
+                            padding: 0,
+                            borderRadius: 'var(--nope-input-radius)',
+                            flexShrink: 0,
+                            color: 'var(--nope-accent-red)',
+                          }}>
+                          <IconTrash />
+                        </button>
+                      </>
                     ) : (
                       <>
                         <button
@@ -1053,15 +1076,6 @@ export default function OptionsApp() {
                       </>
                     )}
                   </div>
-                  {jiraConnected && !changingJiraToken && (
-                    <button
-                      onClick={handleJiraDisconnect}
-                      title="Remove token"
-                      className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
-                      <IconTrash />
-                      Remove token
-                    </button>
-                  )}
                   {jiraTokenError && (
                     <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
                       <StatusDot status="red" />
@@ -1181,22 +1195,38 @@ export default function OptionsApp() {
                             style={isConnected && !anthropicKeyChanging ? { opacity: 1 } : undefined}
                           />
                           {isConnected && !anthropicKeyChanging ? (
-                            <button
-                              onClick={() => {
-                                setAnthropicKeyChanging(true);
-                                setAnthropicApiKey('');
-                              }}
-                              title="Change key"
-                              className="btn btn-secondary flex items-center justify-center"
-                              style={{
-                                height: 32,
-                                width: 32,
-                                padding: 0,
-                                borderRadius: 'var(--nope-input-radius)',
-                                flexShrink: 0,
-                              }}>
-                              <IconEdit />
-                            </button>
+                            <>
+                              <button
+                                onClick={() => {
+                                  setAnthropicKeyChanging(true);
+                                  setAnthropicApiKey('');
+                                }}
+                                title="Change key"
+                                className="btn btn-secondary flex items-center justify-center"
+                                style={{
+                                  height: 32,
+                                  width: 32,
+                                  padding: 0,
+                                  borderRadius: 'var(--nope-input-radius)',
+                                  flexShrink: 0,
+                                }}>
+                                <IconEdit />
+                              </button>
+                              <button
+                                onClick={disconnectAnthropicKey}
+                                title="Remove key"
+                                className="btn btn-secondary flex items-center justify-center"
+                                style={{
+                                  height: 32,
+                                  width: 32,
+                                  padding: 0,
+                                  borderRadius: 'var(--nope-input-radius)',
+                                  flexShrink: 0,
+                                  color: 'var(--nope-accent-red)',
+                                }}>
+                                <IconTrash />
+                              </button>
+                            </>
                           ) : (
                             <>
                               <button
@@ -1228,15 +1258,6 @@ export default function OptionsApp() {
                           <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
                             Invalid API key — check and try again.
                           </span>
-                        )}
-                        {isConnected && !anthropicKeyChanging && (
-                          <button
-                            onClick={disconnectAnthropicKey}
-                            title="Remove key"
-                            className="text-text-tertiary hover:text-accent-red mt-[var(--nope-space-sm)] flex cursor-pointer items-center gap-1 border-none bg-transparent text-[10px] transition-colors">
-                            <IconTrash />
-                            Remove key
-                          </button>
                         )}
                       </div>
 
@@ -1332,7 +1353,7 @@ export default function OptionsApp() {
                       ) : (
                         <>
                           {/* Copy buttons */}
-                          <div className="mb-[var(--nope-space-md)] flex gap-[var(--nope-space-sm)]">
+                          <div className="mb-[var(--nope-space-sm)] flex gap-[var(--nope-space-sm)]">
                             {[
                               {
                                 label: keyCopied ? 'Copied!' : 'Copy API key',
@@ -1414,7 +1435,7 @@ export default function OptionsApp() {
                           </div>
 
                           {/* Repo rows */}
-                          <div className="space-y-1.5">
+                          <div className="space-y-[var(--nope-space-sm)]">
                             {selectedRepos.map(repo => {
                               const hasOrgPrefix = repo.includes('/');
                               const hasSecret = repoSecretStatus[repo];
