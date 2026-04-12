@@ -131,3 +131,78 @@ code {
   color: var(--nope-text-secondary);
   font-family: var(--nope-font-mono);
 }
+
+/* ═══════════════════════════════════════
+   Field group — label, subtitle, control, helper
+   ═══════════════════════════════════════ */
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.field-group-label {
+  font-size: var(--nope-text-sm);
+  font-weight: var(--nope-font-medium);
+  color: var(--nope-text-primary);
+  margin-bottom: 2px;
+}
+
+.field-group-subtitle {
+  font-size: var(--nope-text-xxs);
+  line-height: var(--nope-leading-relaxed);
+  color: var(--nope-text-tertiary);
+  margin-bottom: var(--nope-space-md);
+}
+
+.field-group-helper {
+  display: flex;
+  align-items: center;
+  gap: var(--nope-space-xs);
+  font-size: var(--nope-text-micro);
+  margin-top: var(--nope-space-sm);
+}
+
+.field-group-helper--error {
+  color: var(--nope-accent-red);
+}
+
+.field-group-helper--success {
+  color: var(--nope-accent-green);
+}
+
+/* ═══════════════════════════════════════
+   Card header — title, status display
+   ═══════════════════════════════════════ */
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--nope-card-gap);
+  padding: var(--nope-card-padding);
+  border-bottom: 1px solid var(--nope-border);
+}
+
+.card-header-title {
+  font-size: var(--nope-text-sm);
+  font-weight: var(--nope-font-medium);
+  color: var(--nope-text-primary);
+}
+
+.card-header-status {
+  margin-left: auto;
+  font-size: var(--nope-text-xs);
+  color: var(--nope-text-tertiary);
+}
+
+/* ═══════════════════════════════════════
+   Card section — with optional divided variant
+   ═══════════════════════════════════════ */
+
+.card-section {
+  padding: var(--nope-card-padding);
+}
+
+.card-section--divided {
+  border-top: 1px solid var(--nope-border);
+}
