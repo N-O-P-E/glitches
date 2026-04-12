@@ -29,23 +29,30 @@ export default function SidePanel() {
     chrome.tabs.create({ url: url.toString() });
   };
 
-  useEffect(() => {
+  const recheckConnections = useCallback(() => {
     chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
       if (res) setGithubConnected(res.connected);
     });
     chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
       if (res) setJiraConnected(res.connected);
     });
-  }, [view, refreshKey]);
+  }, []);
 
+  // Re-check on view change or manual refresh trigger
   useEffect(() => {
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setGithubConnected(res.connected);
-    });
-    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setJiraConnected(res.connected);
-    });
-  }, [view, refreshKey]);
+    recheckConnections();
+  }, [view, refreshKey, recheckConnections]);
+
+  // Re-check whenever githubPat or jiraToken changes in storage (e.g. options page saved)
+  useEffect(() => {
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if ('githubPat' in changes || 'jiraToken' in changes) {
+        recheckConnections();
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, [recheckConnections]);
 
   // Listen for messages from content-UI
   useEffect(() => {

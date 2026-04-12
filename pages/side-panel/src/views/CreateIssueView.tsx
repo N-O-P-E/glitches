@@ -91,6 +91,11 @@ export default function CreateIssueView({
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
+  // Submit result state
+  const [successUrl, setSuccessUrl] = useState('');
+  const [autoFixResult, setAutoFixResult] = useState<'triggered' | 'no-workflow' | 'failed' | null>(null);
+  const [autoFixError, setAutoFixError] = useState<string | null>(null);
+
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
     if (!liveBrowserMetadata) {

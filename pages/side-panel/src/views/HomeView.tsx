@@ -631,9 +631,12 @@ export default function HomeView({
   };
 
   const sectionHeadingStyle: React.CSSProperties = {
-    fontSize: 18,
+    fontSize: 11,
+    fontWeight: 500,
     margin: 0,
-    color: 'var(--heading-color)',
+    color: 'var(--text-muted)',
+    letterSpacing: '0.05em',
+    textTransform: 'uppercase' as const,
     display: 'flex',
     alignItems: 'center',
     gap: 8,
@@ -643,18 +646,20 @@ export default function HomeView({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    padding: '12px 0',
+    padding: '11px 0',
     cursor: 'pointer',
     background: 'none',
     border: 'none',
     borderBottomStyle: 'solid',
     borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
+    borderBottomColor: 'var(--border-subtle)',
     width: '100%',
-    color: colors.textPrimary,
-    fontSize: 14,
+    color: 'var(--text-primary)',
+    fontFamily: 'var(--font-body)',
+    fontSize: 13,
     textAlign: 'left',
     transition: 'all 0.15s',
+    letterSpacing: '-0.01em',
   };
 
   return (
@@ -671,16 +676,17 @@ export default function HomeView({
         <div>
           <h1
             style={{
-              fontSize: 26,
+              fontSize: 22,
               margin: 0,
-              color: colors.textPrimary,
+              color: 'var(--text-primary)',
               lineHeight: 1.2,
+              letterSpacing: '-0.03em',
+              fontWeight: 600,
             }}>
-            Create visual issues
+            Visual Issues
           </h1>
-          <p style={{ margin: '6px 0 0', color: colors.textSecondary, fontSize: 13 }}>
-            Report visual issues without switching context. Shorter dev cycles, everyone can contribute, not just
-            developers.
+          <p style={{ margin: '4px 0 0', color: 'var(--text-muted)', fontSize: 12, letterSpacing: '-0.01em' }}>
+            Capture and report visual issues
           </p>
         </div>
         <button
@@ -820,183 +826,209 @@ export default function HomeView({
       )}
 
       {/* Divider */}
-      <div style={{ margin: '20px 20px 0', borderTop: `1px solid ${colors.divider}` }} />
+      <div style={{ margin: '20px 0 0', borderTop: '1px solid var(--border-subtle)' }} />
 
       {/* Report section */}
       <div style={{ padding: '16px 20px 0' }}>
         <h2 style={sectionHeadingStyle}>Report</h2>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 12 }}>
-          <ToolButton
-            icon="select"
-            label="Select"
-            active={activeTool === 'select'}
-            disabled={recording || (activeTool !== null && activeTool !== 'select')}
-            onClick={() => handleToolClick('select')}
+        <div style={{ position: 'relative', marginTop: 12 }}>
+          {/* Dot grid scoped to this section */}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              opacity: 0.4,
+              backgroundImage:
+                'radial-gradient(circle, var(--nope-grid-dot-color) var(--nope-grid-dot-size), transparent var(--nope-grid-dot-size))',
+              backgroundSize: 'var(--nope-grid-gap) var(--nope-grid-gap)',
+              pointerEvents: 'none',
+              borderRadius: 16,
+            }}
           />
-          <ToolButton
-            icon="pencil"
-            label="Canvas"
-            active={activeTool === 'pencil'}
-            disabled={recording || (activeTool !== null && activeTool !== 'pencil')}
-            onClick={() => handleToolClick('pencil')}
+          <div
+            aria-hidden="true"
+            style={{
+              position: 'absolute',
+              inset: 0,
+              background: 'radial-gradient(ellipse at 50% 120%, var(--nope-accent-5) 0%, transparent 70%)',
+              pointerEvents: 'none',
+              borderRadius: 16,
+            }}
           />
-          <ToolButton
-            icon="inspect"
-            label="Inspect"
-            active={activeTool === 'inspect'}
-            disabled={recording || (activeTool !== null && activeTool !== 'inspect')}
-            onClick={() => handleToolClick('inspect')}
-          />
-          {!recording ? (
+          <div style={{ position: 'relative', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
             <ToolButton
-              icon="record"
-              label="Record"
-              active={false}
-              disabled={!!activeTool}
-              onClick={handleRecordClick}
+              icon="select"
+              label="Select"
+              active={activeTool === 'select'}
+              disabled={recording || (activeTool !== null && activeTool !== 'select')}
+              onClick={() => handleToolClick('select')}
             />
-          ) : (
+            <ToolButton
+              icon="pencil"
+              label="Canvas"
+              active={activeTool === 'pencil'}
+              disabled={recording || (activeTool !== null && activeTool !== 'pencil')}
+              onClick={() => handleToolClick('pencil')}
+            />
+            <ToolButton
+              icon="inspect"
+              label="Inspect"
+              active={activeTool === 'inspect'}
+              disabled={recording || (activeTool !== null && activeTool !== 'inspect')}
+              onClick={() => handleToolClick('inspect')}
+            />
+            {!recording ? (
+              <ToolButton
+                icon="record"
+                label="Record"
+                active={false}
+                disabled={!!activeTool}
+                onClick={handleRecordClick}
+              />
+            ) : (
+              <button
+                onClick={handleStopRecording}
+                style={{
+                  width: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  padding: '12px 0',
+                  borderRadius: 16,
+                  border: '1px solid rgba(239,68,68,0.4)',
+                  background: 'rgba(239,68,68,0.15)',
+                  cursor: 'pointer',
+                  fontFamily: 'DM Sans, -apple-system, BlinkMacSystemFont, sans-serif',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: '#fca5a5',
+                  transition: 'all 0.15s ease',
+                  boxShadow: '0 0 16px rgba(239,68,68,0.15), inset 0 0 12px rgba(239,68,68,0.05)',
+                }}>
+                {/* Stop icon (square) */}
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <rect width="12" height="12" rx="2" fill={colors.red} />
+                </svg>
+                <span>Stop</span>
+                <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.7 }}>{formatTime(recordingSeconds)}</span>
+              </button>
+            )}
+            {/* Mic toggle — inside the grid, full-width spanning both columns */}
             <button
-              onClick={handleStopRecording}
+              onClick={async () => {
+                if (micEnabled) {
+                  setMicEnabled(false);
+                  // If recording, disconnect mic from the audio mix
+                  if (recording && micSourceRef.current && micStreamRef.current) {
+                    micSourceRef.current.disconnect();
+                    micStreamRef.current.getTracks().forEach(t => t.stop());
+                    micSourceRef.current = null;
+                    micStreamRef.current = null;
+                  }
+                  return;
+                }
+                setRecordingError('');
+                // Check if mic permission is already granted
+                let micGranted = false;
+                try {
+                  const testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                  if (recording && audioCtxRef.current && destRef.current) {
+                    // Mid-recording: connect this mic stream to the audio mix
+                    micStreamRef.current = testStream;
+                    const micSource = audioCtxRef.current.createMediaStreamSource(testStream);
+                    micSource.connect(destRef.current);
+                    micSourceRef.current = micSource;
+                  } else {
+                    testStream.getTracks().forEach(t => t.stop());
+                  }
+                  setMicEnabled(true);
+                  micGranted = true;
+                } catch {
+                  /* Side panel can't show prompts -- open a tab instead */
+                }
+                if (micGranted) return;
+                // Open a regular tab that can show Chrome's standard mic permission prompt
+                const result = await new Promise<boolean>(resolve => {
+                  const listener = (msg: { type: string; granted?: boolean }) => {
+                    if (msg.type === 'MIC_PERMISSION_RESULT') {
+                      chrome.runtime.onMessage.removeListener(listener);
+                      resolve(!!msg.granted);
+                    }
+                  };
+                  chrome.runtime.onMessage.addListener(listener);
+                  chrome.tabs.create({
+                    url: chrome.runtime.getURL('mic-permission.html'),
+                    active: true,
+                  });
+                  // Timeout after 120s — give user plenty of time to accept
+                  setTimeout(() => {
+                    chrome.runtime.onMessage.removeListener(listener);
+                    resolve(false);
+                  }, 120000);
+                });
+                if (result) {
+                  setMicEnabled(true);
+                  // If recording, connect mic now
+                  if (recording && audioCtxRef.current && destRef.current) {
+                    try {
+                      const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                      micStreamRef.current = micStream;
+                      const micSource = audioCtxRef.current.createMediaStreamSource(micStream);
+                      micSource.connect(destRef.current);
+                      micSourceRef.current = micSource;
+                    } catch (micErr) {
+                      console.warn('[VIR] Mic connect failed after permission grant:', micErr);
+                    }
+                  }
+                } else {
+                  setRecordingError('Microphone permission was not granted. Try again via the mic toggle.');
+                }
+              }}
+              onMouseEnter={() => setMicHovered(true)}
+              onMouseLeave={() => setMicHovered(false)}
               style={{
-                width: '100%',
+                gridColumn: '1 / -1',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
                 gap: 8,
-                padding: '12px 0',
-                borderRadius: 10,
-                border: '1px solid rgba(239,68,68,0.4)',
-                background: 'rgba(239,68,68,0.15)',
+                padding: '12px 8px',
+                background: micEnabled ? 'rgba(34,197,94,0.1)' : micHovered ? 'var(--tool-bg-hover)' : 'transparent',
+                border: `1px solid ${micEnabled ? 'rgba(34,197,94,0.25)' : micHovered ? 'var(--tool-border-hover)' : 'var(--tool-border)'}`,
+                borderRadius: 16,
                 cursor: 'pointer',
-                fontFamily: 'DM Sans, -apple-system, BlinkMacSystemFont, sans-serif',
+                fontFamily: 'var(--font-body)',
                 fontSize: 13,
                 fontWeight: 500,
-                color: '#fca5a5',
+                color: micEnabled ? colors.green : colors.textPrimary,
+                boxShadow: micHovered && !micEnabled ? '0 4px 12px var(--tool-shadow-hover)' : 'none',
+                transform: micHovered && !micEnabled ? 'translateY(-1px)' : 'none',
                 transition: 'all 0.15s ease',
-                boxShadow: '0 0 16px rgba(239,68,68,0.15), inset 0 0 12px rgba(239,68,68,0.05)',
               }}>
-              {/* Stop icon (square) */}
-              <svg width="12" height="12" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <rect width="12" height="12" rx="2" fill={colors.red} />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                {micEnabled ? (
+                  <path
+                    d="M12.0009 19C15.0764 19 17.7195 17.1489 18.8769 14.5M12.0009 19C8.92546 19 6.28233 17.1489 5.125 14.5M12.0009 19V21.25M12.0009 15.75C9.65372 15.75 7.75093 13.8472 7.75093 11.5V7C7.75093 4.65279 9.65372 2.75 12.0009 2.75C14.3481 2.75 16.2509 4.65279 16.2509 7V11.5C16.2509 13.8472 14.3481 15.75 12.0009 15.75Z"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                ) : (
+                  <path
+                    d="M16.25 11.5V7C16.25 4.65279 14.3472 2.75 12 2.75C10.6334 2.75 9.41741 3.39504 8.63994 4.39727M3 3L7.75 7.75M7.75 7.75V11.5C7.75 13.8472 9.65279 15.75 12 15.75C13.0463 15.75 14.0043 15.3719 14.7449 14.7449M7.75 7.75L14.7449 14.7449M14.7449 14.7449L17.0474 17.0474M21 21L17.0474 17.0474M12 19C8.92453 19 6.2814 17.1489 5.12407 14.5M12 19V21.25M12 19C13.9439 19 15.715 18.2605 17.0474 17.0474"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                )}
               </svg>
-              <span>Stop</span>
-              <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.7 }}>{formatTime(recordingSeconds)}</span>
+              {micEnabled ? 'Microphone on' : 'Microphone off'}
             </button>
-          )}
-          {/* Mic toggle — inside the grid, full-width spanning both columns */}
-          <button
-            onClick={async () => {
-              if (micEnabled) {
-                setMicEnabled(false);
-                // If recording, disconnect mic from the audio mix
-                if (recording && micSourceRef.current && micStreamRef.current) {
-                  micSourceRef.current.disconnect();
-                  micStreamRef.current.getTracks().forEach(t => t.stop());
-                  micSourceRef.current = null;
-                  micStreamRef.current = null;
-                }
-                return;
-              }
-              setRecordingError('');
-              // Check if mic permission is already granted
-              let micGranted = false;
-              try {
-                const testStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                if (recording && audioCtxRef.current && destRef.current) {
-                  // Mid-recording: connect this mic stream to the audio mix
-                  micStreamRef.current = testStream;
-                  const micSource = audioCtxRef.current.createMediaStreamSource(testStream);
-                  micSource.connect(destRef.current);
-                  micSourceRef.current = micSource;
-                } else {
-                  testStream.getTracks().forEach(t => t.stop());
-                }
-                setMicEnabled(true);
-                micGranted = true;
-              } catch {
-                /* Side panel can't show prompts -- open a tab instead */
-              }
-              if (micGranted) return;
-              // Open a regular tab that can show Chrome's standard mic permission prompt
-              const result = await new Promise<boolean>(resolve => {
-                const listener = (msg: { type: string; granted?: boolean }) => {
-                  if (msg.type === 'MIC_PERMISSION_RESULT') {
-                    chrome.runtime.onMessage.removeListener(listener);
-                    resolve(!!msg.granted);
-                  }
-                };
-                chrome.runtime.onMessage.addListener(listener);
-                chrome.tabs.create({
-                  url: chrome.runtime.getURL('mic-permission.html'),
-                  active: true,
-                });
-                // Timeout after 120s — give user plenty of time to accept
-                setTimeout(() => {
-                  chrome.runtime.onMessage.removeListener(listener);
-                  resolve(false);
-                }, 120000);
-              });
-              if (result) {
-                setMicEnabled(true);
-                // If recording, connect mic now
-                if (recording && audioCtxRef.current && destRef.current) {
-                  try {
-                    const micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-                    micStreamRef.current = micStream;
-                    const micSource = audioCtxRef.current.createMediaStreamSource(micStream);
-                    micSource.connect(destRef.current);
-                    micSourceRef.current = micSource;
-                  } catch (micErr) {
-                    console.warn('[VIR] Mic connect failed after permission grant:', micErr);
-                  }
-                }
-              } else {
-                setRecordingError('Microphone permission was not granted. Try again via the mic toggle.');
-              }
-            }}
-            onMouseEnter={() => setMicHovered(true)}
-            onMouseLeave={() => setMicHovered(false)}
-            style={{
-              gridColumn: '1 / -1',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 8,
-              padding: '12px 8px',
-              background: micEnabled ? 'rgba(34,197,94,0.1)' : micHovered ? 'var(--tool-bg-hover)' : 'transparent',
-              border: `1px solid ${micEnabled ? 'rgba(34,197,94,0.25)' : micHovered ? 'var(--tool-border-hover)' : 'var(--tool-border)'}`,
-              borderRadius: 10,
-              cursor: 'pointer',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: 500,
-              color: micEnabled ? colors.green : colors.textPrimary,
-              boxShadow: micHovered && !micEnabled ? '0 4px 12px var(--tool-shadow-hover)' : 'none',
-              transform: micHovered && !micEnabled ? 'translateY(-1px)' : 'none',
-              transition: 'all 0.15s ease',
-            }}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-              {micEnabled ? (
-                <path
-                  d="M12.0009 19C15.0764 19 17.7195 17.1489 18.8769 14.5M12.0009 19C8.92546 19 6.28233 17.1489 5.125 14.5M12.0009 19V21.25M12.0009 15.75C9.65372 15.75 7.75093 13.8472 7.75093 11.5V7C7.75093 4.65279 9.65372 2.75 12.0009 2.75C14.3481 2.75 16.2509 4.65279 16.2509 7V11.5C16.2509 13.8472 14.3481 15.75 12.0009 15.75Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              ) : (
-                <path
-                  d="M16.25 11.5V7C16.25 4.65279 14.3472 2.75 12 2.75C10.6334 2.75 9.41741 3.39504 8.63994 4.39727M3 3L7.75 7.75M7.75 7.75V11.5C7.75 13.8472 9.65279 15.75 12 15.75C13.0463 15.75 14.0043 15.3719 14.7449 14.7449M7.75 7.75L14.7449 14.7449M14.7449 14.7449L17.0474 17.0474M21 21L17.0474 17.0474M12 19C8.92453 19 6.2814 17.1489 5.12407 14.5M12 19V21.25M12 19C13.9439 19 15.715 18.2605 17.0474 17.0474"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              )}
-            </svg>
-            {micEnabled ? 'Microphone on' : 'Microphone off'}
-          </button>
+          </div>
         </div>
 
         {toolError && <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--status-error)' }}>{toolError}</p>}
@@ -1006,7 +1038,7 @@ export default function HomeView({
       </div>
 
       {/* Divider */}
-      <div style={{ margin: '20px 20px 0', borderTop: `1px solid ${colors.divider}` }} />
+      <div style={{ margin: '20px 0 0', borderTop: '1px solid var(--border-subtle)' }} />
 
       {/* Page Issues section */}
       <div style={{ padding: '16px 20px 0' }}>
@@ -1040,7 +1072,7 @@ export default function HomeView({
       </div>
 
       {/* Divider */}
-      <div style={{ margin: '20px 20px 0', borderTop: `1px solid ${colors.divider}` }} />
+      <div style={{ margin: '20px 0 0', borderTop: '1px solid var(--border-subtle)' }} />
 
       {/* Settings section */}
       <div style={{ padding: '16px 20px 24px' }}>
@@ -1052,7 +1084,7 @@ export default function HomeView({
           <button className="settings-row" onClick={() => onOpenSettings('token')} style={settingsRowStyle}>
             <span>GitHub Token</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, color: patConnected ? colors.green : colors.textSecondary }}>
+              <span style={{ fontSize: 12, color: patConnected ? 'var(--status-success)' : 'var(--text-muted)' }}>
                 {patConnected ? 'Connected' : 'Not connected'}
               </span>
               <svg
