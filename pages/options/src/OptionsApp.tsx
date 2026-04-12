@@ -1296,6 +1296,211 @@ export default function OptionsApp() {
           </section>
 
           {/* ═══════════════════════════════════════
+             Theme
+             ═══════════════════════════════════════ */}
+          <section ref={appearanceRef}>
+            <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                <span className="text-text-primary text-sm font-medium">Theme</span>
+              </div>
+              <div className="p-[var(--nope-card-padding)]">
+                <span className="text-text-secondary mb-[var(--nope-space-md)] block text-xs">
+                  Switch between dark and light mode, or unlock a branded theme.
+                </span>
+                <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
+                  {/* Base themes */}
+                  {[
+                    {
+                      id: 'dark',
+                      label: 'Dark',
+                      icon: (
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M18.25 15.749C14.316 15.749 11.126 12.388 11.126 8.249C11.126 6.464 11.726 4.824 12.728 3.5C8.124 3.842 4.5 7.67 4.5 12.324C4.5 17.192 8.396 21.124 13.22 21.124C16.543 21.124 19.432 19.282 20.994 16.568C20.148 16.225 19.224 15.749 18.25 15.749Z"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      ),
+                    },
+                    {
+                      id: 'light',
+                      label: 'Light',
+                      icon: (
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="5.25" stroke="currentColor" strokeWidth="1.5" />
+                          <path
+                            d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      ),
+                    },
+                  ].map(t => {
+                    const active = activeThemeId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => applyTheme(t.id)}
+                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                        style={{
+                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
+                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',
+                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
+                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                        }}>
+                        {active && (
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
+                            }}
+                          />
+                        )}
+                        <span className="relative z-[1]">{t.icon}</span>
+                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  {/* Unlocked branded themes */}
+                  {unlockedThemes.map(t => {
+                    const active = activeThemeId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => applyTheme(t.id)}
+                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                        style={{
+                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
+                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)',
+                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
+                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                        }}>
+                        {active && (
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
+                            }}
+                          />
+                        )}
+                        <span
+                          className="relative z-[1] h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                          style={{ background: 'var(--nope-accent)' }}
+                        />
+                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
+                        <button
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleRemoveTheme(t.id);
+                          }}
+                          aria-label={`Remove ${t.label} theme`}
+                          className="relative z-[1] -mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
+                            <path
+                              d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </button>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Branded theme code input */}
+                <div className="border-border border-t pt-[var(--nope-space-lg)]">
+                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
+                    Unlock a branded theme with an activation code.{' '}
+                    <a
+                      href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
+                      className="text-accent underline-offset-2 hover:underline">
+                      Request your own
+                    </a>
+                    .
+                  </span>
+                  <div className="flex gap-[var(--nope-space-sm)]">
+                    <input
+                      type="text"
+                      value={themeCode}
+                      onChange={e => {
+                        setThemeCode(e.target.value);
+                        if (themeCodeStatus !== 'idle') setThemeCodeStatus('idle');
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && handleActivateThemeCode()}
+                      placeholder="Enter activation code"
+                      className="input flex-1"
+                      style={
+                        themeCodeStatus === 'error' ? { borderColor: 'var(--nope-input-border-error)' } : undefined
+                      }
+                    />
+                    <button
+                      onClick={handleActivateThemeCode}
+                      disabled={!themeCode.trim()}
+                      className={`btn flex items-center justify-center disabled:cursor-not-allowed ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{
+                        height: 32,
+                        borderRadius: 'var(--nope-input-radius)',
+                        padding: '0 var(--nope-space-lg)',
+                      }}>
+                      Activate
+                    </button>
+                  </div>
+                  {themeCodeStatus === 'error' && (
+                    <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                      Invalid code — check for typos or contact your administrator.
+                    </span>
+                  )}
+                  {themeCodeStatus === 'already' && (
+                    <span
+                      className="mt-[var(--nope-space-sm)] block text-[11px]"
+                      style={{ color: 'var(--nope-accent-orange)' }}>
+                      This theme is already unlocked.
+                    </span>
+                  )}
+                  {themeCodeStatus === 'success' && (
+                    <span
+                      className="mt-[var(--nope-space-sm)] block text-[11px]"
+                      style={{ color: 'var(--nope-accent-green)' }}>
+                      Theme unlocked and activated.
+                    </span>
+                  )}
+                  {unlockedThemes.length > 0 && (
+                    <div className="mt-[var(--nope-space-md)] space-y-1">
+                      {unlockedThemes.map(t => (
+                        <div
+                          key={t.id}
+                          className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                          style={{ background: 'var(--nope-bg-secondary)' }}>
+                          <span
+                            className="h-2 w-2 flex-shrink-0 rounded-full"
+                            style={{ background: 'var(--nope-accent)' }}
+                          />
+                          <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
+                          <button
+                            onClick={() => handleRemoveTheme(t.id)}
+                            className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ═══════════════════════════════════════
              Auto-fix with Claude Code — full width
              ═══════════════════════════════════════ */}
           <section ref={autofixRef} className="col-span-2" style={{ gridColumn: 'span 2' }}>
@@ -1892,211 +2097,6 @@ export default function OptionsApp() {
                 </div>
               );
             })()}
-          </section>
-
-          {/* ═══════════════════════════════════════
-             Theme
-             ═══════════════════════════════════════ */}
-          <section ref={appearanceRef}>
-            <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-                <span className="text-text-primary text-sm font-medium">Theme</span>
-              </div>
-              <div className="p-[var(--nope-card-padding)]">
-                <span className="text-text-secondary mb-[var(--nope-space-md)] block text-xs">
-                  Switch between dark and light mode, or unlock a branded theme.
-                </span>
-                <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
-                  {/* Base themes */}
-                  {[
-                    {
-                      id: 'dark',
-                      label: 'Dark',
-                      icon: (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                          <path
-                            d="M18.25 15.749C14.316 15.749 11.126 12.388 11.126 8.249C11.126 6.464 11.726 4.824 12.728 3.5C8.124 3.842 4.5 7.67 4.5 12.324C4.5 17.192 8.396 21.124 13.22 21.124C16.543 21.124 19.432 19.282 20.994 16.568C20.148 16.225 19.224 15.749 18.25 15.749Z"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          />
-                        </svg>
-                      ),
-                    },
-                    {
-                      id: 'light',
-                      label: 'Light',
-                      icon: (
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                          <circle cx="12" cy="12" r="5.25" stroke="currentColor" strokeWidth="1.5" />
-                          <path
-                            d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248"
-                            stroke="currentColor"
-                            strokeWidth="1.5"
-                            strokeLinecap="round"
-                          />
-                        </svg>
-                      ),
-                    },
-                  ].map(t => {
-                    const active = activeThemeId === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        onClick={() => applyTheme(t.id)}
-                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
-                        style={{
-                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
-                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',
-                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
-                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                        }}>
-                        {active && (
-                          <div
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              background:
-                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
-                            }}
-                          />
-                        )}
-                        <span className="relative z-[1]">{t.icon}</span>
-                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
-                      </button>
-                    );
-                  })}
-
-                  {/* Unlocked branded themes */}
-                  {unlockedThemes.map(t => {
-                    const active = activeThemeId === t.id;
-                    return (
-                      <button
-                        key={t.id}
-                        onClick={() => applyTheme(t.id)}
-                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
-                        style={{
-                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
-                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)',
-                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
-                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                        }}>
-                        {active && (
-                          <div
-                            className="pointer-events-none absolute inset-0"
-                            style={{
-                              background:
-                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
-                            }}
-                          />
-                        )}
-                        <span
-                          className="relative z-[1] h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                          style={{ background: 'var(--nope-accent)' }}
-                        />
-                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
-                        <button
-                          onClick={e => {
-                            e.stopPropagation();
-                            handleRemoveTheme(t.id);
-                          }}
-                          aria-label={`Remove ${t.label} theme`}
-                          className="relative z-[1] -mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                            <path
-                              d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
-                              stroke="currentColor"
-                              strokeWidth="2"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Branded theme code input */}
-                <div className="border-border border-t pt-[var(--nope-space-lg)]">
-                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
-                    Unlock a branded theme with an activation code.{' '}
-                    <a
-                      href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
-                      className="text-accent underline-offset-2 hover:underline">
-                      Request your own
-                    </a>
-                    .
-                  </span>
-                  <div className="flex gap-[var(--nope-space-sm)]">
-                    <input
-                      type="text"
-                      value={themeCode}
-                      onChange={e => {
-                        setThemeCode(e.target.value);
-                        if (themeCodeStatus !== 'idle') setThemeCodeStatus('idle');
-                      }}
-                      onKeyDown={e => e.key === 'Enter' && handleActivateThemeCode()}
-                      placeholder="Enter activation code"
-                      className="input flex-1"
-                      style={
-                        themeCodeStatus === 'error' ? { borderColor: 'var(--nope-input-border-error)' } : undefined
-                      }
-                    />
-                    <button
-                      onClick={handleActivateThemeCode}
-                      disabled={!themeCode.trim()}
-                      className={`btn flex items-center justify-center disabled:cursor-not-allowed ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
-                      style={{
-                        height: 32,
-                        borderRadius: 'var(--nope-input-radius)',
-                        padding: '0 var(--nope-space-lg)',
-                      }}>
-                      Activate
-                    </button>
-                  </div>
-                  {themeCodeStatus === 'error' && (
-                    <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
-                      Invalid code — check for typos or contact your administrator.
-                    </span>
-                  )}
-                  {themeCodeStatus === 'already' && (
-                    <span
-                      className="mt-[var(--nope-space-sm)] block text-[11px]"
-                      style={{ color: 'var(--nope-accent-orange)' }}>
-                      This theme is already unlocked.
-                    </span>
-                  )}
-                  {themeCodeStatus === 'success' && (
-                    <span
-                      className="mt-[var(--nope-space-sm)] block text-[11px]"
-                      style={{ color: 'var(--nope-accent-green)' }}>
-                      Theme unlocked and activated.
-                    </span>
-                  )}
-                  {unlockedThemes.length > 0 && (
-                    <div className="mt-[var(--nope-space-md)] space-y-1">
-                      {unlockedThemes.map(t => (
-                        <div
-                          key={t.id}
-                          className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
-                          style={{ background: 'var(--nope-bg-secondary)' }}>
-                          <span
-                            className="h-2 w-2 flex-shrink-0 rounded-full"
-                            style={{ background: 'var(--nope-accent)' }}
-                          />
-                          <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
-                          <button
-                            onClick={() => handleRemoveTheme(t.id)}
-                            className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
-                            Remove
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           </section>
 
           {/* ═══════════════════════════════════════
