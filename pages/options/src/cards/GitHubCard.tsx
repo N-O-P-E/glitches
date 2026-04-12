@@ -183,7 +183,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
         {/* Token row */}
         <div className="p-[var(--nope-card-padding)]">
           <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
-          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
+          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
             Used to create issues and upload screenshots.{' '}
             <a
               href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
@@ -310,7 +310,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
                   const el = document.getElementById('github-help');
                   if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
                 }}
-                className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] hover:underline">
+                className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
                 Need help?
               </button>
             )}

@@ -112,7 +112,7 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
         </div>
 
         {/* Error */}
-        {state === 'error' && <p className="text-accent-red text-[11px]">{error}</p>}
+        {state === 'error' && <p className="text-accent-red text-xxs">{error}</p>}
 
         {/* Branded workspace banner — clean row, no container */}
         <button
@@ -141,11 +141,11 @@ export default function InviteCodeSection({ onBrandApplied }: InviteCodeSectionP
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-[var(--nope-space-sm)]">
               <span className="text-text-primary text-[13px] font-medium">Get your own branded workspace</span>
-              <span className="bg-accent-secondary/10 text-accent-secondary rounded-[var(--nope-radius-full)] px-1.5 py-px text-[9px] font-semibold">
+              <span className="bg-accent-secondary/10 text-accent-secondary text-micro rounded-[var(--nope-radius-full)] px-1.5 py-px font-semibold">
                 Populair
               </span>
             </div>
-            <span className="text-text-tertiary text-[11px]">Custom branding and team management for agencies</span>
+            <span className="text-text-tertiary text-xxs">Custom branding and team management for agencies</span>
           </div>
           <svg
             width="14"

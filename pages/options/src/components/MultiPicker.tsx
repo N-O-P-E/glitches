@@ -56,7 +56,7 @@ export const MultiPicker = ({
               className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs"
               style={{ minWidth: 0 }}>
               {i === 0 && (
-                <span className="text-accent flex-shrink-0 text-[9px] font-semibold uppercase tracking-wider">
+                <span className="text-accent text-micro flex-shrink-0 font-semibold uppercase tracking-wider">
                   Default
                 </span>
               )}

@@ -42,7 +42,7 @@ export default function AccordionStep({
         onClick={() => setOpen(o => !o)}
         className="group flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left">
         <span
-          className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-[10px] font-semibold"
+          className="text-micro flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full font-semibold"
           style={{ background: 'var(--nope-accent)', color: '#fff', ...numberStyle }}>
           {number}
         </span>

@@ -136,7 +136,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
           <span className="text-text-primary text-sm font-medium">Theme</span>
         </div>
         <div className="p-[var(--nope-card-padding)]">
-          <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-[11px] leading-relaxed">
+          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
             Switch between dark and light mode, or unlock a branded theme.
           </span>
           <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
@@ -218,7 +218,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
           {/* Branded theme code input */}
           <div className="border-border border-t pt-[var(--nope-space-lg)]">
-            <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-[11px] leading-relaxed">
+            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
               Unlock a branded theme with an activation code.{' '}
               <a
                 href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
@@ -259,21 +259,17 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               </button>
             </div>
             {themeCodeStatus === 'error' && (
-              <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+              <span className="text-accent-red text-xxs mt-[var(--nope-space-sm)] block">
                 Invalid code — check for typos or contact your administrator.
               </span>
             )}
             {themeCodeStatus === 'already' && (
-              <span
-                className="mt-[var(--nope-space-sm)] block text-[11px]"
-                style={{ color: 'var(--nope-accent-orange)' }}>
+              <span className="text-xxs mt-[var(--nope-space-sm)] block" style={{ color: 'var(--nope-accent-orange)' }}>
                 This theme is already unlocked.
               </span>
             )}
             {themeCodeStatus === 'success' && (
-              <span
-                className="mt-[var(--nope-space-sm)] block text-[11px]"
-                style={{ color: 'var(--nope-accent-green)' }}>
+              <span className="text-xxs mt-[var(--nope-space-sm)] block" style={{ color: 'var(--nope-accent-green)' }}>
                 Theme unlocked and activated.
               </span>
             )}
@@ -288,7 +284,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                     <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
                     <button
                       onClick={() => handleRemoveTheme(t.id)}
-                      className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                      className="text-text-tertiary hover:text-accent-red text-micro cursor-pointer border-none bg-transparent transition-colors">
                       Remove
                     </button>
                   </div>

@@ -23,7 +23,7 @@ const WorkspaceCard = () => {
         </div>
         <div className="p-[var(--nope-card-padding)]">
           <span className="text-text-primary mb-0.5 block text-xs font-medium">Company workspace</span>
-          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block">
             Join a managed workspace. Connectors and settings will be handled by your company — no individual API keys
             needed.
           </span>
@@ -56,7 +56,7 @@ const WorkspaceCard = () => {
               <IconCheck />
             </button>
           </div>
-          <span className="text-text-tertiary mt-[var(--nope-space-sm)] block text-[11px]">
+          <span className="text-text-tertiary text-xxs mt-[var(--nope-space-sm)] block">
             Contact your company administrator to get a workspace code.
           </span>
         </div>
