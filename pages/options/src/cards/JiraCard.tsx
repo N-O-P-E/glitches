@@ -148,7 +148,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
           </span>
         }>
         {/* Domain & email */}
-        <FormSection columns={2} divided>
+        <FormSection columns={2}>
           <FormField label="Domain" htmlFor="settings-jira-domain">
             <input
               id="settings-jira-domain"

@@ -122,7 +122,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     <section ref={ref}>
       <SettingsCard title="Theme">
         <div className="card-section">
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
+          <span className="text-text-primary mb-0.5 block text-xs font-medium">Theme</span>
+          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
             Switch between dark and light mode, or unlock a branded theme.
           </span>
           <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
@@ -203,8 +204,9 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
           </div>
 
           {/* Branded theme code input */}
-          <div className="border-border border-t pt-[var(--nope-space-lg)]">
-            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
+          <div>
+            <span className="text-text-primary mb-0.5 block text-xs font-medium">Branded themes</span>
+            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
               Unlock a branded theme with an activation code.{' '}
               <a
                 href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
