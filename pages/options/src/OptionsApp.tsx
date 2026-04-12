@@ -357,6 +357,7 @@ export default function OptionsApp() {
   const [recheckingRepos, setRecheckingRepos] = useState<Set<string>>(new Set());
   const [keyCopied, setKeyCopied] = useState(false);
   const [yamlCopied, setYamlCopied] = useState(false);
+  const [promptCopied, setPromptCopied] = useState(false);
   const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
   const [systemPromptOpen, setSystemPromptOpen] = useState(false);
 
@@ -1830,14 +1831,28 @@ export default function OptionsApp() {
                                 className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
                                 style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
                               />
-                              <button
-                                onClick={() => {
-                                  setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-                                  setTimeout(saveAutoFixSettings, 0);
-                                }}
-                                className="text-text-tertiary hover:text-text-secondary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                                Reset to default
-                              </button>
+                              <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-md)]">
+                                <button
+                                  onClick={() => {
+                                    navigator.clipboard.writeText(systemPrompt);
+                                    setPromptCopied(true);
+                                    setTimeout(() => setPromptCopied(false), 2000);
+                                  }}
+                                  className="cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline"
+                                  style={{
+                                    color: promptCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
+                                  }}>
+                                  {promptCopied ? 'Copied!' : 'Copy & paste'}
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+                                    setTimeout(saveAutoFixSettings, 0);
+                                  }}
+                                  className="text-text-tertiary hover:text-text-secondary cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                                  Reset to default
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
