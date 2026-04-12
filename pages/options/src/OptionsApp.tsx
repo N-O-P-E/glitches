@@ -399,10 +399,15 @@ export default function OptionsApp() {
         'unlockedThemes',
       ],
       result => {
-        // Theme
-        if (result.theme === 'light') setBaseTheme('light');
-        if (result.extensionTheme && result.extensionTheme !== 'default') {
-          setActiveBrandTheme(result.extensionTheme as string);
+        // Theme — set state AND apply to document so it persists on load
+        const savedBrand = result.extensionTheme as string | undefined;
+        const savedBase = result.theme as string | undefined;
+        if (savedBrand && savedBrand !== 'default') {
+          setActiveBrandTheme(savedBrand);
+          document.documentElement.setAttribute('data-theme', savedBrand);
+        } else if (savedBase === 'light') {
+          setBaseTheme('light');
+          document.documentElement.setAttribute('data-theme', 'light');
         }
         if (Array.isArray(result.unlockedThemes)) {
           setUnlockedThemes(result.unlockedThemes as Array<{ id: string; label: string }>);
