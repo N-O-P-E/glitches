@@ -312,6 +312,55 @@ const MultiPicker = ({
   );
 };
 
+// ── Reusable accordion row ────────────────────────────────────────────
+
+const AccordionRow = ({
+  title,
+  open,
+  onToggle,
+  badge,
+  children,
+}: {
+  title: string;
+  open: boolean;
+  onToggle: () => void;
+  badge?: React.ReactNode;
+  children: React.ReactNode;
+}) => (
+  <div className="border-border border-t">
+    <button
+      onClick={onToggle}
+      className="group flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left">
+      <div className="flex items-center gap-[var(--nope-space-sm)]">
+        <span className="text-text-primary text-xs font-medium">{title}</span>
+        {badge}
+      </div>
+      <svg
+        width="12"
+        height="12"
+        viewBox="0 0 24 24"
+        fill="none"
+        className="text-text-tertiary group-hover:text-text-primary flex-shrink-0 transition-colors"
+        style={{
+          transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+          transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic), color var(--nope-duration-fast) var(--nope-ease-out-cubic)`,
+        }}>
+        <path
+          d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      </svg>
+    </button>
+    {open && (
+      <div className="border-border border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pt-[var(--nope-space-md)]">
+        {children}
+      </div>
+    )}
+  </div>
+);
+
 // ── Main app ─────────────────────────────────────────────────────────
 
 export default function OptionsApp() {
@@ -1541,7 +1590,7 @@ export default function OptionsApp() {
                 (lastCopiedSnapshot.model !== selectedModel || lastCopiedSnapshot.systemPrompt !== systemPrompt);
 
               return (
-                <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+                <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
                   {/* ── Card header ── */}
                   <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
                     <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
@@ -1790,73 +1839,50 @@ export default function OptionsApp() {
                         )}
                       </div>
 
-                      {/* System Prompt — full-width border-top section at bottom of left column */}
+                      {/* System Prompt — full-width border-top accordion */}
                       {isConnected && (
-                        <div className="border-border border-t">
-                          <button
-                            onClick={() => setSystemPromptOpen(o => !o)}
-                            className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
-                            <span className="text-text-primary text-xs font-medium">System Prompt</span>
-                            <div className="flex items-center gap-[var(--nope-space-sm)]">
-                              {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
-                                <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
-                                  Modified
-                                </span>
-                              )}
-                              <svg
-                                width="12"
-                                height="12"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                className="text-text-tertiary flex-shrink-0"
-                                style={{
-                                  transform: systemPromptOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                                  transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-                                }}>
-                                <path
-                                  d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
-                                  stroke="currentColor"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                />
-                              </svg>
-                            </div>
-                          </button>
-                          {systemPromptOpen && (
-                            <div className="border-border border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)]">
-                              <textarea
-                                value={systemPrompt}
-                                onChange={e => setSystemPrompt(e.target.value)}
-                                onBlur={saveAutoFixSettings}
-                                placeholder="Instructions for Claude when fixing issues..."
-                                className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
-                                style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
-                              />
-                              <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-md)]">
-                                <button
-                                  onClick={() => {
-                                    navigator.clipboard.writeText(systemPrompt);
-                                    setPromptCopied(true);
-                                    setTimeout(() => setPromptCopied(false), 2000);
-                                  }}
-                                  className="cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline"
-                                  style={{
-                                    color: promptCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
-                                  }}>
-                                  {promptCopied ? 'Copied!' : 'Copy & paste'}
-                                </button>
-                                <button
-                                  onClick={() => {
-                                    setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
-                                    setTimeout(saveAutoFixSettings, 0);
-                                  }}
-                                  className="text-text-tertiary hover:text-text-secondary cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
-                                  Reset to default
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </div>
+                        <AccordionRow
+                          title="System Prompt"
+                          open={systemPromptOpen}
+                          onToggle={() => setSystemPromptOpen(o => !o)}
+                          badge={
+                            systemPrompt !== DEFAULT_SYSTEM_PROMPT ? (
+                              <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
+                                Modified
+                              </span>
+                            ) : undefined
+                          }>
+                          <textarea
+                            value={systemPrompt}
+                            onChange={e => setSystemPrompt(e.target.value)}
+                            onBlur={saveAutoFixSettings}
+                            placeholder="Instructions for Claude when fixing issues..."
+                            className="border-border bg-bg-secondary text-text-primary w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
+                            style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
+                          />
+                          <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-md)]">
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(systemPrompt);
+                                setPromptCopied(true);
+                                setTimeout(() => setPromptCopied(false), 2000);
+                              }}
+                              className="cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline"
+                              style={{
+                                color: promptCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
+                              }}>
+                              {promptCopied ? 'Copied!' : 'Copy & paste'}
+                            </button>
+                            <button
+                              onClick={() => {
+                                setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
+                                setTimeout(saveAutoFixSettings, 0);
+                              }}
+                              className="text-text-tertiary hover:text-text-secondary cursor-pointer border-none bg-transparent text-[10px] transition-colors hover:underline">
+                              Reset to default
+                            </button>
+                          </div>
+                        </AccordionRow>
                       )}
                     </div>
 
@@ -2158,62 +2184,41 @@ export default function OptionsApp() {
                         )}
                       </div>
 
-                      {/* How does this work? — full-width border-t section */}
-                      <div className="border-border border-t">
-                        <button
-                          onClick={() => setHowItWorksOpen(o => !o)}
-                          className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
-                          <span className="text-text-primary text-xs font-medium">How does this work?</span>
-                          <svg
-                            width="12"
-                            height="12"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            className="text-text-tertiary flex-shrink-0"
-                            style={{
-                              transform: howItWorksOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                              transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-                            }}>
-                            <path
-                              d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
-                              stroke="currentColor"
-                              strokeWidth="1.5"
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        </button>
-                        {howItWorksOpen && (
-                          <div className="border-border space-y-[var(--nope-space-sm)] border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pt-[var(--nope-space-md)]">
-                            {[
-                              {
-                                step: '1',
-                                text: 'When you create an issue with auto-fix enabled, VIR adds the auto-fix label to the GitHub issue.',
-                              },
-                              {
-                                step: '2',
-                                text: 'The GitHub Actions workflow detects the label and triggers a Claude Code run using your Anthropic API key.',
-                              },
-                              {
-                                step: '3',
-                                text: 'Claude Code reads the issue — screenshot, description, HTML snippet — and creates a fix PR with targeted code changes.',
-                              },
-                              {
-                                step: '4',
-                                text: 'Each fix uses tokens from your Anthropic API key. Sonnet 4.6 is recommended for speed and quality.',
-                              },
-                            ].map(item => (
-                              <div key={item.step} className="flex gap-[var(--nope-space-sm)]">
-                                <span
-                                  className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
-                                  style={{ background: 'var(--nope-accent)', color: '#fff' }}>
-                                  {item.step}
-                                </span>
-                                <span className="text-text-tertiary text-[11px] leading-relaxed">{item.text}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
+                      {/* How does this work? */}
+                      <AccordionRow
+                        title="How does this work?"
+                        open={howItWorksOpen}
+                        onToggle={() => setHowItWorksOpen(o => !o)}>
+                        <div className="space-y-[var(--nope-space-sm)]">
+                          {[
+                            {
+                              step: '1',
+                              text: 'When you create an issue with auto-fix enabled, VIR adds the auto-fix label to the GitHub issue.',
+                            },
+                            {
+                              step: '2',
+                              text: 'The GitHub Actions workflow detects the label and triggers a Claude Code run using your Anthropic API key.',
+                            },
+                            {
+                              step: '3',
+                              text: 'Claude Code reads the issue — screenshot, description, HTML snippet — and creates a fix PR with targeted code changes.',
+                            },
+                            {
+                              step: '4',
+                              text: 'Each fix uses tokens from your Anthropic API key. Sonnet 4.6 is recommended for speed and quality.',
+                            },
+                          ].map(item => (
+                            <div key={item.step} className="flex gap-[var(--nope-space-sm)]">
+                              <span
+                                className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+                                style={{ background: 'var(--nope-accent)', color: '#fff' }}>
+                                {item.step}
+                              </span>
+                              <span className="text-text-secondary text-[11px] leading-relaxed">{item.text}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </AccordionRow>
                     </div>
                   </div>
                 </div>
