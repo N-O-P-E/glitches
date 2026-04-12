@@ -1015,7 +1015,7 @@ export default function OptionsApp() {
                         const el = document.getElementById('github-help');
                         if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
                       }}
-                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-xs hover:underline">
+                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] hover:underline">
                       Need help?
                     </button>
                   )}
@@ -1254,7 +1254,7 @@ export default function OptionsApp() {
                         const el = document.getElementById('jira-help');
                         if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
                       }}
-                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-xs hover:underline">
+                      className="text-text-tertiary mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-[10px] hover:underline">
                       Need help?
                     </button>
                   )}
