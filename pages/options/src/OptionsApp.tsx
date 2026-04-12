@@ -934,6 +934,7 @@ export default function OptionsApp() {
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
+                            background: 'var(--nope-input-bg)',
                           }}>
                           <IconEdit />
                         </button>
@@ -965,6 +966,7 @@ export default function OptionsApp() {
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
+                            background: githubTokenInput.trim() ? undefined : 'var(--nope-input-bg)',
                           }}>
                           {githubTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -1171,6 +1173,7 @@ export default function OptionsApp() {
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
+                            background: 'var(--nope-input-bg)',
                           }}>
                           <IconEdit />
                         </button>
@@ -1202,6 +1205,7 @@ export default function OptionsApp() {
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
+                            background: jiraTokenInput.trim() ? undefined : 'var(--nope-input-bg)',
                           }}>
                           {jiraTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -1451,6 +1455,7 @@ export default function OptionsApp() {
                         height: 32,
                         borderRadius: 'var(--nope-input-radius)',
                         padding: '0 var(--nope-space-lg)',
+                        background: themeCode.trim() ? undefined : 'var(--nope-input-bg)',
                       }}>
                       Activate
                     </button>
@@ -1614,6 +1619,7 @@ export default function OptionsApp() {
                                     padding: 0,
                                     borderRadius: 'var(--nope-input-radius)',
                                     flexShrink: 0,
+                                    background: 'var(--nope-input-bg)',
                                   }}>
                                   <IconEdit />
                                 </button>
@@ -1645,6 +1651,7 @@ export default function OptionsApp() {
                                     padding: 0,
                                     borderRadius: 'var(--nope-input-radius)',
                                     flexShrink: 0,
+                                    background: anthropicApiKey.trim() ? undefined : 'var(--nope-input-bg)',
                                   }}>
                                   {anthropicKeyStatus === 'validating' ? (
                                     <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -2132,6 +2139,7 @@ export default function OptionsApp() {
                       height: 32,
                       borderRadius: 'var(--nope-input-radius)',
                       padding: '0 var(--nope-space-lg)',
+                      background: companyCode.trim() ? undefined : 'var(--nope-input-bg)',
                       fontSize: 'var(--nope-text-xs)',
                     }}>
                     Connect
