@@ -1575,7 +1575,7 @@ export default function OptionsApp() {
                   </div>
 
                   {/* ── Two-column body ── */}
-                  <div className="divide-border grid grid-cols-[1fr_1fr] divide-x">
+                  <div className="grid grid-cols-[1fr_1fr]">
                     {/* LEFT: Configuration */}
                     <div className="flex flex-col">
                       <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
@@ -1837,23 +1837,19 @@ export default function OptionsApp() {
                     </div>
 
                     {/* RIGHT: Repository setup */}
-                    <div
-                      className="p-[var(--nope-card-padding)]"
-                      style={{
-                        opacity: isConnected ? 1 : 0.35,
-                        pointerEvents: isConnected ? 'auto' : 'none',
-                        transition: 'opacity var(--nope-duration-normal) var(--nope-ease-out-cubic)',
-                      }}>
+                    <div className="border-border border-l p-[var(--nope-card-padding)]">
                       <div className="mb-[var(--nope-space-md)]">
-                        <span className="text-text-primary block text-xs font-medium">Repository setup</span>
-                        <span className="text-text-tertiary mt-px block text-[11px]">
+                        <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
+                        <span className="text-text-tertiary block text-[11px]">
                           Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
                         </span>
                       </div>
 
-                      {selectedRepos.length === 0 ? (
-                        <p className="text-text-tertiary text-xs">
-                          Set up the GitHub connector and select repositories to configure Claude Code per repo.
+                      {!isConnected || selectedRepos.length === 0 ? (
+                        <p className="text-text-tertiary text-[11px]">
+                          {!isConnected
+                            ? 'Connect an Anthropic API key first.'
+                            : 'Set up the GitHub connector and select repositories to configure Claude Code per repo.'}
                         </p>
                       ) : (
                         <>
