@@ -38,6 +38,15 @@ export default function SidePanel() {
     });
   }, [view, refreshKey]);
 
+  useEffect(() => {
+    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
+      if (res) setGithubConnected(res.connected);
+    });
+    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
+      if (res) setJiraConnected(res.connected);
+    });
+  }, [view, refreshKey]);
+
   // Listen for messages from content-UI
   useEffect(() => {
     const listener = (message: { type: string; payload?: CaptureCompleteMessage['payload'] }) => {
