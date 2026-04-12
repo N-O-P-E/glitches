@@ -1861,302 +1861,308 @@ export default function OptionsApp() {
                     </div>
 
                     {/* RIGHT: Repository setup */}
-                    <div className="border-border border-l p-[var(--nope-card-padding)]">
-                      <div className="mb-[var(--nope-space-md)]">
-                        <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
-                        <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
-                          Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
-                        </span>
-                      </div>
-
-                      {(!isConnected || selectedRepos.length === 0) && (
-                        <div className="space-y-[var(--nope-space-xs)]">
-                          {[
-                            { done: isConnected, label: 'Anthropic API key' },
-                            { done: selectedRepos.length > 0, label: 'GitHub connector & repositories' },
-                          ]
-                            .filter(item => !item.done)
-                            .map(item => (
-                              <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
-                                {!item.done && (
-                                  <svg
-                                    width="12"
-                                    height="12"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
-                                    <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
-                                  </svg>
-                                )}
-                                <span className="text-text-secondary text-[11px]">{item.label}</span>
-                              </div>
-                            ))}
+                    <div className="border-border flex flex-col border-l">
+                      <div className="p-[var(--nope-card-padding)]">
+                        <div className="mb-[var(--nope-space-md)]">
+                          <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
+                          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
+                            Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
+                          </span>
                         </div>
-                      )}
-                      {isConnected && selectedRepos.length > 0 && (
-                        <>
-                          {/* Copy buttons */}
-                          <div className="mb-[var(--nope-space-sm)] flex gap-[var(--nope-space-sm)]">
+
+                        {(!isConnected || selectedRepos.length === 0) && (
+                          <div className="space-y-[var(--nope-space-xs)]">
                             {[
-                              {
-                                id: 'api-key',
-                                label: keyCopied ? 'Copied!' : 'Copy API key',
-                                copied: keyCopied,
-                                stale: false,
-                                onClick: () => {
-                                  navigator.clipboard.writeText(anthropicApiKey);
-                                  setKeyCopied(true);
-                                  setTimeout(() => setKeyCopied(false), 2000);
-                                },
-                                icon: (
-                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-                                    <path
-                                      d="M15.25 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H8.75M15.25 4.75V6.25C15.25 6.80228 14.8023 7.25 14.25 7.25H9.75C9.19772 7.25 8.75 6.80228 8.75 6.25V4.75M15.25 4.75C15.25 3.64543 14.3546 2.75 13.25 2.75H10.75C9.64543 2.75 8.75 3.64543 8.75 4.75"
-                                      stroke="currentColor"
-                                      strokeWidth="1.5"
-                                      strokeLinecap="square"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                ),
-                              },
-                              {
-                                id: 'yaml',
-                                label: yamlCopied ? 'Copied!' : isYamlStale ? 'Re-copy YAML' : 'Copy YAML',
-                                copied: yamlCopied,
-                                stale: isYamlStale,
-                                onClick: () => {
-                                  const yaml = buildWorkflowYaml(systemPrompt, selectedModel);
-                                  navigator.clipboard.writeText(yaml);
-                                  const snapshot = { model: selectedModel, systemPrompt };
-                                  setLastCopiedSnapshot(snapshot);
-                                  chrome.storage.local.set({ yamlCopiedSnapshot: snapshot });
-                                  setYamlCopied(true);
-                                  setTimeout(() => setYamlCopied(false), 2000);
-                                },
-                                icon: (
-                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-                                    <path
-                                      d="M15.25 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H8.75M15.25 4.75V6.25C15.25 6.80228 14.8023 7.25 14.25 7.25H9.75C9.19772 7.25 8.75 6.80228 8.75 6.25V4.75M15.25 4.75C15.25 3.64543 14.3546 2.75 13.25 2.75H10.75C9.64543 2.75 8.75 3.64543 8.75 4.75"
-                                      stroke="currentColor"
-                                      strokeWidth="1.5"
-                                      strokeLinecap="square"
-                                      strokeLinejoin="round"
-                                    />
-                                  </svg>
-                                ),
-                              },
-                            ].map(btn => (
-                              <button
-                                key={btn.id}
-                                onClick={btn.onClick}
-                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
-                                style={{
-                                  background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
-                                  borderColor: btn.copied
-                                    ? 'var(--nope-accent-green)'
-                                    : btn.stale
-                                      ? 'var(--nope-accent-orange)'
-                                      : 'var(--nope-border)',
-                                  color: btn.copied
-                                    ? 'var(--nope-accent-green)'
-                                    : btn.stale
-                                      ? 'var(--nope-accent-orange)'
-                                      : 'var(--nope-text-primary)',
-                                }}>
-                                {btn.copied ? (
-                                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-                                    <path
-                                      d="M5 13l4 4L19 7"
-                                      stroke="currentColor"
-                                      strokeWidth="2"
-                                      strokeLinecap="round"
-                                    />
-                                  </svg>
-                                ) : (
-                                  btn.icon
-                                )}
-                                {btn.label}
-                              </button>
-                            ))}
+                              { done: isConnected, label: 'Anthropic API key' },
+                              { done: selectedRepos.length > 0, label: 'GitHub connector & repositories' },
+                            ]
+                              .filter(item => !item.done)
+                              .map(item => (
+                                <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
+                                  {!item.done && (
+                                    <svg
+                                      width="12"
+                                      height="12"
+                                      viewBox="0 0 24 24"
+                                      fill="none"
+                                      style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
+                                      <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+                                    </svg>
+                                  )}
+                                  <span className="text-text-secondary text-[11px]">{item.label}</span>
+                                </div>
+                              ))}
                           </div>
-
-                          {/* Repo rows */}
-                          <div className="space-y-[var(--nope-space-sm)]">
-                            {selectedRepos.map(repo => {
-                              const hasOrgPrefix = repo.includes('/');
-                              const hasSecret = repoSecretStatus[repo];
-                              const hasWorkflow = repoWorkflowStatus[repo];
-                              const isCurrent = repoWorkflowCurrentStatus[repo];
-                              const isOutdated = hasWorkflow === true && isCurrent === false;
-                              const isReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
-                              const isChecking = hasOrgPrefix && hasSecret === null && hasWorkflow === null;
-                              const repoShort = repo.split('/')[1] ?? repo;
-
-                              return (
-                                <div
-                                  key={repo}
-                                  className="overflow-hidden rounded-[var(--nope-input-radius)] border"
+                        )}
+                        {isConnected && selectedRepos.length > 0 && (
+                          <>
+                            {/* Copy buttons */}
+                            <div className="mb-[var(--nope-space-sm)] flex gap-[var(--nope-space-sm)]">
+                              {[
+                                {
+                                  id: 'api-key',
+                                  label: keyCopied ? 'Copied!' : 'Copy API key',
+                                  copied: keyCopied,
+                                  stale: false,
+                                  onClick: () => {
+                                    navigator.clipboard.writeText(anthropicApiKey);
+                                    setKeyCopied(true);
+                                    setTimeout(() => setKeyCopied(false), 2000);
+                                  },
+                                  icon: (
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                      <path
+                                        d="M15.25 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H8.75M15.25 4.75V6.25C15.25 6.80228 14.8023 7.25 14.25 7.25H9.75C9.19772 7.25 8.75 6.80228 8.75 6.25V4.75M15.25 4.75C15.25 3.64543 14.3546 2.75 13.25 2.75H10.75C9.64543 2.75 8.75 3.64543 8.75 4.75"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="square"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  ),
+                                },
+                                {
+                                  id: 'yaml',
+                                  label: yamlCopied ? 'Copied!' : isYamlStale ? 'Re-copy YAML' : 'Copy YAML',
+                                  copied: yamlCopied,
+                                  stale: isYamlStale,
+                                  onClick: () => {
+                                    const yaml = buildWorkflowYaml(systemPrompt, selectedModel);
+                                    navigator.clipboard.writeText(yaml);
+                                    const snapshot = { model: selectedModel, systemPrompt };
+                                    setLastCopiedSnapshot(snapshot);
+                                    chrome.storage.local.set({ yamlCopiedSnapshot: snapshot });
+                                    setYamlCopied(true);
+                                    setTimeout(() => setYamlCopied(false), 2000);
+                                  },
+                                  icon: (
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                      <path
+                                        d="M15.25 4.75H17.25C18.3546 4.75 19.25 5.64543 19.25 6.75V19.25C19.25 20.3546 18.3546 21.25 17.25 21.25H6.75C5.64543 21.25 4.75 20.3546 4.75 19.25V6.75C4.75 5.64543 5.64543 4.75 6.75 4.75H8.75M15.25 4.75V6.25C15.25 6.80228 14.8023 7.25 14.25 7.25H9.75C9.19772 7.25 8.75 6.80228 8.75 6.25V4.75M15.25 4.75C15.25 3.64543 14.3546 2.75 13.25 2.75H10.75C9.64543 2.75 8.75 3.64543 8.75 4.75"
+                                        stroke="currentColor"
+                                        strokeWidth="1.5"
+                                        strokeLinecap="square"
+                                        strokeLinejoin="round"
+                                      />
+                                    </svg>
+                                  ),
+                                },
+                              ].map(btn => (
+                                <button
+                                  key={btn.id}
+                                  onClick={btn.onClick}
+                                  className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
                                   style={{
-                                    background: 'var(--nope-bg-secondary)',
-                                    borderColor: isReady
-                                      ? 'var(--nope-border)'
-                                      : isOutdated
+                                    background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
+                                    borderColor: btn.copied
+                                      ? 'var(--nope-accent-green)'
+                                      : btn.stale
                                         ? 'var(--nope-accent-orange)'
                                         : 'var(--nope-border)',
+                                    color: btn.copied
+                                      ? 'var(--nope-accent-green)'
+                                      : btn.stale
+                                        ? 'var(--nope-accent-orange)'
+                                        : 'var(--nope-text-primary)',
                                   }}>
-                                  {/* Repo header row */}
-                                  <div className="flex items-center gap-[var(--nope-space-sm)] px-[var(--nope-space-md)] py-[var(--nope-space-sm)]">
-                                    <StatusDot
-                                      status={isChecking ? 'orange' : isOutdated ? 'orange' : isReady ? 'green' : 'red'}
-                                      size={7}
-                                    />
-                                    <span
-                                      className="min-w-0 flex-1 truncate text-xs font-medium"
-                                      style={{ color: 'var(--nope-text-primary)' }}
-                                      title={repo}>
-                                      {repoShort}
-                                    </span>
-                                    {!hasOrgPrefix && (
+                                  {btn.copied ? (
+                                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
+                                      <path
+                                        d="M5 13l4 4L19 7"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                      />
+                                    </svg>
+                                  ) : (
+                                    btn.icon
+                                  )}
+                                  {btn.label}
+                                </button>
+                              ))}
+                            </div>
+
+                            {/* Repo rows */}
+                            <div className="space-y-[var(--nope-space-sm)]">
+                              {selectedRepos.map(repo => {
+                                const hasOrgPrefix = repo.includes('/');
+                                const hasSecret = repoSecretStatus[repo];
+                                const hasWorkflow = repoWorkflowStatus[repo];
+                                const isCurrent = repoWorkflowCurrentStatus[repo];
+                                const isOutdated = hasWorkflow === true && isCurrent === false;
+                                const isReady = hasSecret === true && hasWorkflow === true && isCurrent !== false;
+                                const isChecking = hasOrgPrefix && hasSecret === null && hasWorkflow === null;
+                                const repoShort = repo.split('/')[1] ?? repo;
+
+                                return (
+                                  <div
+                                    key={repo}
+                                    className="overflow-hidden rounded-[var(--nope-input-radius)] border"
+                                    style={{
+                                      background: 'var(--nope-bg-secondary)',
+                                      borderColor: isReady
+                                        ? 'var(--nope-border)'
+                                        : isOutdated
+                                          ? 'var(--nope-accent-orange)'
+                                          : 'var(--nope-border)',
+                                    }}>
+                                    {/* Repo header row */}
+                                    <div className="flex items-center gap-[var(--nope-space-sm)] px-[var(--nope-space-md)] py-[var(--nope-space-sm)]">
+                                      <StatusDot
+                                        status={
+                                          isChecking ? 'orange' : isOutdated ? 'orange' : isReady ? 'green' : 'red'
+                                        }
+                                        size={7}
+                                      />
                                       <span
-                                        className="text-text-tertiary flex-shrink-0 text-[10px]"
-                                        style={{ color: 'var(--nope-accent-orange)' }}>
-                                        Needs owner/repo format
+                                        className="min-w-0 flex-1 truncate text-xs font-medium"
+                                        style={{ color: 'var(--nope-text-primary)' }}
+                                        title={repo}>
+                                        {repoShort}
                                       </span>
-                                    )}
-                                    {hasOrgPrefix && (
-                                      <button
-                                        onClick={() => !recheckingRepos.has(repo) && recheckRepo(repo)}
-                                        disabled={recheckingRepos.has(repo) || isChecking}
-                                        className="flex-shrink-0 cursor-pointer border-none bg-transparent text-[10px] transition-all disabled:cursor-default"
-                                        style={{
-                                          color:
-                                            recheckingRepos.has(repo) || isChecking
-                                              ? 'var(--nope-text-tertiary)'
-                                              : 'var(--nope-text-tertiary)',
-                                        }}>
-                                        {recheckingRepos.has(repo) || isChecking ? (
-                                          <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
-                                        ) : (
-                                          <span className="hover:text-text-secondary hover:underline">Re-check</span>
-                                        )}
-                                      </button>
+                                      {!hasOrgPrefix && (
+                                        <span
+                                          className="text-text-tertiary flex-shrink-0 text-[10px]"
+                                          style={{ color: 'var(--nope-accent-orange)' }}>
+                                          Needs owner/repo format
+                                        </span>
+                                      )}
+                                      {hasOrgPrefix && (
+                                        <button
+                                          onClick={() => !recheckingRepos.has(repo) && recheckRepo(repo)}
+                                          disabled={recheckingRepos.has(repo) || isChecking}
+                                          className="flex-shrink-0 cursor-pointer border-none bg-transparent text-[10px] transition-all disabled:cursor-default"
+                                          style={{
+                                            color:
+                                              recheckingRepos.has(repo) || isChecking
+                                                ? 'var(--nope-text-tertiary)'
+                                                : 'var(--nope-text-tertiary)',
+                                          }}>
+                                          {recheckingRepos.has(repo) || isChecking ? (
+                                            <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+                                          ) : (
+                                            <span className="hover:text-text-secondary hover:underline">Re-check</span>
+                                          )}
+                                        </button>
+                                      )}
+                                    </div>
+
+                                    {/* Sub-rows — only when not fully ready */}
+                                    {!isChecking && !isReady && (
+                                      <div
+                                        className="border-border space-y-[var(--nope-space-xs)] border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                                        style={{ background: 'var(--nope-bg)' }}>
+                                        {[
+                                          {
+                                            label: 'ANTHROPIC_API_KEY secret',
+                                            done: hasSecret === true,
+                                            href: `https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`,
+                                            outdated: false,
+                                          },
+                                          {
+                                            label: 'Workflow file',
+                                            done: hasWorkflow === true && !isOutdated,
+                                            href: `https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`,
+                                            outdated: isOutdated,
+                                          },
+                                        ].map(item => (
+                                          <div
+                                            key={item.label}
+                                            className="flex items-center gap-[var(--nope-space-sm)]">
+                                            {/* State icon */}
+                                            {item.done ? (
+                                              <svg
+                                                width="12"
+                                                height="12"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                className="flex-shrink-0"
+                                                style={{ color: 'var(--nope-accent-green)' }}>
+                                                <path
+                                                  d="M5.75 12.75L9.25 16.25L18.25 7.75"
+                                                  stroke="currentColor"
+                                                  strokeWidth="2"
+                                                  strokeLinecap="round"
+                                                  strokeLinejoin="round"
+                                                />
+                                              </svg>
+                                            ) : item.outdated ? (
+                                              <svg
+                                                width="12"
+                                                height="12"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                className="flex-shrink-0"
+                                                style={{ color: 'var(--nope-accent-orange)' }}>
+                                                <path
+                                                  d="M12 9.75V13.25M12 16.25V16.26M10.284 4.298L3.19 16.725C2.456 18.016 3.39 19.625 4.906 19.625H19.094C20.61 19.625 21.544 18.016 20.81 16.725L13.716 4.298C12.979 3.002 11.021 3.002 10.284 4.298Z"
+                                                  stroke="currentColor"
+                                                  strokeWidth="1.5"
+                                                  strokeLinecap="round"
+                                                />
+                                              </svg>
+                                            ) : (
+                                              <svg
+                                                width="12"
+                                                height="12"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                className="flex-shrink-0"
+                                                style={{ color: 'var(--nope-text-tertiary)' }}>
+                                                <circle
+                                                  cx="12"
+                                                  cy="12"
+                                                  r="7.25"
+                                                  stroke="currentColor"
+                                                  strokeWidth="1.5"
+                                                />
+                                              </svg>
+                                            )}
+
+                                            {/* Label */}
+                                            <span
+                                              className="min-w-0 flex-1 truncate text-[10px]"
+                                              style={{ color: 'var(--nope-text-secondary)' }}>
+                                              {item.label}
+                                              {item.outdated && (
+                                                <span style={{ color: 'var(--nope-accent-orange)' }}> — outdated</span>
+                                              )}
+                                            </span>
+
+                                            {/* Action */}
+                                            {!item.done && !item.outdated && (
+                                              <a
+                                                href={item.href}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-accent flex-shrink-0 text-[10px] no-underline hover:underline">
+                                                Add →
+                                              </a>
+                                            )}
+                                            {item.outdated && (
+                                              <span
+                                                className="flex-shrink-0 text-[10px]"
+                                                style={{ color: 'var(--nope-accent-orange)' }}>
+                                                Re-copy YAML
+                                              </span>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
                                     )}
                                   </div>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
 
-                                  {/* Sub-rows — only when not fully ready */}
-                                  {!isChecking && !isReady && (
-                                    <div
-                                      className="border-border space-y-[var(--nope-space-xs)] border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
-                                      style={{ background: 'var(--nope-bg)' }}>
-                                      {[
-                                        {
-                                          label: 'ANTHROPIC_API_KEY secret',
-                                          done: hasSecret === true,
-                                          href: `https://github.com/${repo}/settings/secrets/actions/new?secret_name=ANTHROPIC_API_KEY`,
-                                          outdated: false,
-                                        },
-                                        {
-                                          label: 'Workflow file',
-                                          done: hasWorkflow === true && !isOutdated,
-                                          href: `https://github.com/${repo}/new/main?filename=.github/workflows/visual-issue-claude-fix.yml`,
-                                          outdated: isOutdated,
-                                        },
-                                      ].map(item => (
-                                        <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
-                                          {/* State icon */}
-                                          {item.done ? (
-                                            <svg
-                                              width="12"
-                                              height="12"
-                                              viewBox="0 0 24 24"
-                                              fill="none"
-                                              className="flex-shrink-0"
-                                              style={{ color: 'var(--nope-accent-green)' }}>
-                                              <path
-                                                d="M5.75 12.75L9.25 16.25L18.25 7.75"
-                                                stroke="currentColor"
-                                                strokeWidth="2"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                              />
-                                            </svg>
-                                          ) : item.outdated ? (
-                                            <svg
-                                              width="12"
-                                              height="12"
-                                              viewBox="0 0 24 24"
-                                              fill="none"
-                                              className="flex-shrink-0"
-                                              style={{ color: 'var(--nope-accent-orange)' }}>
-                                              <path
-                                                d="M12 9.75V13.25M12 16.25V16.26M10.284 4.298L3.19 16.725C2.456 18.016 3.39 19.625 4.906 19.625H19.094C20.61 19.625 21.544 18.016 20.81 16.725L13.716 4.298C12.979 3.002 11.021 3.002 10.284 4.298Z"
-                                                stroke="currentColor"
-                                                strokeWidth="1.5"
-                                                strokeLinecap="round"
-                                              />
-                                            </svg>
-                                          ) : (
-                                            <svg
-                                              width="12"
-                                              height="12"
-                                              viewBox="0 0 24 24"
-                                              fill="none"
-                                              className="flex-shrink-0"
-                                              style={{ color: 'var(--nope-text-tertiary)' }}>
-                                              <circle
-                                                cx="12"
-                                                cy="12"
-                                                r="7.25"
-                                                stroke="currentColor"
-                                                strokeWidth="1.5"
-                                              />
-                                            </svg>
-                                          )}
-
-                                          {/* Label */}
-                                          <span
-                                            className="min-w-0 flex-1 truncate text-[10px]"
-                                            style={{ color: 'var(--nope-text-secondary)' }}>
-                                            {item.label}
-                                            {item.outdated && (
-                                              <span style={{ color: 'var(--nope-accent-orange)' }}> — outdated</span>
-                                            )}
-                                          </span>
-
-                                          {/* Action */}
-                                          {!item.done && !item.outdated && (
-                                            <a
-                                              href={item.href}
-                                              target="_blank"
-                                              rel="noopener noreferrer"
-                                              className="text-accent flex-shrink-0 text-[10px] no-underline hover:underline">
-                                              Add →
-                                            </a>
-                                          )}
-                                          {item.outdated && (
-                                            <span
-                                              className="flex-shrink-0 text-[10px]"
-                                              style={{ color: 'var(--nope-accent-orange)' }}>
-                                              Re-copy YAML
-                                            </span>
-                                          )}
-                                        </div>
-                                      ))}
-                                    </div>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
-
-                      {/* How does this work? */}
-                      <div className="border-border mt-[var(--nope-space-md)] border-t">
+                      {/* How does this work? — full-width border-t section */}
+                      <div className="border-border border-t">
                         <button
                           onClick={() => setHowItWorksOpen(o => !o)}
-                          className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent px-0 py-[var(--nope-space-md)] text-left">
+                          className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
                           <span className="text-text-primary text-xs font-medium">How does this work?</span>
                           <svg
                             width="12"
@@ -2177,7 +2183,7 @@ export default function OptionsApp() {
                           </svg>
                         </button>
                         {howItWorksOpen && (
-                          <div className="space-y-[var(--nope-space-sm)] pb-[var(--nope-space-md)]">
+                          <div className="border-border space-y-[var(--nope-space-sm)] border-t px-[var(--nope-card-padding)] pb-[var(--nope-card-padding)] pt-[var(--nope-space-md)]">
                             {[
                               {
                                 step: '1',
