@@ -1883,6 +1883,7 @@ export default function OptionsApp() {
                           <div className="mb-[var(--nope-space-sm)] flex gap-[var(--nope-space-sm)]">
                             {[
                               {
+                                id: 'api-key',
                                 label: keyCopied ? 'Copied!' : 'Copy API key',
                                 copied: keyCopied,
                                 stale: false,
@@ -1904,6 +1905,7 @@ export default function OptionsApp() {
                                 ),
                               },
                               {
+                                id: 'yaml',
                                 label: yamlCopied ? 'Copied!' : isYamlStale ? 'Re-copy YAML' : 'Copy YAML',
                                 copied: yamlCopied,
                                 stale: isYamlStale,
@@ -1930,9 +1932,9 @@ export default function OptionsApp() {
                               },
                             ].map(btn => (
                               <button
-                                key={btn.label}
+                                key={btn.id}
                                 onClick={btn.onClick}
-                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
+                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
                                 style={{
                                   background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
                                   borderColor: btn.copied
