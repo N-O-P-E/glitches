@@ -9,9 +9,14 @@ const manifest = {
   name: 'Visual Issue Reporter by Studio N.O.P.E.',
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
+  key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzDVpBU1BjQY0GJeldZkGGhoRsGih5JARtqruRffTqLX0vPQdAGpWmAoxK9UTikqgmGlLt9mrQbsJkmXzH2I54TksT8+ZQHuqGcTrRB1IuYTcBCahtNHvgShk7+tN4cVD4B6iOs7X1EvKSXpPqS5LZhK85GKcZgWDv2vtoDZwUT6JjIsebuQsO4+uVIrs7gm78WuV5oQk/aHNbeiVkiXoxBqAKcVBGI0KZZXFfrPEymIub9ZfzsgfMiEUEIKV8ykja3tgBjabbRwvJHa4neYOpRmSXiU/4exsVaMV124ICQ6FTmIE33XtEdU9HdfIygiaGMQY30/hgClC2nFBNKTksQIDAQAB',
   host_permissions: ['<all_urls>'],
-  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest'],
+  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest', 'identity'],
   optional_permissions: ['cookies'],
+  oauth2: {
+    client_id: '118446364649-46ac137v9g9v7d53ufenhlmhgjaqqmrs.apps.googleusercontent.com',
+    scopes: ['openid', 'email', 'profile'],
+  },
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",
   },
@@ -52,6 +57,8 @@ const manifest = {
 } as ManifestType & {
   side_panel: { default_path: string };
   content_security_policy: { extension_pages: string };
+  key: string;
+  oauth2: { client_id: string; scopes: string[] };
 };
 
 export default manifest;
