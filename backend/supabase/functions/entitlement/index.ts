@@ -29,6 +29,29 @@ Deno.serve(async req => {
   const supa = serviceClient();
   await supa.from('accounts').upsert({ email: identity.email, last_seen_at: new Date().toISOString() });
 
+  // Register this device (idempotent) with 3-device cap
+  const userAgent = req.headers.get('user-agent') ?? 'unknown';
+  const label = parseLabel(userAgent);
+  const { data: existing } = await supa.from('devices').select('id').eq('id', body.deviceId).maybeSingle();
+
+  if (existing) {
+    await supa.from('devices').update({ last_seen_at: new Date().toISOString() }).eq('id', body.deviceId);
+  } else {
+    const { count } = await supa
+      .from('devices')
+      .select('*', { count: 'exact', head: true })
+      .eq('account_email', identity.email);
+    if ((count ?? 0) >= 3) {
+      const { data: list } = await supa
+        .from('devices')
+        .select('id, label, last_seen_at')
+        .eq('account_email', identity.email)
+        .order('last_seen_at', { ascending: true });
+      return json({ error: 'device_limit_exceeded', devices: list ?? [] }, 403);
+    }
+    await supa.from('devices').insert({ id: body.deviceId, account_email: identity.email, label });
+  }
+
   const claims: EntitlementClaims = {
     email: identity.email,
     status: 'none', // Task 16 replaces this with subscription-aware status
@@ -42,6 +65,11 @@ Deno.serve(async req => {
 
   return json({ token, claims, expiresIn: TOKEN_TTL_SECONDS });
 });
+
+function parseLabel(ua: string): string {
+  const os = /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown';
+  return `Chrome on ${os}`;
+}
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
