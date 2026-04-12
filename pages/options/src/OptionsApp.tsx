@@ -895,7 +895,7 @@ export default function OptionsApp() {
               {/* Token row */}
               <div className="p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
-                <span className="text-text-tertiary mb-1.5 block text-[11px]">
+                <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
                   Used to create issues and upload screenshots.{' '}
                   <a
                     href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
@@ -1059,7 +1059,7 @@ export default function OptionsApp() {
               {/* Repositories */}
               {githubConnected && (
                 <div className="border-border border-t p-[var(--nope-card-padding)]">
-                  <span className="text-text-secondary mb-1.5 block text-xs">Repositories</span>
+                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Repositories</span>
                   <MultiPicker
                     items={allRepos}
                     selected={selectedRepos}
@@ -1094,7 +1094,7 @@ export default function OptionsApp() {
               {/* Domain & email — always visible and editable */}
               <div className="border-border grid grid-cols-2 gap-[var(--nope-space-md)] border-b p-[var(--nope-card-padding)]">
                 <div>
-                  <label htmlFor="settings-jira-domain" className="text-text-secondary mb-1 block text-xs">
+                  <label htmlFor="settings-jira-domain" className="text-text-primary mb-0.5 block text-xs font-medium">
                     Domain
                   </label>
                   <input
@@ -1116,7 +1116,7 @@ export default function OptionsApp() {
                   />
                 </div>
                 <div>
-                  <label htmlFor="settings-jira-email" className="text-text-secondary mb-1 block text-xs">
+                  <label htmlFor="settings-jira-email" className="text-text-primary mb-0.5 block text-xs font-medium">
                     Email
                   </label>
                   <input
@@ -1136,7 +1136,7 @@ export default function OptionsApp() {
               {/* Token row */}
               <div className="p-[var(--nope-card-padding)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">API Token</span>
-                <span className="text-text-tertiary mb-1.5 block text-[11px]">
+                <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
                   Used to create and manage Jira tickets.{' '}
                   <a
                     href="https://id.atlassian.com/manage/api-tokens"
@@ -1294,7 +1294,7 @@ export default function OptionsApp() {
               {/* Projects */}
               {jiraConnected && (
                 <div className="border-border border-t p-[var(--nope-card-padding)]">
-                  <span className="text-text-secondary mb-1.5 block text-xs">Projects</span>
+                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Projects</span>
                   <MultiPicker
                     items={allJiraProjects.map(p => p.key)}
                     selected={selectedJiraProjects}
@@ -1317,7 +1317,7 @@ export default function OptionsApp() {
                 <span className="text-text-primary text-sm font-medium">Theme</span>
               </div>
               <div className="p-[var(--nope-card-padding)]">
-                <span className="text-text-secondary mb-[var(--nope-space-md)] block text-xs">
+                <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-[11px] leading-relaxed">
                   Switch between dark and light mode, or unlock a branded theme.
                 </span>
                 <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
@@ -1432,7 +1432,7 @@ export default function OptionsApp() {
 
                 {/* Branded theme code input */}
                 <div className="border-border border-t pt-[var(--nope-space-lg)]">
-                  <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">
+                  <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-[11px] leading-relaxed">
                     Unlock a branded theme with an activation code.{' '}
                     <a
                       href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
@@ -1716,7 +1716,7 @@ export default function OptionsApp() {
                         {/* Model — only when connected */}
                         {isConnected && (
                           <div>
-                            <span className="text-text-secondary mb-[var(--nope-space-sm)] block text-xs">Model</span>
+                            <span className="text-text-primary mb-0.5 block text-xs font-medium">Model</span>
                             <div className="grid grid-cols-2 gap-[var(--nope-space-sm)]">
                               {MODELS.map(m => {
                                 const active = selectedModel === m.id;
@@ -1794,7 +1794,7 @@ export default function OptionsApp() {
                           <button
                             onClick={() => setSystemPromptOpen(o => !o)}
                             className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left transition-colors hover:bg-[var(--nope-bg-secondary)]">
-                            <span className="text-text-secondary text-xs">System Prompt</span>
+                            <span className="text-text-primary text-xs font-medium">System Prompt</span>
                             <div className="flex items-center gap-[var(--nope-space-sm)]">
                               {systemPrompt !== DEFAULT_SYSTEM_PROMPT && (
                                 <span className="text-[10px]" style={{ color: 'var(--nope-accent-orange)' }}>
@@ -1848,7 +1848,7 @@ export default function OptionsApp() {
                     <div className="border-border border-l p-[var(--nope-card-padding)]">
                       <div className="mb-[var(--nope-space-md)]">
                         <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
-                        <span className="text-text-tertiary block text-[11px]">
+                        <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px] leading-relaxed">
                           Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
                         </span>
                       </div>
