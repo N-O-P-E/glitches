@@ -1454,16 +1454,19 @@ export default function OptionsApp() {
                     <button
                       onClick={handleActivateThemeCode}
                       disabled={!themeCode.trim()}
-                      className={`flex cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed`}
+                      title="Activate"
+                      className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
                       style={{
                         height: 32,
+                        width: 32,
+                        padding: 0,
+                        flexShrink: 0,
                         borderRadius: 'var(--nope-input-radius)',
-                        padding: '0 var(--nope-space-lg)',
                         background: themeCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
                         border: themeCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                        color: themeCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-secondary)',
+                        color: themeCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                       }}>
-                      Activate
+                      <IconCheck />
                     </button>
                   </div>
                   {themeCodeStatus === 'error' && (
@@ -2158,17 +2161,19 @@ export default function OptionsApp() {
                   <button
                     onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
                     disabled={!companyCode.trim()}
-                    className={`flex cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed`}
+                    title="Connect"
+                    className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
                     style={{
                       height: 32,
+                      width: 32,
+                      padding: 0,
+                      flexShrink: 0,
                       borderRadius: 'var(--nope-input-radius)',
-                      padding: '0 var(--nope-space-lg)',
                       background: companyCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
                       border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                      color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-secondary)',
-                      fontSize: 'var(--nope-text-xs)',
+                      color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                     }}>
-                    Connect
+                    <IconCheck />
                   </button>
                 </div>
                 <span className="text-text-tertiary mt-[var(--nope-space-sm)] block text-[11px]">
