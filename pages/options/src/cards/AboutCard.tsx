@@ -7,7 +7,9 @@ interface AboutCardProps {
 
 const AboutCard = forwardRef<HTMLElement, AboutCardProps>(({ className, version }, ref) => (
   <section ref={ref} className={className}>
-    <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+    <div
+      className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
+      style={{ background: 'var(--nope-bg-secondary)' }}>
       <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
         <span className="text-text-primary text-sm font-medium">Visual Issue Reporter</span>
         <div className="flex items-center gap-[var(--nope-space-md)]">

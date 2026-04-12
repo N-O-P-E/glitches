@@ -1,5 +1,5 @@
 import { MultiPicker } from '../components/MultiPicker';
-import { FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
+import { AccordionRow, FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
@@ -20,6 +20,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
   const [allRepos, setAllRepos] = useState<string[]>([]);
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
   const [reposLoading, setReposLoading] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Load from storage
   useEffect(() => {
@@ -255,46 +256,36 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
                   <span className="text-accent-red text-xs">{githubTokenError}</span>
                 </div>
               )}
-              {!githubConnected && (
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('github-help');
-                    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                  }}
-                  className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
-                  Need help?
-                </button>
-              )}
-              <div
-                id="github-help"
-                className="text-text-tertiary text-xxs mt-[var(--nope-space-md)] space-y-1.5"
-                style={{ display: 'none' }}>
-                <ol className="list-inside list-decimal space-y-1">
-                  <li>
-                    Open{' '}
-                    <a
-                      href="https://github.com/settings/tokens"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-text-primary underline underline-offset-2">
-                      github.com/settings/tokens
-                    </a>
-                  </li>
-                  <li>
-                    Click <span className={inlineCode}>Generate new token</span> &rarr;{' '}
-                    <span className={inlineCode}>Classic</span>
-                  </li>
-                  <li>
-                    Select the <span className={inlineCode}>repo</span> scope
-                  </li>
-                  <li>
-                    Copy the token starting with <span className={inlineCode}>ghp_</span>
-                  </li>
-                </ol>
-              </div>
             </div>
           </FormField>
         </div>
+
+        {!githubConnected && (
+          <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(o => !o)}>
+            <ol className="text-text-tertiary text-xxs list-inside list-decimal space-y-1">
+              <li>
+                Open{' '}
+                <a
+                  href="https://github.com/settings/tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text-primary underline underline-offset-2">
+                  github.com/settings/tokens
+                </a>
+              </li>
+              <li>
+                Click <span className={inlineCode}>Generate new token</span> &rarr;{' '}
+                <span className={inlineCode}>Classic</span>
+              </li>
+              <li>
+                Select the <span className={inlineCode}>repo</span> scope
+              </li>
+              <li>
+                Copy the token starting with <span className={inlineCode}>ghp_</span>
+              </li>
+            </ol>
+          </AccordionRow>
+        )}
 
         {/* Repositories */}
         {githubConnected && (

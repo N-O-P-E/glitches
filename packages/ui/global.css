@@ -127,7 +127,7 @@ code {
   background: var(--nope-bg-tertiary);
   padding: 2px 6px;
   border-radius: var(--nope-radius-sm);
-  font-size: var(--nope-text-xs);
+  font-size: inherit;
   color: var(--nope-text-secondary);
   font-family: var(--nope-font-mono);
 }
@@ -180,7 +180,7 @@ code {
   align-items: center;
   gap: var(--nope-card-gap);
   padding: var(--nope-card-padding);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--nope-border);
 }
 
 .card-header-title {
@@ -256,7 +256,7 @@ code {
   align-items: center;
   gap: var(--nope-card-gap);
   padding: var(--nope-card-padding);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--nope-border);
 }
 
 .card-header-title {

@@ -1,5 +1,5 @@
 import { MultiPicker } from '../components/MultiPicker';
-import { FormField, FormSection, Icon, SettingsCard, StatusDot } from '@extension/ui';
+import { AccordionRow, FormField, FormSection, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
@@ -18,6 +18,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
   const [allJiraProjects, setAllJiraProjects] = useState<Array<{ key: string; name: string }>>([]);
   const [selectedJiraProjects, setSelectedJiraProjects] = useState<string[]>([]);
   const [jiraProjectsLoading, setJiraProjectsLoading] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Load from storage
   useEffect(() => {
@@ -296,40 +297,30 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                   <span className="text-accent-red text-xs">{jiraTokenError}</span>
                 </div>
               )}
-              {!jiraConnected && (
-                <button
-                  onClick={() => {
-                    const el = document.getElementById('jira-help');
-                    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                  }}
-                  className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
-                  Need help?
-                </button>
-              )}
-              <div
-                id="jira-help"
-                className="text-text-tertiary text-xxs mt-[var(--nope-space-md)] space-y-1.5"
-                style={{ display: 'none' }}>
-                <ol className="list-inside list-decimal space-y-1">
-                  <li>
-                    Open{' '}
-                    <a
-                      href="https://id.atlassian.com/manage/api-tokens"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-text-primary underline underline-offset-2">
-                      id.atlassian.com/manage/api-tokens
-                    </a>
-                  </li>
-                  <li>
-                    Click <span className={inlineCode}>Create API token</span>
-                  </li>
-                  <li>Copy the generated token</li>
-                </ol>
-              </div>
             </div>
           </FormField>
         </div>
+
+        {!jiraConnected && (
+          <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(o => !o)}>
+            <ol className="text-text-tertiary text-xxs list-inside list-decimal space-y-1">
+              <li>
+                Open{' '}
+                <a
+                  href="https://id.atlassian.com/manage/api-tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-text-primary underline underline-offset-2">
+                  id.atlassian.com/manage/api-tokens
+                </a>
+              </li>
+              <li>
+                Click <span className={inlineCode}>Create API token</span>
+              </li>
+              <li>Copy the generated token</li>
+            </ol>
+          </AccordionRow>
+        )}
 
         {/* Projects */}
         {jiraConnected && (

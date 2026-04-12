@@ -15,11 +15,8 @@ export const SettingsCard = ({ title, status, statusLabel, headerRight, children
   <div
     className={`rounded-card w-full overflow-hidden border${className ? ` ${className}` : ''}`}
     style={{
-      background: 'rgba(255, 255, 255, 0.03)',
-      backdropFilter: 'blur(80px) saturate(1.8)',
-      WebkitBackdropFilter: 'blur(80px) saturate(1.8)',
-      borderColor: 'rgba(255, 255, 255, 0.07)',
-      boxShadow: '0 4px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
+      background: 'var(--nope-bg-secondary)',
+      borderColor: 'var(--nope-border)',
     }}>
     <div className="card-header">
       {status && <StatusDot status={status} />}

@@ -327,7 +327,9 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
 
   return (
     <section ref={ref} className={className} style={style}>
-      <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
+      <div
+        className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
+        style={{ background: 'var(--nope-bg-secondary)' }}>
         {/* Card header */}
         <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
           <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
