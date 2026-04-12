@@ -279,3 +279,11 @@ code {
 
 .card-section { padding: var(--nope-card-padding); }
 .card-section--divided { border-top: 1px solid var(--nope-border); }
+
+/* ─── Card section corner clipping ───
+   Since SettingsCard has no overflow-hidden (to allow dropdowns),
+   first/last sections must clip to match the card's border-radius */
+
+.card-section:first-child { border-radius: var(--nope-radius-2xl) var(--nope-radius-2xl) 0 0; }
+.card-section:last-child  { border-radius: 0 0 var(--nope-radius-2xl) var(--nope-radius-2xl); }
+.card-section:only-child  { border-radius: var(--nope-radius-2xl); }
