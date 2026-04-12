@@ -279,3 +279,31 @@ code {
 
 .card-section { padding: var(--nope-card-padding); }
 .card-section--divided { border-top: 1px solid var(--nope-border); }
+
+/* ─── Select — extends .input with chevron arrow ─── */
+.select {
+  height: var(--nope-input-height);
+  padding: 0 var(--nope-input-padding-x);
+  background: var(--nope-input-bg);
+  border: 1px solid var(--nope-input-border);
+  border-radius: var(--nope-input-radius);
+  font-size: var(--nope-input-font-size);
+  font-family: var(--nope-font-sans);
+  color: var(--nope-input-color);
+  outline: none;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--nope-space-md) center;
+  background-size: 10px 10px;
+  padding-right: 28px;
+  transition: border-color var(--nope-duration-fast) var(--nope-ease-out-cubic);
+}
+.select:focus { border-color: var(--nope-input-border-focus); }
+.select:disabled { opacity: .5; cursor: not-allowed; }
+
+[data-theme="light"] .select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23a3a3a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}

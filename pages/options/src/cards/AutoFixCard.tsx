@@ -502,16 +502,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                       setSelectedModel(e.target.value);
                       setTimeout(saveAutoFixSettings, 0);
                     }}
-                    className="input w-full cursor-pointer"
-                    style={{
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                      backgroundRepeat: 'no-repeat',
-                      backgroundPosition: 'right var(--nope-space-md) center',
-                      backgroundSize: '10px 10px',
-                      paddingRight: 28,
-                    }}>
+                    className="select w-full">
                     {MODELS.map(m => (
                       <option key={m.id} value={m.id} style={{ background: 'var(--nope-bg-secondary)' }}>
                         {m.label} — {m.desc}
