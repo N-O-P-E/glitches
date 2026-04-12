@@ -501,66 +501,31 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
               {isConnected && (
                 <div>
                   <span className="text-text-primary mb-0.5 block text-xs font-medium">Model</span>
-                  <div className="grid grid-cols-2 gap-[var(--nope-space-sm)]">
-                    {MODELS.map(m => {
-                      const active = selectedModel === m.id;
-                      return (
-                        <button
-                          key={m.id}
-                          onClick={() => {
-                            setSelectedModel(m.id);
-                            setTimeout(saveAutoFixSettings, 0);
-                          }}
-                          className="relative cursor-pointer overflow-hidden rounded-[var(--nope-radius-xl)] text-center"
-                          style={{
-                            background: 'var(--nope-bg)',
-                            border: `1px solid ${active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)'}`,
-                            boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
-                            padding: 'var(--nope-space-xl) var(--nope-space-md)',
-                            transition: `border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
-                          }}>
-                          {active && (
-                            <div
-                              className="pointer-events-none absolute inset-0"
-                              style={{
-                                background:
-                                  'radial-gradient(circle at 50% 30%, rgba(91,108,247,0.12) 0%, transparent 70%)',
-                              }}
-                            />
-                          )}
-                          <div
-                            className="absolute flex h-5 w-5 items-center justify-center rounded-full"
-                            style={{
-                              right: 'var(--nope-card-checkbox-inset)',
-                              top: 'var(--nope-card-checkbox-inset)',
-                              background: active ? 'var(--nope-accent)' : 'transparent',
-                              border: active ? 'none' : '1px solid var(--nope-accent-15)',
-                              boxShadow: active ? '0 0 10px var(--nope-accent-50)' : 'none',
-                              transition: `all var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
-                            }}>
-                            {active && (
-                              <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
-                                <path
-                                  d="M4.75 12.75L10 18.25L19.25 5.75"
-                                  stroke="white"
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                />
-                              </svg>
-                            )}
-                          </div>
-                          <div
-                            className="relative z-[1] text-xs font-medium"
-                            style={{
-                              color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                            }}>
-                            {m.label.replace('Claude ', '')}
-                          </div>
-                          <div className="text-text-tertiary text-xxs relative z-[1] mt-0.5">{m.desc}</div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block">
+                    Override per-repo via the <span className="code-inline">CLAUDE_MODEL</span> variable.
+                  </span>
+                  <select
+                    value={selectedModel}
+                    onChange={e => {
+                      setSelectedModel(e.target.value);
+                      setTimeout(saveAutoFixSettings, 0);
+                    }}
+                    className="input w-full cursor-pointer"
+                    style={{
+                      appearance: 'none',
+                      WebkitAppearance: 'none',
+                      backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23666' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
+                      backgroundRepeat: 'no-repeat',
+                      backgroundPosition: 'right var(--nope-space-md) center',
+                      backgroundSize: '10px 10px',
+                      paddingRight: 28,
+                    }}>
+                    {MODELS.map(m => (
+                      <option key={m.id} value={m.id} style={{ background: 'var(--nope-bg-secondary)' }}>
+                        {m.label} — {m.desc}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
             </div>
