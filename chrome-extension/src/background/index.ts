@@ -1,9 +1,21 @@
 import 'webextension-polyfill';
+import {
+  handleValidateJiraLicense,
+  handleValidateJiraToken,
+  handleRemoveJiraToken,
+  handleCheckJiraStatus,
+  handleFetchJiraProjects,
+  handleFetchJiraEpics,
+  handleFetchJiraIssueTypes,
+  handleFetchJiraAssignees,
+  handleFetchJiraPriorities,
+  handleCreateJiraEpic,
+  handleCreateJiraIssue,
+} from './jira.js';
 import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
   CreateIssueMessage,
-  ExtensionMessage,
   FetchAssigneesMessage,
   FetchAssigneesResponse,
   FetchLabelsMessage,
@@ -101,11 +113,19 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
+// Open onboarding page on fresh install
+chrome.runtime.onInstalled.addListener(details => {
+  if (details.reason === 'install') {
+    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
+  }
+});
+
 // Set uninstall feedback URL
 chrome.runtime.setUninstallURL('https://visual-issue-reporter.studionope.nl/uninstall-feedback');
 
 chrome.runtime.onMessage.addListener(
-  (message: ExtensionMessage, sender, sendResponse: (response: MessageResponse | FetchPageIssuesResponse) => void) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  (message: { type: string; payload?: any }, sender, sendResponse: (response: any) => void) => {
     // Only accept messages from our own extension
     if (sender.id !== chrome.runtime.id) return false;
 
@@ -118,15 +138,15 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'FETCH_PAGE_ISSUES') {
-      handleFetchPageIssues(message, sendResponse as (response: FetchPageIssuesResponse) => void);
+      handleFetchPageIssues(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_LABELS') {
-      handleFetchLabels(message, sendResponse as (response: FetchLabelsResponse) => void);
+      handleFetchLabels(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_ASSIGNEES') {
-      handleFetchAssignees(message, sendResponse as (response: FetchAssigneesResponse) => void);
+      handleFetchAssignees(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_BRANCHES') {
@@ -134,11 +154,11 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'FETCH_REPOS') {
-      handleFetchRepos(sendResponse as (response: FetchReposResponse) => void);
+      handleFetchRepos(sendResponse);
       return true;
     }
     if (message.type === 'VALIDATE_TOKEN') {
-      handleValidateToken(message, sendResponse as (response: ValidateTokenResponse) => void);
+      handleValidateToken(message, sendResponse);
       return true;
     }
     if (message.type === 'REMOVE_TOKEN') {
@@ -146,7 +166,7 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'CHECK_TOKEN_STATUS') {
-      handleCheckTokenStatus(sendResponse as (response: CheckTokenStatusResponse) => void);
+      handleCheckTokenStatus(sendResponse);
       return true;
     }
     if (message.type === 'REQUEST_CAPTURE') {
@@ -184,6 +204,50 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'UPLOAD_VIDEO_ATTACHMENT') {
       handleUploadVideoAttachment(message as unknown as UploadVideoAttachmentMessage, sendResponse);
+      return true;
+    }
+    if (message.type === 'VALIDATE_JIRA_LICENSE') {
+      handleValidateJiraLicense(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'VALIDATE_JIRA_TOKEN') {
+      handleValidateJiraToken(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'REMOVE_JIRA_TOKEN') {
+      handleRemoveJiraToken(sendResponse);
+      return true;
+    }
+    if (message.type === 'CHECK_JIRA_STATUS') {
+      handleCheckJiraStatus(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_PROJECTS') {
+      handleFetchJiraProjects(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_EPICS') {
+      handleFetchJiraEpics(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_ISSUE_TYPES') {
+      handleFetchJiraIssueTypes(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_ASSIGNEES') {
+      handleFetchJiraAssignees(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_PRIORITIES') {
+      handleFetchJiraPriorities(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'CREATE_JIRA_EPIC') {
+      handleCreateJiraEpic(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'CREATE_JIRA_ISSUE') {
+      handleCreateJiraIssue(message, sendResponse);
       return true;
     }
     return false;

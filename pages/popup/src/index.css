@@ -1,0 +1,13 @@
+@import '@extension/ui/global.css';
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--nope-bg);
+}
+
+body {
+  width: 340px;
+  min-height: fit-content;
+}

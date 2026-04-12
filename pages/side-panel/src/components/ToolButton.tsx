@@ -9,7 +9,7 @@ interface ToolButtonProps {
 }
 
 const SelectIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
       d="M5.7 3.75V3.75C4.62304 3.75 3.75 4.62305 3.75 5.7V5.75M18.25 3.75V3.75C19.3546 3.75 20.25 4.64543 20.25 5.75V5.75M3.75 18.25V18.3C3.75 19.377 4.62304 20.25 5.7 20.25V20.25M18.25 20.25V20.25C19.3546 20.25 20.25 19.3546 20.25 18.25V18.25M10.25 3.75H13.75M20.25 10.25V13.75M13.75 20.25H10.25M3.75 13.75V10.25"
       stroke="currentColor"
@@ -21,7 +21,7 @@ const SelectIcon = () => (
 );
 
 const PencilIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
       d="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 17.1086 6.89137 21.25 12 21.25C17.1086 21.25 21.25 17.1086 21.25 12C21.25 4.29167 9.94444 5.31944 8.40278 9.94444"
       stroke="currentColor"
@@ -33,7 +33,7 @@ const PencilIcon = () => (
 );
 
 const InspectIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <path
       d="M3.75 4.75C3.75 4.19772 4.19772 3.75 4.75 3.75H7.25C7.80228 3.75 8.25 4.19772 8.25 4.75V7.25C8.25 7.80228 7.80228 8.25 7.25 8.25H4.75C4.19772 8.25 3.75 7.80228 3.75 7.25V4.75Z"
       stroke="currentColor"
@@ -70,7 +70,7 @@ const InspectIcon = () => (
 );
 
 const RecordIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
     <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.5" />
     <circle cx="12" cy="12" r="4" fill="currentColor" />
   </svg>
@@ -94,31 +94,42 @@ export default function ToolButton({ icon, label, active, disabled, onClick }: T
         alignItems: 'center',
         justifyContent: 'center',
         gap: 8,
-        padding: '12px 8px',
-        borderRadius: 10,
-        border: `1px solid ${disabled ? 'var(--border-subtle)' : active ? 'var(--tool-border-hover)' : hovered ? 'var(--tool-border-hover)' : 'var(--tool-border)'}`,
+        padding: '14px 8px',
+        borderRadius: 16,
+        border: `1px solid ${
+          disabled
+            ? 'var(--border-subtle)'
+            : active
+              ? 'var(--tool-border-hover)'
+              : hovered
+                ? 'var(--tool-border-hover)'
+                : 'var(--tool-border)'
+        }`,
         background: disabled
-          ? 'transparent'
+          ? 'var(--bg-secondary)'
           : active
             ? 'var(--tool-bg-active)'
             : hovered
-              ? 'var(--tool-bg-hover)'
-              : 'transparent',
-        color: disabled ? 'var(--text-muted)' : 'var(--text-primary)',
+              ? 'var(--bg-hover)'
+              : 'var(--bg-secondary)',
+        color: disabled ? 'var(--text-muted)' : 'var(--text-secondary)',
         fontFamily: 'var(--font-body)',
         fontSize: 13,
-        minWidth: 0,
         fontWeight: 500,
+        letterSpacing: '-0.01em',
+        minWidth: 0,
         cursor: disabled ? 'not-allowed' : 'pointer',
-        boxShadow: active
-          ? '0 0 16px var(--tool-shadow), inset 0 0 12px var(--tool-shadow-hover)'
-          : hovered
-            ? '0 4px 12px var(--tool-shadow-hover)'
-            : 'none',
-        transform: hovered && !active && !disabled ? 'translateY(-1px)' : 'none',
-        transition: 'all 0.15s ease',
+        transition: 'border-color 150ms ease, background 150ms ease',
       }}>
-      <Icon />
+      {/* Icon always in accent color (or muted when disabled) */}
+      <span
+        style={{
+          color: disabled ? 'var(--text-muted)' : active ? 'var(--accent-primary)' : 'var(--accent-primary)',
+          display: 'flex',
+          alignItems: 'center',
+        }}>
+        <Icon />
+      </span>
       {label}
     </button>
   );

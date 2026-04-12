@@ -9,7 +9,17 @@ export default function RepoSelector({ selectedRepo, repos, onChange, onOpenSett
   if (repos.length === 0) {
     return (
       <div>
-        <h2 style={{ fontSize: 18, margin: '0 0 8px', color: 'var(--heading-color)' }}>Repository</h2>
+        <h2
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase',
+            margin: '0 0 8px',
+            color: 'var(--text-muted)',
+          }}>
+          Repository
+        </h2>
         <button
           onClick={() => onOpenSettings?.('repos')}
           style={{
@@ -51,7 +61,15 @@ export default function RepoSelector({ selectedRepo, repos, onChange, onOpenSett
 
   return (
     <div>
-      <h2 style={{ fontSize: 18, margin: '0 0 8px', color: 'var(--heading-color)' }}>
+      <h2
+        style={{
+          fontSize: 11,
+          fontWeight: 500,
+          letterSpacing: '0.05em',
+          textTransform: 'uppercase',
+          margin: '0 0 8px',
+          color: 'var(--text-muted)',
+        }}>
         <label htmlFor="repo-selector">Repository</label>
       </h2>
       <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>

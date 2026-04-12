@@ -25,6 +25,7 @@ const manifest = {
   side_panel: {
     default_path: 'side-panel/index.html',
   },
+  options_page: 'options/index.html',
   icons: {
     '128': 'icon-128.png',
   },
