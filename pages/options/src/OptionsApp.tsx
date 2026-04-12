@@ -959,14 +959,16 @@ export default function OptionsApp() {
                           onClick={() => handleGitHubConnect(githubTokenInput)}
                           disabled={githubTokenValidating || !githubTokenInput.trim()}
                           title="Save token"
-                          className={`btn flex items-center justify-center disabled:cursor-not-allowed ${githubTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                          className={`flex cursor-pointer items-center justify-center disabled:cursor-not-allowed`}
                           style={{
                             height: 32,
                             width: 32,
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
-                            background: githubTokenInput.trim() ? undefined : 'var(--nope-input-bg)',
+                            background: githubTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                            border: githubTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                            color: githubTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                           }}>
                           {githubTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -1198,14 +1200,16 @@ export default function OptionsApp() {
                           onClick={() => handleJiraConnect(jiraTokenInput)}
                           disabled={jiraTokenValidating || !jiraTokenInput.trim()}
                           title="Save token"
-                          className={`btn flex items-center justify-center disabled:cursor-not-allowed ${jiraTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                          className={`flex cursor-pointer items-center justify-center disabled:cursor-not-allowed`}
                           style={{
                             height: 32,
                             width: 32,
                             padding: 0,
                             borderRadius: 'var(--nope-input-radius)',
                             flexShrink: 0,
-                            background: jiraTokenInput.trim() ? undefined : 'var(--nope-input-bg)',
+                            background: jiraTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                            border: jiraTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                            color: jiraTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                           }}>
                           {jiraTokenValidating ? (
                             <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -1450,12 +1454,14 @@ export default function OptionsApp() {
                     <button
                       onClick={handleActivateThemeCode}
                       disabled={!themeCode.trim()}
-                      className={`btn flex items-center justify-center disabled:cursor-not-allowed ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                      className={`flex cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed`}
                       style={{
                         height: 32,
                         borderRadius: 'var(--nope-input-radius)',
                         padding: '0 var(--nope-space-lg)',
-                        background: themeCode.trim() ? undefined : 'var(--nope-input-bg)',
+                        background: themeCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                        border: themeCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                        color: themeCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-secondary)',
                       }}>
                       Activate
                     </button>
@@ -1644,14 +1650,18 @@ export default function OptionsApp() {
                                   onClick={() => void validateAnthropicKey()}
                                   disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
                                   title="Validate key"
-                                  className={`btn flex items-center justify-center disabled:cursor-not-allowed ${anthropicApiKey.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                                  className={`flex cursor-pointer items-center justify-center disabled:cursor-not-allowed`}
                                   style={{
                                     height: 32,
                                     width: 32,
                                     padding: 0,
                                     borderRadius: 'var(--nope-input-radius)',
                                     flexShrink: 0,
-                                    background: anthropicApiKey.trim() ? undefined : 'var(--nope-input-bg)',
+                                    background: anthropicApiKey.trim()
+                                      ? 'var(--nope-text-primary)'
+                                      : 'var(--nope-input-bg)',
+                                    border: anthropicApiKey.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                                    color: anthropicApiKey.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                                   }}>
                                   {anthropicKeyStatus === 'validating' ? (
                                     <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
@@ -2134,12 +2144,14 @@ export default function OptionsApp() {
                   <button
                     onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
                     disabled={!companyCode.trim()}
-                    className={`btn flex items-center justify-center disabled:cursor-not-allowed ${companyCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                    className={`flex cursor-pointer items-center justify-center font-medium disabled:cursor-not-allowed`}
                     style={{
                       height: 32,
                       borderRadius: 'var(--nope-input-radius)',
                       padding: '0 var(--nope-space-lg)',
-                      background: companyCode.trim() ? undefined : 'var(--nope-input-bg)',
+                      background: companyCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                      border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                      color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-secondary)',
                       fontSize: 'var(--nope-text-xs)',
                     }}>
                     Connect
