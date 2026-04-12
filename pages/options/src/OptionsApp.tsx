@@ -358,6 +358,7 @@ export default function OptionsApp() {
   const [keyCopied, setKeyCopied] = useState(false);
   const [yamlCopied, setYamlCopied] = useState(false);
   const [promptCopied, setPromptCopied] = useState(false);
+  const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
   const [systemPromptOpen, setSystemPromptOpen] = useState(false);
 
@@ -2150,6 +2151,63 @@ export default function OptionsApp() {
                           </div>
                         </>
                       )}
+
+                      {/* How does this work? */}
+                      <div className="border-border mt-[var(--nope-space-md)] border-t">
+                        <button
+                          onClick={() => setHowItWorksOpen(o => !o)}
+                          className="flex w-full cursor-pointer items-center justify-between border-none bg-transparent px-0 py-[var(--nope-space-md)] text-left">
+                          <span className="text-text-primary text-xs font-medium">How does this work?</span>
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            className="text-text-tertiary flex-shrink-0"
+                            style={{
+                              transform: howItWorksOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                              transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic)`,
+                            }}>
+                            <path
+                              d="M20 9L12.707 16.293a1 1 0 01-1.414 0L4 9"
+                              stroke="currentColor"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </button>
+                        {howItWorksOpen && (
+                          <div className="space-y-[var(--nope-space-sm)] pb-[var(--nope-space-md)]">
+                            {[
+                              {
+                                step: '1',
+                                text: 'When you create an issue with auto-fix enabled, VIR adds the auto-fix label to the GitHub issue.',
+                              },
+                              {
+                                step: '2',
+                                text: 'The GitHub Actions workflow detects the label and triggers a Claude Code run using your Anthropic API key.',
+                              },
+                              {
+                                step: '3',
+                                text: 'Claude Code reads the issue — screenshot, description, HTML snippet — and creates a fix PR with targeted code changes.',
+                              },
+                              {
+                                step: '4',
+                                text: 'Each fix uses tokens from your Anthropic API key. Sonnet 4.6 is recommended for speed and quality.',
+                              },
+                            ].map(item => (
+                              <div key={item.step} className="flex gap-[var(--nope-space-sm)]">
+                                <span
+                                  className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-[9px] font-semibold"
+                                  style={{ background: 'var(--nope-accent)', color: '#fff' }}>
+                                  {item.step}
+                                </span>
+                                <span className="text-text-tertiary text-[11px] leading-relaxed">{item.text}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
