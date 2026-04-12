@@ -25,7 +25,14 @@ export default config(
   },
   // Custom config
   {
-    ignores: ['**/build/**', '**/dist/**', '**/node_modules/**', 'chrome-extension/manifest.js', 'eslint.config.ts'],
+    ignores: [
+      '**/build/**',
+      '**/dist/**',
+      '**/node_modules/**',
+      'chrome-extension/manifest.js',
+      'eslint.config.ts',
+      'backend/**',
+    ],
   },
   {
     files: ['**/*.{ts,tsx}'],
