@@ -1494,11 +1494,11 @@ export default function OptionsApp() {
                     </span>
                   )}
                   {unlockedThemes.length > 0 && (
-                    <div className="mt-[var(--nope-space-md)] space-y-1">
+                    <div className="mt-[var(--nope-space-sm)] space-y-[var(--nope-space-sm)]">
                       {unlockedThemes.map(t => (
                         <div
                           key={t.id}
-                          className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                          className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                           style={{ background: 'var(--nope-bg-secondary)' }}>
                           <span
                             className="h-2 w-2 flex-shrink-0 rounded-full"
@@ -1827,7 +1827,7 @@ export default function OptionsApp() {
                                 onChange={e => setSystemPrompt(e.target.value)}
                                 onBlur={saveAutoFixSettings}
                                 placeholder="Instructions for Claude when fixing issues..."
-                                className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-radius-sm)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
+                                className="border-border bg-bg-secondary text-text-primary mt-[var(--nope-space-md)] w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] text-[11px] leading-relaxed outline-none transition-colors"
                                 style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
                               />
                               <button
@@ -1930,7 +1930,7 @@ export default function OptionsApp() {
                               <button
                                 key={btn.label}
                                 onClick={btn.onClick}
-                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
+                                className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-[11px] font-medium transition-all hover:opacity-80"
                                 style={{
                                   background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
                                   borderColor: btn.copied
@@ -1976,7 +1976,7 @@ export default function OptionsApp() {
                               return (
                                 <div
                                   key={repo}
-                                  className="overflow-hidden rounded-[var(--nope-radius-sm)] border"
+                                  className="overflow-hidden rounded-[var(--nope-input-radius)] border"
                                   style={{
                                     background: 'var(--nope-bg-secondary)',
                                     borderColor: isReady
