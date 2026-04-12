@@ -1,5 +1,5 @@
-import DotGridBackground from './components/DotGridBackground';
-import StatusDot from './components/StatusDot';
+import { DotGridBackground } from './components/DotGridBackground';
+import { StatusDot } from './components/StatusDot';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import type { AutoFixSettings } from '@extension/shared';
 
