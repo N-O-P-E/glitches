@@ -12,7 +12,15 @@ export interface SettingsCardProps {
 }
 
 export const SettingsCard = ({ title, status, statusLabel, headerRight, children, className }: SettingsCardProps) => (
-  <div className={`border-border bg-bg rounded-card w-full overflow-hidden border${className ? ` ${className}` : ''}`}>
+  <div
+    className={`rounded-card w-full overflow-hidden border${className ? ` ${className}` : ''}`}
+    style={{
+      background: 'rgba(255, 255, 255, 0.03)',
+      backdropFilter: 'blur(20px) saturate(1.4)',
+      WebkitBackdropFilter: 'blur(20px) saturate(1.4)',
+      borderColor: 'rgba(255, 255, 255, 0.07)',
+      boxShadow: '0 4px 32px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.05)',
+    }}>
     <div className="card-header">
       {status && <StatusDot status={status} />}
       <span className="card-header-title">{title}</span>

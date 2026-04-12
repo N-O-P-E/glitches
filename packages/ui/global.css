@@ -180,7 +180,7 @@ code {
   align-items: center;
   gap: var(--nope-card-gap);
   padding: var(--nope-card-padding);
-  border-bottom: 1px solid var(--nope-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .card-header-title {
@@ -256,7 +256,7 @@ code {
   align-items: center;
   gap: var(--nope-card-gap);
   padding: var(--nope-card-padding);
-  border-bottom: 1px solid var(--nope-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .card-header-title {
@@ -278,7 +278,7 @@ code {
    ═══════════════════════════════════════ */
 
 .card-section { padding: var(--nope-card-padding); }
-.card-section--divided { border-top: 1px solid var(--nope-border); }
+.card-section--divided { border-top: 1px solid rgba(255, 255, 255, 0.05); }
 
 /* ─── Select — extends .input with chevron arrow ─── */
 .select {
