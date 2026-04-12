@@ -1410,12 +1410,12 @@ export default function OptionsApp() {
                             handleRemoveTheme(t.id);
                           }}
                           aria-label={`Remove ${t.label} theme`}
-                          className="relative z-[1] -mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
+                          className="relative z-[1] -mr-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
                               stroke="currentColor"
-                              strokeWidth="2"
+                              strokeWidth="2.5"
                               strokeLinecap="round"
                             />
                           </svg>
