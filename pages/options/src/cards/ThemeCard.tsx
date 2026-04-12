@@ -1,4 +1,4 @@
-import { Icon, SettingsCard } from '@extension/ui';
+import { Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
 // Theme activation codes (same registry as side panel useTheme.ts)
@@ -177,10 +177,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       }}
                     />
                   )}
-                  <span
-                    className="relative z-[1] h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                    style={{ background: 'var(--nope-accent)' }}
-                  />
+                  <StatusDot status="green" size={8} className="relative z-[1] flex-shrink-0" />
                   <span className="relative z-[1] text-xs font-medium">{t.label}</span>
                   <button
                     onClick={e => {
@@ -210,7 +207,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               Unlock a branded theme with an activation code.{' '}
               <a
                 href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
-                className="text-accent underline-offset-2 hover:underline">
+                className="text-text-secondary underline-offset-2 hover:underline">
                 Request your own
               </a>
               .
@@ -268,7 +265,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                     key={t.id}
                     className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                     style={{ background: 'var(--nope-bg-secondary)' }}>
-                    <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ background: 'var(--nope-accent)' }} />
+                    <StatusDot status="green" size={7} className="flex-shrink-0" />
                     <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
                     <button
                       onClick={() => handleRemoveTheme(t.id)}

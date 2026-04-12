@@ -378,15 +378,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
               <div>
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
                 <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block">
-                  Required to run Claude Code.{' '}
-                  <a
-                    href="https://console.anthropic.com/settings/keys"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent underline-offset-2 hover:underline">
-                    Create a key at console.anthropic.com
-                  </a>
-                  .
+                  Required to run Claude Code.
                 </span>
                 <div className="flex gap-[var(--nope-space-sm)]">
                   <input

@@ -185,21 +185,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
         {/* Token row */}
         <div className="card-section">
-          <FormField
-            label="API Token"
-            subtitle={
-              <>
-                Used to create and manage Jira tickets.{' '}
-                <a
-                  href="https://id.atlassian.com/manage/api-tokens"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent underline-offset-2 hover:underline">
-                  Create an API token at id.atlassian.com
-                </a>
-                .
-              </>
-            }>
+          <FormField label="API Token" subtitle={<>Used to create and manage Jira tickets.</>}>
             <div>
               <div className="flex gap-[var(--nope-space-sm)]">
                 <input
@@ -331,7 +317,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       href="https://id.atlassian.com/manage/api-tokens"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent underline underline-offset-2">
+                      className="text-text-secondary underline underline-offset-2">
                       id.atlassian.com/manage/api-tokens
                     </a>
                   </li>

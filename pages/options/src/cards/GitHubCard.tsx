@@ -144,21 +144,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
         }>
         {/* Token row */}
         <div className="card-section">
-          <FormField
-            label="Personal Access Token"
-            subtitle={
-              <>
-                Used to create issues and upload screenshots.{' '}
-                <a
-                  href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-accent underline-offset-2 hover:underline">
-                  Create a classic token with repo scope
-                </a>
-                .
-              </>
-            }>
+          <FormField label="Personal Access Token" subtitle={'Used to create issues and upload screenshots.'}>
             <div>
               <div className="flex gap-[var(--nope-space-sm)]">
                 <input
@@ -290,7 +276,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
                       href="https://github.com/settings/tokens"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-accent underline underline-offset-2">
+                      className="text-text-secondary underline underline-offset-2">
                       github.com/settings/tokens
                     </a>
                   </li>
