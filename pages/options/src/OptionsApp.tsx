@@ -1846,11 +1846,14 @@ export default function OptionsApp() {
                       </div>
 
                       {!isConnected || selectedRepos.length === 0 ? (
-                        <p className="text-text-tertiary text-[11px]">
-                          {!isConnected
-                            ? 'Connect an Anthropic API key first.'
-                            : 'Set up the GitHub connector and select repositories to configure Claude Code per repo.'}
-                        </p>
+                        <div className="space-y-1">
+                          {!isConnected && (
+                            <p className="text-text-tertiary text-[11px]">— Add an Anthropic API key above.</p>
+                          )}
+                          {selectedRepos.length === 0 && (
+                            <p className="text-text-tertiary text-[11px]">— Connect GitHub and select repositories.</p>
+                          )}
+                        </div>
                       ) : (
                         <>
                           {/* Copy buttons */}
