@@ -308,7 +308,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               )}
               <div
                 id="jira-help"
-                className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                className="text-text-tertiary text-xxs mt-[var(--nope-space-md)] space-y-1.5"
                 style={{ display: 'none' }}>
                 <ol className="list-inside list-decimal space-y-1">
                   <li>
@@ -317,7 +317,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       href="https://id.atlassian.com/manage/api-tokens"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-text-secondary underline underline-offset-2">
+                      className="text-text-primary underline underline-offset-2">
                       id.atlassian.com/manage/api-tokens
                     </a>
                   </li>

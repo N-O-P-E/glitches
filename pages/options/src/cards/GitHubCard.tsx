@@ -267,7 +267,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
               )}
               <div
                 id="github-help"
-                className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                className="text-text-tertiary text-xxs mt-[var(--nope-space-md)] space-y-1.5"
                 style={{ display: 'none' }}>
                 <ol className="list-inside list-decimal space-y-1">
                   <li>
@@ -276,7 +276,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
                       href="https://github.com/settings/tokens"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-text-secondary underline underline-offset-2">
+                      className="text-text-primary underline underline-offset-2">
                       github.com/settings/tokens
                     </a>
                   </li>
