@@ -12,7 +12,7 @@ export interface SettingsCardProps {
 }
 
 export const SettingsCard = ({ title, status, statusLabel, headerRight, children, className }: SettingsCardProps) => (
-  <div className={`border-border bg-bg rounded-card w-full border${className ? ` ${className}` : ''}`}>
+  <div className={`border-border bg-bg rounded-card w-full overflow-hidden border${className ? ` ${className}` : ''}`}>
     <div className="card-header">
       {status && <StatusDot status={status} />}
       <span className="card-header-title">{title}</span>

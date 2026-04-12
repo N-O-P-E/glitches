@@ -1,4 +1,5 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 
 export interface MultiPickerProps {
   items: string[];
@@ -19,7 +20,25 @@ export const MultiPicker = ({
 }: MultiPickerProps) => {
   const [search, setSearch] = useState('');
   const [open, setOpen] = useState(false);
+  const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
   const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const updateDropdownPosition = useCallback(() => {
+    if (!inputRef.current) return;
+    const rect = inputRef.current.getBoundingClientRect();
+    setDropdownStyle({
+      position: 'fixed',
+      top: rect.bottom + 4,
+      left: rect.left,
+      width: rect.width,
+      zIndex: 9999,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (open) updateDropdownPosition();
+  }, [open, updateDropdownPosition]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -79,37 +98,47 @@ export const MultiPicker = ({
       )}
 
       {/* Search input */}
-      <div className="relative">
-        <input
-          type="text"
-          value={search}
-          onChange={e => {
-            setSearch(e.target.value);
-            if (!open) setOpen(true);
-          }}
-          onFocus={() => setOpen(true)}
-          placeholder={loading ? 'Loading...' : placeholder}
-          disabled={loading}
-          className="input w-full"
-        />
+      <input
+        ref={inputRef}
+        type="text"
+        value={search}
+        onChange={e => {
+          setSearch(e.target.value);
+          if (!open) setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        placeholder={loading ? 'Loading...' : placeholder}
+        disabled={loading}
+        className="input w-full"
+      />
 
-        {/* Dropdown */}
-        {open && filtered.length > 0 && (
+      {/* Dropdown — portal so overflow-hidden on parent doesn't clip it */}
+      {open &&
+        filtered.length > 0 &&
+        createPortal(
           <div
-            className="bg-bg-secondary absolute left-0 right-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-[var(--nope-radius-md)] border"
-            style={{ borderColor: 'var(--nope-border-hover)', boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}>
+            className="bg-bg-secondary overflow-y-auto rounded-[var(--nope-radius-md)] border"
+            style={{
+              ...dropdownStyle,
+              maxHeight: 192,
+              borderColor: 'var(--nope-border-hover)',
+              boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
+            }}>
             {filtered.slice(0, 20).map(item => (
               <button
                 key={item}
-                onClick={() => add(item)}
+                onMouseDown={e => {
+                  e.preventDefault(); // prevent blur closing before click
+                  add(item);
+                }}
                 className="text-text-primary hover:bg-bg-tertiary w-full cursor-pointer border-none bg-transparent px-[var(--nope-space-md)] py-2 text-left text-xs transition-colors"
                 style={{ fontFamily: 'var(--nope-font-sans)' }}>
                 {label(item)}
               </button>
             ))}
-          </div>
+          </div>,
+          document.body,
         )}
-      </div>
     </div>
   );
 };

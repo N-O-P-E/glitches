@@ -10,9 +10,11 @@ const WorkspaceCard = () => {
         <div className="card-section">
           <FormField
             label="Company workspace"
+            htmlFor="workspace-company-code"
             subtitle="Join a managed workspace. Connectors and settings will be handled by your company — no individual API keys needed.">
             <div className="flex gap-[var(--nope-space-sm)]">
               <input
+                id="workspace-company-code"
                 type="text"
                 value={companyCode}
                 onChange={e => setCompanyCode(e.target.value)}
