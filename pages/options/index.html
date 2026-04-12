@@ -3,13 +3,6 @@
   <head>
     <meta charset="UTF-8" />
     <title>Visual Issue Reporter — Settings</title>
-    <!-- Apply saved theme synchronously before CSS loads to prevent flash -->
-    <script>
-      (function () {
-        var t = localStorage.getItem('vir-theme');
-        if (t && t !== 'dark') document.documentElement.setAttribute('data-theme', t);
-      })();
-    </script>
   </head>
   <body>
     <div id="app-container"></div>
