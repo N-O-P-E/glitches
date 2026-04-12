@@ -1,6 +1,5 @@
 import DotGridBackground from './components/DotGridBackground';
 import StatusDot from './components/StatusDot';
-import ThemeToggle from './components/ThemeToggle';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import type { AutoFixSettings } from '@extension/shared';
 
@@ -153,6 +152,12 @@ jobs:
 };
 
 const inlineCode = 'code-inline';
+
+// ── Theme activation codes (same registry as side panel useTheme.ts) ─
+const THEME_CODES: Record<string, { id: string; label: string }> = {
+  askphillanything: { id: 'ask-phill', label: 'Ask Phill' },
+  pushboundaries: { id: 'strix', label: 'Strix' },
+};
 
 // ── Shared SVG icons for token field actions ──────────────────────────
 const IconEdit = () => (
@@ -355,6 +360,14 @@ export default function OptionsApp() {
   const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
   const [systemPromptOpen, setSystemPromptOpen] = useState(false);
 
+  // Appearance / theme state
+  const [baseTheme, setBaseTheme] = useState<'dark' | 'light'>('dark');
+  const [activeBrandTheme, setActiveBrandTheme] = useState<string>('default');
+  const [unlockedThemes, setUnlockedThemes] = useState<Array<{ id: string; label: string }>>([]);
+  const [themeCode, setThemeCode] = useState('');
+  const [themeCodeStatus, setThemeCodeStatus] = useState<'idle' | 'success' | 'error' | 'already'>('idle');
+  const [companyCode, setCompanyCode] = useState('');
+
   // Section refs
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
@@ -381,8 +394,19 @@ export default function OptionsApp() {
         'selectedJiraProject',
         'jiraProjectList',
         'autoFixSettings',
+        'theme',
+        'extensionTheme',
+        'unlockedThemes',
       ],
       result => {
+        // Theme
+        if (result.theme === 'light') setBaseTheme('light');
+        if (result.extensionTheme && result.extensionTheme !== 'default') {
+          setActiveBrandTheme(result.extensionTheme as string);
+        }
+        if (Array.isArray(result.unlockedThemes)) {
+          setUnlockedThemes(result.unlockedThemes as Array<{ id: string; label: string }>);
+        }
         // Read from both key names — githubToken (onboarding) and githubPat (side panel / background)
         const ghToken = (result.githubToken ?? result.githubPat) as string | undefined;
         if (ghToken) {
@@ -751,6 +775,56 @@ export default function OptionsApp() {
       },
     );
   };
+
+  // Theme handlers
+  const applyTheme = (themeId: string) => {
+    if (themeId === 'light') {
+      setBaseTheme('light');
+      setActiveBrandTheme('default');
+      document.documentElement.setAttribute('data-theme', 'light');
+      chrome.storage.local.set({ theme: 'light', extensionTheme: 'default' });
+    } else if (themeId === 'dark') {
+      setBaseTheme('dark');
+      setActiveBrandTheme('default');
+      document.documentElement.removeAttribute('data-theme');
+      chrome.storage.local.set({ theme: 'dark', extensionTheme: 'default' });
+    } else {
+      setActiveBrandTheme(themeId);
+      document.documentElement.setAttribute('data-theme', themeId);
+      chrome.storage.local.set({ extensionTheme: themeId });
+    }
+  };
+
+  const handleActivateThemeCode = () => {
+    const normalized = themeCode.trim().toLowerCase();
+    const match = THEME_CODES[normalized];
+    if (!match) {
+      setThemeCodeStatus('error');
+      return;
+    }
+    const already = unlockedThemes.find(t => t.id === match.id);
+    if (already) {
+      setThemeCodeStatus('already');
+      return;
+    }
+    const updated = [...unlockedThemes, match];
+    setUnlockedThemes(updated);
+    chrome.storage.local.set({ unlockedThemes: updated });
+    // Auto-switch to the newly unlocked theme
+    applyTheme(match.id);
+    setThemeCodeStatus('success');
+    setThemeCode('');
+    setTimeout(() => setThemeCodeStatus('idle'), 3000);
+  };
+
+  const handleRemoveTheme = (id: string) => {
+    const updated = unlockedThemes.filter(t => t.id !== id);
+    setUnlockedThemes(updated);
+    chrome.storage.local.set({ unlockedThemes: updated });
+    if (activeBrandTheme === id) applyTheme('dark');
+  };
+
+  const activeThemeId = activeBrandTheme !== 'default' ? activeBrandTheme : baseTheme === 'light' ? 'light' : 'dark';
 
   const jiraProjectLabel = (key: string) => {
     const p = allJiraProjects.find(proj => proj.key === key);
@@ -1810,16 +1884,253 @@ export default function OptionsApp() {
           </section>
 
           {/* ═══════════════════════════════════════
-             Appearance
+             Appearance — full width
              ═══════════════════════════════════════ */}
-          <section ref={appearanceRef}>
-            <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-              <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-text-primary text-sm font-medium">Appearance</span>
-                  <span className="text-text-tertiary text-xs">Switch between dark and light mode</span>
+          <section ref={appearanceRef} className="col-span-2">
+            <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
+              {/* Header */}
+              <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+                <span className="text-text-primary text-sm font-medium">Appearance</span>
+              </div>
+
+              {/* Theme picker — horizontal pill row */}
+              <div className="p-[var(--nope-card-padding)]">
+                <span className="text-text-secondary mb-[var(--nope-space-md)] block text-xs">Theme</span>
+                <div className="flex flex-wrap gap-[var(--nope-space-sm)]">
+                  {/* Base themes */}
+                  {[
+                    {
+                      id: 'dark',
+                      label: 'Dark',
+                      icon: (
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M18.25 15.749C14.316 15.749 11.126 12.388 11.126 8.249C11.126 6.464 11.726 4.824 12.728 3.5C8.124 3.842 4.5 7.67 4.5 12.324C4.5 17.192 8.396 21.124 13.22 21.124C16.543 21.124 19.432 19.282 20.994 16.568C20.148 16.225 19.224 15.749 18.25 15.749Z"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          />
+                        </svg>
+                      ),
+                    },
+                    {
+                      id: 'light',
+                      label: 'Light',
+                      icon: (
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+                          <circle cx="12" cy="12" r="5.25" stroke="currentColor" strokeWidth="1.5" />
+                          <path
+                            d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      ),
+                    },
+                  ].map(t => {
+                    const active = activeThemeId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => applyTheme(t.id)}
+                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                        style={{
+                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
+                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',
+                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
+                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                        }}>
+                        {active && (
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
+                            }}
+                          />
+                        )}
+                        <span className="relative z-[1]">{t.icon}</span>
+                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
+                      </button>
+                    );
+                  })}
+
+                  {/* Unlocked branded themes */}
+                  {unlockedThemes.map(t => {
+                    const active = activeThemeId === t.id;
+                    return (
+                      <button
+                        key={t.id}
+                        onClick={() => applyTheme(t.id)}
+                        className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                        style={{
+                          background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
+                          borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)',
+                          boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
+                          color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
+                        }}>
+                        {active && (
+                          <div
+                            className="pointer-events-none absolute inset-0"
+                            style={{
+                              background:
+                                'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
+                            }}
+                          />
+                        )}
+                        <span
+                          className="relative z-[1] h-2.5 w-2.5 flex-shrink-0 rounded-full"
+                          style={{ background: 'var(--nope-accent)' }}
+                        />
+                        <span className="relative z-[1] text-xs font-medium">{t.label}</span>
+                        <button
+                          onClick={e => {
+                            e.stopPropagation();
+                            handleRemoveTheme(t.id);
+                          }}
+                          aria-label={`Remove ${t.label} theme`}
+                          className="relative z-[1] -mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
+                          <svg width="8" height="8" viewBox="0 0 24 24" fill="none">
+                            <path
+                              d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                            />
+                          </svg>
+                        </button>
+                      </button>
+                    );
+                  })}
                 </div>
-                <ThemeToggle />
+              </div>
+
+              {/* Two columns: Branded themes + Company workspace */}
+              <div className="divide-border grid grid-cols-2 divide-x">
+                {/* LEFT: Branded themes */}
+                <div className="border-border border-t p-[var(--nope-card-padding)]">
+                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Branded themes</span>
+                  <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                    Enter an activation code to unlock a custom theme.{' '}
+                    <a
+                      href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
+                      className="text-accent underline-offset-2 hover:underline">
+                      Request your own
+                    </a>
+                    .
+                  </span>
+
+                  <div className="flex gap-[var(--nope-space-sm)]">
+                    <input
+                      type="text"
+                      value={themeCode}
+                      onChange={e => {
+                        setThemeCode(e.target.value);
+                        if (themeCodeStatus !== 'idle') setThemeCodeStatus('idle');
+                      }}
+                      onKeyDown={e => e.key === 'Enter' && handleActivateThemeCode()}
+                      placeholder="Enter activation code"
+                      className="input flex-1"
+                      style={
+                        themeCodeStatus === 'error' ? { borderColor: 'var(--nope-input-border-error)' } : undefined
+                      }
+                    />
+                    <button
+                      onClick={handleActivateThemeCode}
+                      disabled={!themeCode.trim()}
+                      className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{
+                        height: 32,
+                        borderRadius: 'var(--nope-input-radius)',
+                        padding: '0 var(--nope-space-lg)',
+                      }}>
+                      Activate
+                    </button>
+                  </div>
+
+                  {themeCodeStatus === 'error' && (
+                    <span className="text-accent-red mt-[var(--nope-space-sm)] block text-[11px]">
+                      Invalid code — check for typos or contact your administrator.
+                    </span>
+                  )}
+                  {themeCodeStatus === 'already' && (
+                    <span
+                      className="mt-[var(--nope-space-sm)] block text-[11px]"
+                      style={{ color: 'var(--nope-accent-orange)' }}>
+                      This theme is already unlocked.
+                    </span>
+                  )}
+                  {themeCodeStatus === 'success' && (
+                    <span
+                      className="mt-[var(--nope-space-sm)] block text-[11px]"
+                      style={{ color: 'var(--nope-accent-green)' }}>
+                      Theme unlocked and activated.
+                    </span>
+                  )}
+
+                  {unlockedThemes.length > 0 && (
+                    <div className="mt-[var(--nope-space-md)] space-y-1">
+                      {unlockedThemes.map(t => (
+                        <div
+                          key={t.id}
+                          className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-sm)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                          style={{ background: 'var(--nope-bg-secondary)' }}>
+                          <span
+                            className="h-2 w-2 flex-shrink-0 rounded-full"
+                            style={{ background: 'var(--nope-accent)' }}
+                          />
+                          <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
+                          <button
+                            onClick={() => handleRemoveTheme(t.id)}
+                            className="text-text-tertiary hover:text-accent-red cursor-pointer border-none bg-transparent text-[10px] transition-colors">
+                            Remove
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* RIGHT: Company workspace (coming soon) */}
+                <div className="border-border border-t p-[var(--nope-card-padding)]" style={{ opacity: 0.5 }}>
+                  <div className="mb-[var(--nope-space-md)] flex items-center justify-between">
+                    <span className="text-text-primary text-xs font-medium">Company workspace</span>
+                    <span
+                      className="rounded-full px-2 py-px text-[9px] font-semibold uppercase tracking-wider"
+                      style={{
+                        background: 'var(--nope-accent-secondary-10)',
+                        color: 'var(--nope-accent-secondary)',
+                      }}>
+                      Coming soon
+                    </span>
+                  </div>
+                  <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-[11px]">
+                    Join a managed workspace. Connectors and settings will be handled by your company — no individual
+                    API keys needed.
+                  </span>
+                  <div className="flex gap-[var(--nope-space-sm)]">
+                    <input
+                      type="text"
+                      value={companyCode}
+                      onChange={e => setCompanyCode(e.target.value)}
+                      placeholder="Enter company code"
+                      disabled
+                      className="input flex-1"
+                    />
+                    <button
+                      disabled
+                      className="btn btn-secondary flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40"
+                      style={{
+                        height: 32,
+                        borderRadius: 'var(--nope-input-radius)',
+                        padding: '0 var(--nope-space-lg)',
+                      }}>
+                      Connect
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
