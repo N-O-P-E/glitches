@@ -1,44 +1,9 @@
 import { MultiPicker } from '../components/MultiPicker';
 import { StatusDot } from '../components/StatusDot';
+import { Icon } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
-
-const IconEdit = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M4.75 19.25L9 18.25L18.2929 8.95711C18.6834 8.56658 18.6834 7.93342 18.2929 7.54289L16.4571 5.70711C16.0666 5.31658 15.4334 5.31658 15.0429 5.70711L5.75 15L4.75 19.25Z"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const IconTrash = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M5.75 7.75L6.59115 17.4233C6.68102 18.4568 7.54622 19.25 8.58363 19.25H15.4164C16.4538 19.25 17.319 18.4568 17.4088 17.4233L18.25 7.75M9.75 7.5V6.75C9.75 5.64543 10.6454 4.75 11.75 4.75H12.25C13.3546 4.75 14.25 5.64543 14.25 6.75V7.5M4.75 7.75H19.25"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
-
-const IconCheck = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M5.75 12.75L9.25 16.25L18.25 7.75"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
   const [jiraConnected, setJiraConnected] = useState(false);
@@ -276,7 +241,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       flexShrink: 0,
                       background: 'var(--nope-input-bg)',
                     }}>
-                    <IconEdit />
+                    <Icon name="edit" size="sm" />
                   </button>
                   <button
                     onClick={handleJiraDisconnect}
@@ -290,7 +255,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       flexShrink: 0,
                       color: 'var(--nope-accent-red)',
                     }}>
-                    <IconTrash />
+                    <Icon name="trash" size="sm" />
                   </button>
                 </>
               ) : (
@@ -313,7 +278,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                     {jiraTokenValidating ? (
                       <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
                     ) : (
-                      <IconCheck />
+                      <Icon name="check" size="sm" />
                     )}
                   </button>
                   {changingJiraToken && (

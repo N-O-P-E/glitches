@@ -1,3 +1,4 @@
+import { Icon } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
 // Theme activation codes (same registry as side panel useTheme.ts)
@@ -5,18 +6,6 @@ const THEME_CODES: Record<string, { id: string; label: string }> = {
   askphillanything: { id: 'ask-phill', label: 'Ask Phill' },
   pushboundaries: { id: 'strix', label: 'Strix' },
 };
-
-const IconCheck = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M5.75 12.75L9.25 16.25L18.25 7.75"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 const baseThemes = [
   {
@@ -255,7 +244,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                   border: themeCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
                   color: themeCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                 }}>
-                <IconCheck />
+                <Icon name="check" size="sm" />
               </button>
             </div>
             {themeCodeStatus === 'error' && (

@@ -1,16 +1,5 @@
+import { Icon } from '@extension/ui';
 import { useState } from 'react';
-
-const IconCheck = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path
-      d="M5.75 12.75L9.25 16.25L18.25 7.75"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
 
 const WorkspaceCard = () => {
   const [companyCode, setCompanyCode] = useState('');
@@ -53,7 +42,7 @@ const WorkspaceCard = () => {
                 border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
                 color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
               }}>
-              <IconCheck />
+              <Icon name="check" size="sm" />
             </button>
           </div>
           <span className="text-text-tertiary text-xxs mt-[var(--nope-space-sm)] block">
