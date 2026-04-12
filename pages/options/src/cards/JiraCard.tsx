@@ -1,6 +1,5 @@
 import { MultiPicker } from '../components/MultiPicker';
-import { StatusDot } from '../components/StatusDot';
-import { Icon } from '@extension/ui';
+import { FormField, FormSection, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
@@ -140,22 +139,17 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
   return (
     <section ref={ref} key={`jira-${jiraKey}`}>
-      <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-        {/* Header */}
-        <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-          <StatusDot status={jiraConnected ? 'green' : 'red'} />
-          <span className="text-text-primary text-sm font-medium">Jira</span>
-          <span className="text-text-tertiary ml-auto text-xs">
+      <SettingsCard
+        title="Jira"
+        status={jiraConnected ? 'green' : 'red'}
+        headerRight={
+          <span className="text-text-tertiary text-xs">
             {jiraConnected ? (jiraDisplayName ? `${jiraDisplayName} · ${jiraDomain}` : jiraDomain) : 'Not connected'}
           </span>
-        </div>
-
+        }>
         {/* Domain & email */}
-        <div className="border-border grid grid-cols-2 gap-[var(--nope-space-md)] border-b p-[var(--nope-card-padding)]">
-          <div>
-            <label htmlFor="settings-jira-domain" className="text-text-primary mb-0.5 block text-xs font-medium">
-              Domain
-            </label>
+        <FormSection columns={2} divided>
+          <FormField label="Domain" htmlFor="settings-jira-domain">
             <input
               id="settings-jira-domain"
               type="text"
@@ -173,11 +167,8 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               placeholder="yourteam.atlassian.net"
               className="input w-full"
             />
-          </div>
-          <div>
-            <label htmlFor="settings-jira-email" className="text-text-primary mb-0.5 block text-xs font-medium">
-              Email
-            </label>
+          </FormField>
+          <FormField label="Email" htmlFor="settings-jira-email">
             <input
               id="settings-jira-email"
               type="email"
@@ -189,106 +180,52 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               placeholder="you@company.com"
               className="input w-full"
             />
-          </div>
-        </div>
+          </FormField>
+        </FormSection>
 
         {/* Token row */}
-        <div className="p-[var(--nope-card-padding)]">
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">API Token</span>
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
-            Used to create and manage Jira tickets.{' '}
-            <a
-              href="https://id.atlassian.com/manage/api-tokens"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent underline-offset-2 hover:underline">
-              Create an API token at id.atlassian.com
-            </a>
-            .
-          </span>
-          <div>
-            <div className="flex gap-[var(--nope-space-sm)]">
-              <input
-                type={jiraConnected && !changingJiraToken ? 'text' : 'password'}
-                value={jiraConnected && !changingJiraToken ? jiraMaskedToken : jiraTokenInput}
-                onChange={e => {
-                  setJiraTokenInput(e.target.value);
-                  if (jiraTokenError) setJiraTokenError('');
-                }}
-                onKeyDown={e => e.key === 'Enter' && !jiraConnected && handleJiraConnect(jiraTokenInput)}
-                placeholder="Your Jira API token"
-                disabled={(jiraConnected && !changingJiraToken) || jiraTokenValidating}
-                className="input flex-1"
-                style={
-                  jiraTokenError
-                    ? { borderColor: 'var(--nope-input-border-error)' }
-                    : jiraConnected && !changingJiraToken
-                      ? { opacity: 1 }
-                      : undefined
-                }
-              />
-              {jiraConnected && !changingJiraToken ? (
-                <>
-                  <button
-                    onClick={() => setChangingJiraToken(true)}
-                    title="Change token"
-                    className="btn btn-secondary flex items-center justify-center"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      background: 'var(--nope-input-bg)',
-                    }}>
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    onClick={handleJiraDisconnect}
-                    title="Remove token"
-                    className="btn btn-secondary flex items-center justify-center"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      color: 'var(--nope-accent-red)',
-                    }}>
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => handleJiraConnect(jiraTokenInput)}
-                    disabled={jiraTokenValidating || !jiraTokenInput.trim()}
-                    title="Save token"
-                    className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      background: jiraTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
-                      border: jiraTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                      color: jiraTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
-                    }}>
-                    {jiraTokenValidating ? (
-                      <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
-                    ) : (
-                      <Icon name="check" size="sm" />
-                    )}
-                  </button>
-                  {changingJiraToken && (
+        <div className="card-section">
+          <FormField
+            label="API Token"
+            subtitle={
+              <>
+                Used to create and manage Jira tickets.{' '}
+                <a
+                  href="https://id.atlassian.com/manage/api-tokens"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent underline-offset-2 hover:underline">
+                  Create an API token at id.atlassian.com
+                </a>
+                .
+              </>
+            }>
+            <div>
+              <div className="flex gap-[var(--nope-space-sm)]">
+                <input
+                  type={jiraConnected && !changingJiraToken ? 'text' : 'password'}
+                  value={jiraConnected && !changingJiraToken ? jiraMaskedToken : jiraTokenInput}
+                  onChange={e => {
+                    setJiraTokenInput(e.target.value);
+                    if (jiraTokenError) setJiraTokenError('');
+                  }}
+                  onKeyDown={e => e.key === 'Enter' && !jiraConnected && handleJiraConnect(jiraTokenInput)}
+                  placeholder="Your Jira API token"
+                  disabled={(jiraConnected && !changingJiraToken) || jiraTokenValidating}
+                  className="input flex-1"
+                  style={
+                    jiraTokenError
+                      ? { borderColor: 'var(--nope-input-border-error)' }
+                      : jiraConnected && !changingJiraToken
+                        ? { opacity: 1 }
+                        : undefined
+                  }
+                />
+                {jiraConnected && !changingJiraToken ? (
+                  <>
                     <button
-                      onClick={() => {
-                        setChangingJiraToken(false);
-                        setJiraTokenInput('');
-                        setJiraTokenError('');
-                      }}
-                      title="Cancel"
+                      onClick={() => setChangingJiraToken(true)}
+                      title="Change token"
                       className="btn btn-secondary flex items-center justify-center"
                       style={{
                         height: 32,
@@ -296,63 +233,121 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                         padding: 0,
                         borderRadius: 'var(--nope-input-radius)',
                         flexShrink: 0,
+                        background: 'var(--nope-input-bg)',
                       }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                        <path
-                          d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <Icon name="edit" size="sm" />
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-            {jiraTokenError && (
-              <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
-                <StatusDot status="red" />
-                <span className="text-accent-red text-xs">{jiraTokenError}</span>
+                    <button
+                      onClick={handleJiraDisconnect}
+                      title="Remove token"
+                      className="btn btn-secondary flex items-center justify-center"
+                      style={{
+                        height: 32,
+                        width: 32,
+                        padding: 0,
+                        borderRadius: 'var(--nope-input-radius)',
+                        flexShrink: 0,
+                        color: 'var(--nope-accent-red)',
+                      }}>
+                      <Icon name="trash" size="sm" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleJiraConnect(jiraTokenInput)}
+                      disabled={jiraTokenValidating || !jiraTokenInput.trim()}
+                      title="Save token"
+                      className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
+                      style={{
+                        height: 32,
+                        width: 32,
+                        padding: 0,
+                        borderRadius: 'var(--nope-input-radius)',
+                        flexShrink: 0,
+                        background: jiraTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                        border: jiraTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                        color: jiraTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
+                      }}>
+                      {jiraTokenValidating ? (
+                        <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                      ) : (
+                        <Icon name="check" size="sm" />
+                      )}
+                    </button>
+                    {changingJiraToken && (
+                      <button
+                        onClick={() => {
+                          setChangingJiraToken(false);
+                          setJiraTokenInput('');
+                          setJiraTokenError('');
+                        }}
+                        title="Cancel"
+                        className="btn btn-secondary flex items-center justify-center"
+                        style={{
+                          height: 32,
+                          width: 32,
+                          padding: 0,
+                          borderRadius: 'var(--nope-input-radius)',
+                          flexShrink: 0,
+                        }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
-            )}
-            {!jiraConnected && (
-              <button
-                onClick={() => {
-                  const el = document.getElementById('jira-help');
-                  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                }}
-                className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
-                Need help?
-              </button>
-            )}
-            <div
-              id="jira-help"
-              className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
-              style={{ display: 'none' }}>
-              <ol className="list-inside list-decimal space-y-1">
-                <li>
-                  Open{' '}
-                  <a
-                    href="https://id.atlassian.com/manage/api-tokens"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent underline underline-offset-2">
-                    id.atlassian.com/manage/api-tokens
-                  </a>
-                </li>
-                <li>
-                  Click <span className={inlineCode}>Create API token</span>
-                </li>
-                <li>Copy the generated token</li>
-              </ol>
+              {jiraTokenError && (
+                <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
+                  <StatusDot status="red" />
+                  <span className="text-accent-red text-xs">{jiraTokenError}</span>
+                </div>
+              )}
+              {!jiraConnected && (
+                <button
+                  onClick={() => {
+                    const el = document.getElementById('jira-help');
+                    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                  }}
+                  className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
+                  Need help?
+                </button>
+              )}
+              <div
+                id="jira-help"
+                className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                style={{ display: 'none' }}>
+                <ol className="list-inside list-decimal space-y-1">
+                  <li>
+                    Open{' '}
+                    <a
+                      href="https://id.atlassian.com/manage/api-tokens"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent underline underline-offset-2">
+                      id.atlassian.com/manage/api-tokens
+                    </a>
+                  </li>
+                  <li>
+                    Click <span className={inlineCode}>Create API token</span>
+                  </li>
+                  <li>Copy the generated token</li>
+                </ol>
+              </div>
             </div>
-          </div>
+          </FormField>
         </div>
 
         {/* Projects */}
         {jiraConnected && (
-          <div className="border-border border-t p-[var(--nope-card-padding)]">
+          <div className="card-section card-section--divided">
             <span className="text-text-primary mb-0.5 block text-xs font-medium">Projects</span>
             <MultiPicker
               items={allJiraProjects.map(p => p.key)}
@@ -364,7 +359,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             />
           </div>
         )}
-      </div>
+      </SettingsCard>
     </section>
   );
 });

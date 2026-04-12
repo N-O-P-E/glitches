@@ -1,6 +1,5 @@
 import { MultiPicker } from '../components/MultiPicker';
-import { StatusDot } from '../components/StatusDot';
-import { Icon } from '@extension/ui';
+import { FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
@@ -135,113 +134,57 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
 
   return (
     <section ref={ref} key={githubKey}>
-      <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-        {/* Header */}
-        <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-          <StatusDot status={githubConnected ? 'green' : 'red'} />
-          <span className="text-text-primary text-sm font-medium">GitHub</span>
-          <span className="text-text-tertiary ml-auto text-xs">
+      <SettingsCard
+        title="GitHub"
+        status={githubConnected ? 'green' : 'red'}
+        headerRight={
+          <span className="text-text-tertiary text-xs">
             {githubConnected ? `@${githubUsername} · repo scope` : 'Not connected'}
           </span>
-        </div>
-
+        }>
         {/* Token row */}
-        <div className="p-[var(--nope-card-padding)]">
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">Personal Access Token</span>
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
-            Used to create issues and upload screenshots.{' '}
-            <a
-              href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-accent underline-offset-2 hover:underline">
-              Create a classic token with repo scope
-            </a>
-            .
-          </span>
-          <div>
-            <div className="flex gap-[var(--nope-space-sm)]">
-              <input
-                type={githubConnected && !changingGithubToken ? 'text' : 'password'}
-                value={githubConnected && !changingGithubToken ? githubMaskedToken : githubTokenInput}
-                onChange={e => {
-                  setGithubTokenInput(e.target.value);
-                  if (githubTokenError) setGithubTokenError('');
-                }}
-                onKeyDown={e => e.key === 'Enter' && !githubConnected && handleGitHubConnect(githubTokenInput)}
-                placeholder="ghp_xxxxxxxxxxxx"
-                disabled={(githubConnected && !changingGithubToken) || githubTokenValidating}
-                className="input flex-1"
-                style={
-                  githubTokenError
-                    ? { borderColor: 'var(--nope-input-border-error)' }
-                    : githubConnected && !changingGithubToken
-                      ? { opacity: 1 }
-                      : undefined
-                }
-              />
-              {githubConnected && !changingGithubToken ? (
-                <>
-                  <button
-                    onClick={() => setChangingGithubToken(true)}
-                    title="Change token"
-                    className="btn btn-secondary flex items-center justify-center"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      background: 'var(--nope-input-bg)',
-                    }}>
-                    <Icon name="edit" size="sm" />
-                  </button>
-                  <button
-                    onClick={handleGitHubDisconnect}
-                    title="Remove token"
-                    className="btn btn-secondary flex items-center justify-center"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      color: 'var(--nope-accent-red)',
-                    }}>
-                    <Icon name="trash" size="sm" />
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => handleGitHubConnect(githubTokenInput)}
-                    disabled={githubTokenValidating || !githubTokenInput.trim()}
-                    title="Save token"
-                    className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
-                    style={{
-                      height: 32,
-                      width: 32,
-                      padding: 0,
-                      borderRadius: 'var(--nope-input-radius)',
-                      flexShrink: 0,
-                      background: githubTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
-                      border: githubTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                      color: githubTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
-                    }}>
-                    {githubTokenValidating ? (
-                      <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
-                    ) : (
-                      <Icon name="check" size="sm" />
-                    )}
-                  </button>
-                  {changingGithubToken && (
+        <div className="card-section">
+          <FormField
+            label="Personal Access Token"
+            subtitle={
+              <>
+                Used to create issues and upload screenshots.{' '}
+                <a
+                  href="https://github.com/settings/tokens/new?scopes=repo&description=Visual+Issue+Reporter"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-accent underline-offset-2 hover:underline">
+                  Create a classic token with repo scope
+                </a>
+                .
+              </>
+            }>
+            <div>
+              <div className="flex gap-[var(--nope-space-sm)]">
+                <input
+                  type={githubConnected && !changingGithubToken ? 'text' : 'password'}
+                  value={githubConnected && !changingGithubToken ? githubMaskedToken : githubTokenInput}
+                  onChange={e => {
+                    setGithubTokenInput(e.target.value);
+                    if (githubTokenError) setGithubTokenError('');
+                  }}
+                  onKeyDown={e => e.key === 'Enter' && !githubConnected && handleGitHubConnect(githubTokenInput)}
+                  placeholder="ghp_xxxxxxxxxxxx"
+                  disabled={(githubConnected && !changingGithubToken) || githubTokenValidating}
+                  className="input flex-1"
+                  style={
+                    githubTokenError
+                      ? { borderColor: 'var(--nope-input-border-error)' }
+                      : githubConnected && !changingGithubToken
+                        ? { opacity: 1 }
+                        : undefined
+                  }
+                />
+                {githubConnected && !changingGithubToken ? (
+                  <>
                     <button
-                      onClick={() => {
-                        setChangingGithubToken(false);
-                        setGithubTokenInput('');
-                        setGithubTokenError('');
-                      }}
-                      title="Cancel"
+                      onClick={() => setChangingGithubToken(true)}
+                      title="Change token"
                       className="btn btn-secondary flex items-center justify-center"
                       style={{
                         height: 32,
@@ -249,69 +192,127 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
                         padding: 0,
                         borderRadius: 'var(--nope-input-radius)',
                         flexShrink: 0,
+                        background: 'var(--nope-input-bg)',
                       }}>
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                        <path
-                          d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
+                      <Icon name="edit" size="sm" />
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-            {githubTokenError && (
-              <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
-                <StatusDot status="red" />
-                <span className="text-accent-red text-xs">{githubTokenError}</span>
+                    <button
+                      onClick={handleGitHubDisconnect}
+                      title="Remove token"
+                      className="btn btn-secondary flex items-center justify-center"
+                      style={{
+                        height: 32,
+                        width: 32,
+                        padding: 0,
+                        borderRadius: 'var(--nope-input-radius)',
+                        flexShrink: 0,
+                        color: 'var(--nope-accent-red)',
+                      }}>
+                      <Icon name="trash" size="sm" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => handleGitHubConnect(githubTokenInput)}
+                      disabled={githubTokenValidating || !githubTokenInput.trim()}
+                      title="Save token"
+                      className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
+                      style={{
+                        height: 32,
+                        width: 32,
+                        padding: 0,
+                        borderRadius: 'var(--nope-input-radius)',
+                        flexShrink: 0,
+                        background: githubTokenInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                        border: githubTokenInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                        color: githubTokenInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
+                      }}>
+                      {githubTokenValidating ? (
+                        <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                      ) : (
+                        <Icon name="check" size="sm" />
+                      )}
+                    </button>
+                    {changingGithubToken && (
+                      <button
+                        onClick={() => {
+                          setChangingGithubToken(false);
+                          setGithubTokenInput('');
+                          setGithubTokenError('');
+                        }}
+                        title="Cancel"
+                        className="btn btn-secondary flex items-center justify-center"
+                        style={{
+                          height: 32,
+                          width: 32,
+                          padding: 0,
+                          borderRadius: 'var(--nope-input-radius)',
+                          flexShrink: 0,
+                        }}>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                          <path
+                            d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                            stroke="currentColor"
+                            strokeWidth="1.5"
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                      </button>
+                    )}
+                  </>
+                )}
               </div>
-            )}
-            {!githubConnected && (
-              <button
-                onClick={() => {
-                  const el = document.getElementById('github-help');
-                  if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
-                }}
-                className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
-                Need help?
-              </button>
-            )}
-            <div
-              id="github-help"
-              className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
-              style={{ display: 'none' }}>
-              <ol className="list-inside list-decimal space-y-1">
-                <li>
-                  Open{' '}
-                  <a
-                    href="https://github.com/settings/tokens"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-accent underline underline-offset-2">
-                    github.com/settings/tokens
-                  </a>
-                </li>
-                <li>
-                  Click <span className={inlineCode}>Generate new token</span> &rarr;{' '}
-                  <span className={inlineCode}>Classic</span>
-                </li>
-                <li>
-                  Select the <span className={inlineCode}>repo</span> scope
-                </li>
-                <li>
-                  Copy the token starting with <span className={inlineCode}>ghp_</span>
-                </li>
-              </ol>
+              {githubTokenError && (
+                <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
+                  <StatusDot status="red" />
+                  <span className="text-accent-red text-xs">{githubTokenError}</span>
+                </div>
+              )}
+              {!githubConnected && (
+                <button
+                  onClick={() => {
+                    const el = document.getElementById('github-help');
+                    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+                  }}
+                  className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
+                  Need help?
+                </button>
+              )}
+              <div
+                id="github-help"
+                className="text-text-tertiary mt-[var(--nope-space-md)] space-y-1.5 text-xs"
+                style={{ display: 'none' }}>
+                <ol className="list-inside list-decimal space-y-1">
+                  <li>
+                    Open{' '}
+                    <a
+                      href="https://github.com/settings/tokens"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-accent underline underline-offset-2">
+                      github.com/settings/tokens
+                    </a>
+                  </li>
+                  <li>
+                    Click <span className={inlineCode}>Generate new token</span> &rarr;{' '}
+                    <span className={inlineCode}>Classic</span>
+                  </li>
+                  <li>
+                    Select the <span className={inlineCode}>repo</span> scope
+                  </li>
+                  <li>
+                    Copy the token starting with <span className={inlineCode}>ghp_</span>
+                  </li>
+                </ol>
+              </div>
             </div>
-          </div>
+          </FormField>
         </div>
 
         {/* Repositories */}
         {githubConnected && (
-          <div className="border-border border-t p-[var(--nope-card-padding)]">
+          <div className="card-section card-section--divided">
             <span className="text-text-primary mb-0.5 block text-xs font-medium">Repositories</span>
             <MultiPicker
               items={allRepos}
@@ -322,7 +323,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
             />
           </div>
         )}
-      </div>
+      </SettingsCard>
     </section>
   );
 });

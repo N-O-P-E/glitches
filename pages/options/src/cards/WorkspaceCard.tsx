@@ -1,4 +1,4 @@
-import { Icon } from '@extension/ui';
+import { FormField, Icon, SettingsCard } from '@extension/ui';
 import { useState } from 'react';
 
 const WorkspaceCard = () => {
@@ -6,50 +6,46 @@ const WorkspaceCard = () => {
 
   return (
     <section>
-      <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-        <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-          <span className="text-text-primary text-sm font-medium">Workspace</span>
+      <SettingsCard title="Workspace">
+        <div className="card-section">
+          <FormField
+            label="Company workspace"
+            subtitle="Join a managed workspace. Connectors and settings will be handled by your company — no individual API keys needed.">
+            <div className="flex gap-[var(--nope-space-sm)]">
+              <input
+                type="text"
+                value={companyCode}
+                onChange={e => setCompanyCode(e.target.value)}
+                onKeyDown={e =>
+                  e.key === 'Enter' && companyCode.trim() && alert('Company workspace feature coming soon.')
+                }
+                placeholder="Enter company code"
+                className="input flex-1"
+              />
+              <button
+                onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
+                disabled={!companyCode.trim()}
+                title="Connect"
+                className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
+                style={{
+                  height: 32,
+                  width: 32,
+                  padding: 0,
+                  flexShrink: 0,
+                  borderRadius: 'var(--nope-input-radius)',
+                  background: companyCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                  border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                  color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
+                }}>
+                <Icon name="check" size="sm" />
+              </button>
+            </div>
+            <span className="text-text-tertiary text-xxs mt-[var(--nope-space-sm)] block">
+              Contact your company administrator to get a workspace code.
+            </span>
+          </FormField>
         </div>
-        <div className="p-[var(--nope-card-padding)]">
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">Company workspace</span>
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block">
-            Join a managed workspace. Connectors and settings will be handled by your company — no individual API keys
-            needed.
-          </span>
-          <div className="flex gap-[var(--nope-space-sm)]">
-            <input
-              type="text"
-              value={companyCode}
-              onChange={e => setCompanyCode(e.target.value)}
-              onKeyDown={e =>
-                e.key === 'Enter' && companyCode.trim() && alert('Company workspace feature coming soon.')
-              }
-              placeholder="Enter company code"
-              className="input flex-1"
-            />
-            <button
-              onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
-              disabled={!companyCode.trim()}
-              title="Connect"
-              className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
-              style={{
-                height: 32,
-                width: 32,
-                padding: 0,
-                flexShrink: 0,
-                borderRadius: 'var(--nope-input-radius)',
-                background: companyCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
-                border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
-              }}>
-              <Icon name="check" size="sm" />
-            </button>
-          </div>
-          <span className="text-text-tertiary text-xxs mt-[var(--nope-space-sm)] block">
-            Contact your company administrator to get a workspace code.
-          </span>
-        </div>
-      </div>
+      </SettingsCard>
     </section>
   );
 };

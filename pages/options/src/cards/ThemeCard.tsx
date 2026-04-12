@@ -1,4 +1,4 @@
-import { Icon } from '@extension/ui';
+import { Icon, SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
 // Theme activation codes (same registry as side panel useTheme.ts)
@@ -120,11 +120,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
   return (
     <section ref={ref}>
-      <div className="border-border bg-bg w-full rounded-[var(--nope-card-radius)] border">
-        <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
-          <span className="text-text-primary text-sm font-medium">Theme</span>
-        </div>
-        <div className="p-[var(--nope-card-padding)]">
+      <SettingsCard title="Theme">
+        <div className="card-section">
           <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
             Switch between dark and light mode, or unlock a branded theme.
           </span>
@@ -282,7 +279,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             )}
           </div>
         </div>
-      </div>
+      </SettingsCard>
     </section>
   );
 });
