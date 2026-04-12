@@ -581,7 +581,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                   onChange={e => setSystemPrompt(e.target.value)}
                   onBlur={saveAutoFixSettings}
                   placeholder="Instructions for Claude when fixing issues..."
-                  className="border-border bg-bg-secondary text-text-primary text-xxs w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] leading-relaxed outline-none transition-colors"
+                  className="border-border bg-bg-secondary text-text-tertiary text-xxs w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] leading-relaxed outline-none transition-colors"
                   style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
                 />
                 <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-md)]">
