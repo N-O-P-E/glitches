@@ -1850,42 +1850,23 @@ export default function OptionsApp() {
                           {[
                             { done: isConnected, label: 'Anthropic API key' },
                             { done: selectedRepos.length > 0, label: 'GitHub connector & repositories' },
-                          ].map(item => (
-                            <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
-                              {item.done ? (
-                                <svg
-                                  width="12"
-                                  height="12"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  style={{ color: 'var(--nope-accent-green)', flexShrink: 0 }}>
-                                  <path
-                                    d="M5.75 12.75L9.25 16.25L18.25 7.75"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  />
-                                </svg>
-                              ) : (
-                                <svg
-                                  width="12"
-                                  height="12"
-                                  viewBox="0 0 24 24"
-                                  fill="none"
-                                  style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
-                                  <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
-                                </svg>
-                              )}
-                              <span
-                                className="text-[11px]"
-                                style={{
-                                  color: item.done ? 'var(--nope-accent-green)' : 'var(--nope-text-secondary)',
-                                }}>
-                                {item.label}
-                              </span>
-                            </div>
-                          ))}
+                          ]
+                            .filter(item => !item.done)
+                            .map(item => (
+                              <div key={item.label} className="flex items-center gap-[var(--nope-space-sm)]">
+                                {!item.done && (
+                                  <svg
+                                    width="12"
+                                    height="12"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
+                                    <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
+                                  </svg>
+                                )}
+                                <span className="text-text-secondary text-[11px]">{item.label}</span>
+                              </div>
+                            ))}
                         </div>
                       )}
                       {isConnected && selectedRepos.length > 0 && (
