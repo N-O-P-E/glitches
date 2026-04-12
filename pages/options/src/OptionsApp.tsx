@@ -958,7 +958,7 @@ export default function OptionsApp() {
                           onClick={() => handleGitHubConnect(githubTokenInput)}
                           disabled={githubTokenValidating || !githubTokenInput.trim()}
                           title="Save token"
-                          className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${githubTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                          className={`btn flex items-center justify-center disabled:cursor-not-allowed ${githubTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
                           style={{
                             height: 32,
                             width: 32,
@@ -1195,7 +1195,7 @@ export default function OptionsApp() {
                           onClick={() => handleJiraConnect(jiraTokenInput)}
                           disabled={jiraTokenValidating || !jiraTokenInput.trim()}
                           title="Save token"
-                          className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${jiraTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                          className={`btn flex items-center justify-center disabled:cursor-not-allowed ${jiraTokenInput.trim() ? 'btn-primary' : 'btn-secondary'}`}
                           style={{
                             height: 32,
                             width: 32,
@@ -1433,7 +1433,7 @@ export default function OptionsApp() {
                                   onClick={() => void validateAnthropicKey()}
                                   disabled={anthropicKeyStatus === 'validating' || !anthropicApiKey.trim()}
                                   title="Validate key"
-                                  className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${anthropicApiKey.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                                  className={`btn flex items-center justify-center disabled:cursor-not-allowed ${anthropicApiKey.trim() ? 'btn-primary' : 'btn-secondary'}`}
                                   style={{
                                     height: 32,
                                     width: 32,
@@ -2002,7 +2002,7 @@ export default function OptionsApp() {
                           }}
                           aria-label={`Remove ${t.label} theme`}
                           className="relative z-[1] -mr-1 flex h-4 w-4 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
-                          <svg width="8" height="8" viewBox="0 0 24 24" fill="none">
+                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
                             <path
                               d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
                               stroke="currentColor"
@@ -2045,7 +2045,7 @@ export default function OptionsApp() {
                     <button
                       onClick={handleActivateThemeCode}
                       disabled={!themeCode.trim()}
-                      className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                      className={`btn flex items-center justify-center disabled:cursor-not-allowed ${themeCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
                       style={{
                         height: 32,
                         borderRadius: 'var(--nope-input-radius)',
@@ -2127,8 +2127,13 @@ export default function OptionsApp() {
                   <button
                     onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
                     disabled={!companyCode.trim()}
-                    className={`btn flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-40 ${companyCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
-                    style={{ height: 32, borderRadius: 'var(--nope-input-radius)', padding: '0 var(--nope-space-lg)' }}>
+                    className={`btn flex items-center justify-center disabled:cursor-not-allowed ${companyCode.trim() ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{
+                      height: 32,
+                      borderRadius: 'var(--nope-input-radius)',
+                      padding: '0 var(--nope-space-lg)',
+                      fontSize: 'var(--nope-text-xs)',
+                    }}>
                     Connect
                   </button>
                 </div>
