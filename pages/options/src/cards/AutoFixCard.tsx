@@ -592,11 +592,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                             }}>
                             {m.label.replace('Claude ', '')}
                           </div>
-                          <div
-                            className="text-xxs relative z-[1] mt-0.5"
-                            style={{ color: 'var(--nope-text-tertiary)' }}>
-                            {m.desc}
-                          </div>
+                          <div className="text-text-tertiary text-xxs relative z-[1] mt-0.5">{m.desc}</div>
                         </button>
                       );
                     })}
@@ -613,9 +609,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                 onToggle={() => setSystemPromptOpen(o => !o)}
                 badge={
                   systemPrompt !== DEFAULT_SYSTEM_PROMPT ? (
-                    <span className="text-micro" style={{ color: 'var(--nope-accent-orange)' }}>
-                      Modified
-                    </span>
+                    <span className="text-accent-orange text-micro">Modified</span>
                   ) : undefined
                 }>
                 <textarea
@@ -677,7 +671,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                             height="12"
                             viewBox="0 0 24 24"
                             fill="none"
-                            style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
+                            className="text-text-tertiary"
+                            style={{ flexShrink: 0 }}>
                             <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
                           </svg>
                         )}
@@ -801,15 +796,12 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                               size={7}
                             />
                             <span
-                              className="min-w-0 flex-1 truncate text-xs font-medium"
-                              style={{ color: 'var(--nope-text-primary)' }}
+                              className="text-text-primary min-w-0 flex-1 truncate text-xs font-medium"
                               title={repo}>
                               {repoShort}
                             </span>
                             {!hasOrgPrefix && (
-                              <span
-                                className="text-text-tertiary text-micro flex-shrink-0"
-                                style={{ color: 'var(--nope-accent-orange)' }}>
+                              <span className="text-accent-orange text-micro flex-shrink-0">
                                 Needs owner/repo format
                               </span>
                             )}
@@ -817,13 +809,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                               <button
                                 onClick={() => !recheckingRepos.has(repo) && recheckRepo(repo)}
                                 disabled={recheckingRepos.has(repo) || isChecking}
-                                className="text-micro flex-shrink-0 cursor-pointer border-none bg-transparent transition-all disabled:cursor-default"
-                                style={{
-                                  color:
-                                    recheckingRepos.has(repo) || isChecking
-                                      ? 'var(--nope-text-tertiary)'
-                                      : 'var(--nope-text-tertiary)',
-                                }}>
+                                className="text-text-tertiary text-micro flex-shrink-0 cursor-pointer border-none bg-transparent transition-all disabled:cursor-default">
                                 {recheckingRepos.has(repo) || isChecking ? (
                                   <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
                                 ) : (
@@ -859,8 +845,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="flex-shrink-0"
-                                      style={{ color: 'var(--nope-accent-green)' }}>
+                                      className="text-accent-green flex-shrink-0">
                                       <path
                                         d="M5.75 12.75L9.25 16.25L18.25 7.75"
                                         stroke="currentColor"
@@ -875,8 +860,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="flex-shrink-0"
-                                      style={{ color: 'var(--nope-accent-orange)' }}>
+                                      className="text-accent-orange flex-shrink-0">
                                       <path
                                         d="M12 9.75V13.25M12 16.25V16.26M10.284 4.298L3.19 16.725C2.456 18.016 3.39 19.625 4.906 19.625H19.094C20.61 19.625 21.544 18.016 20.81 16.725L13.716 4.298C12.979 3.002 11.021 3.002 10.284 4.298Z"
                                         stroke="currentColor"
@@ -890,18 +874,13 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="flex-shrink-0"
-                                      style={{ color: 'var(--nope-text-tertiary)' }}>
+                                      className="text-text-tertiary flex-shrink-0">
                                       <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
                                     </svg>
                                   )}
-                                  <span
-                                    className="text-micro min-w-0 flex-1 truncate"
-                                    style={{ color: 'var(--nope-text-secondary)' }}>
+                                  <span className="text-text-secondary text-micro min-w-0 flex-1 truncate">
                                     {item.label}
-                                    {item.outdated && (
-                                      <span style={{ color: 'var(--nope-accent-orange)' }}> — outdated</span>
-                                    )}
+                                    {item.outdated && <span className="text-accent-orange"> — outdated</span>}
                                   </span>
                                   {!item.done && !item.outdated && (
                                     <a
@@ -913,11 +892,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                                     </a>
                                   )}
                                   {item.outdated && (
-                                    <span
-                                      className="text-micro flex-shrink-0"
-                                      style={{ color: 'var(--nope-accent-orange)' }}>
-                                      Re-copy YAML
-                                    </span>
+                                    <span className="text-accent-orange text-micro flex-shrink-0">Re-copy YAML</span>
                                   )}
                                 </div>
                               ))}

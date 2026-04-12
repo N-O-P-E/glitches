@@ -250,12 +250,12 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               </span>
             )}
             {themeCodeStatus === 'already' && (
-              <span className="text-xxs mt-[var(--nope-space-sm)] block" style={{ color: 'var(--nope-accent-orange)' }}>
+              <span className="text-accent-orange text-xxs mt-[var(--nope-space-sm)] block">
                 This theme is already unlocked.
               </span>
             )}
             {themeCodeStatus === 'success' && (
-              <span className="text-xxs mt-[var(--nope-space-sm)] block" style={{ color: 'var(--nope-accent-green)' }}>
+              <span className="text-accent-green text-xxs mt-[var(--nope-space-sm)] block">
                 Theme unlocked and activated.
               </span>
             )}
