@@ -48,6 +48,10 @@
   --nope-font-sans: "Geist Sans", system-ui, sans-serif;
   --nope-font-mono: "DM Mono", monospace;
 
+  /* Font sizes — micro scale */
+  --nope-text-micro: 10px;
+  --nope-text-xxs: 11px;
+
   /* Font sizes */
   --nope-text-xs: 12px;
   --nope-text-sm: 13px;
@@ -105,7 +109,19 @@
   --nope-radius-md: 10px;
   --nope-radius-lg: 14px;
   --nope-radius-xl: 20px;
+  --nope-radius-2xl: 24px;
   --nope-radius-full: 99px;
+
+  /* Icon sizes */
+  --nope-icon-xs: 12px;
+  --nope-icon-sm: 14px;
+  --nope-icon-md: 16px;
+  --nope-icon-lg: 20px;
+  --nope-icon-xl: 24px;
+
+  /* Semantic shadows */
+  --nope-shadow-toggle: 0 1px 3px rgba(0, 0, 0, 0.4);
+  --nope-glow-card-overlay: rgba(91, 108, 247, 0.08);
 
   /* ═══════════════════════════════════════
      COMPONENTS — Buttons
@@ -163,7 +179,7 @@
   --nope-card-border: var(--nope-border);
   --nope-card-padding: var(--nope-space-lg);
   /* outer radius = inner element radius + card padding, rounded to 24px */
-  --nope-card-radius: 24px;
+  --nope-card-radius: var(--nope-radius-2xl);
   --nope-card-gap: var(--nope-space-md);
 
   /* Card — checkbox inset */

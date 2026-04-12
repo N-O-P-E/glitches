@@ -42,13 +42,18 @@ export default {
         sans: 'var(--nope-font-sans)',
         mono: 'var(--nope-font-mono)',
       },
-      /* fontSize: use Tailwind defaults. Token sizes available via var(--nope-text-*) in inline styles */
+      fontSize: {
+        micro: ['var(--nope-text-micro)', { lineHeight: '1' }],
+        xxs: ['var(--nope-text-xxs)', { lineHeight: '1.5' }],
+      },
       borderRadius: {
         sm: 'var(--nope-radius-sm)',
         md: 'var(--nope-radius-md)',
         lg: 'var(--nope-radius-lg)',
         xl: 'var(--nope-radius-xl)',
+        '2xl': 'var(--nope-radius-2xl)',
         full: 'var(--nope-radius-full)',
+        card: 'var(--nope-card-radius)',
       },
       spacing: {
         xs: 'var(--nope-space-xs)',
