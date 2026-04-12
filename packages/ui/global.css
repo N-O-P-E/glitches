@@ -206,3 +206,76 @@ code {
 .card-section--divided {
   border-top: 1px solid var(--nope-border);
 }
+
+/* ═══════════════════════════════════════
+   Field group — label + subtitle + control
+   ═══════════════════════════════════════ */
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.field-group-label {
+  display: block;
+  font-size: var(--nope-text-sm);
+  font-weight: var(--nope-font-medium);
+  color: var(--nope-text-primary);
+  margin-bottom: 2px;
+  font-family: var(--nope-font-sans);
+}
+
+.field-group-subtitle {
+  display: block;
+  font-size: var(--nope-text-xxs);
+  line-height: var(--nope-leading-relaxed);
+  color: var(--nope-text-tertiary);
+  margin-bottom: var(--nope-space-md);
+  font-family: var(--nope-font-sans);
+}
+
+.field-group-helper {
+  display: flex;
+  align-items: center;
+  gap: var(--nope-space-xs);
+  font-size: var(--nope-text-micro);
+  margin-top: var(--nope-space-sm);
+  font-family: var(--nope-font-sans);
+  color: var(--nope-text-tertiary);
+}
+
+.field-group-helper--error { color: var(--nope-accent-red); }
+.field-group-helper--success { color: var(--nope-accent-green); }
+
+/* ═══════════════════════════════════════
+   Card header — dot + title + status + actions
+   ═══════════════════════════════════════ */
+
+.card-header {
+  display: flex;
+  align-items: center;
+  gap: var(--nope-card-gap);
+  padding: var(--nope-card-padding);
+  border-bottom: 1px solid var(--nope-border);
+}
+
+.card-header-title {
+  font-size: var(--nope-text-sm);
+  font-weight: var(--nope-font-medium);
+  color: var(--nope-text-primary);
+  font-family: var(--nope-font-sans);
+}
+
+.card-header-status {
+  margin-left: auto;
+  font-size: var(--nope-text-xs);
+  color: var(--nope-text-tertiary);
+  font-family: var(--nope-font-sans);
+}
+
+/* ═══════════════════════════════════════
+   Card section — padded content block
+   ═══════════════════════════════════════ */
+
+.card-section { padding: var(--nope-card-padding); }
+.card-section--divided { border-top: 1px solid var(--nope-border); }
