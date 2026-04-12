@@ -1,0 +1,25 @@
+// backendClient.ts
+const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
+
+export type Entitlement = {
+  email: string;
+  status: 'active' | 'trialing' | 'expired' | 'none';
+  plan: 'personal' | 'key' | null;
+  deviceId: string;
+};
+
+export const fetchEntitlement = async (params: {
+  googleAccessToken: string;
+  deviceId: string;
+}): Promise<{ token: string; claims: Entitlement; expiresIn: number }> => {
+  const res = await fetch(`${BASE}/entitlement`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw Object.assign(new Error(body.error ?? 'entitlement_failed'), { code: body.error, body });
+  }
+  return res.json();
+};
