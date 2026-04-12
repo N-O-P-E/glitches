@@ -399,15 +399,18 @@ export default function OptionsApp() {
         'unlockedThemes',
       ],
       result => {
-        // Theme — set state AND apply to document so it persists on load
+        // Theme — set state AND ensure localStorage is in sync (for the inline script)
         const savedBrand = result.extensionTheme as string | undefined;
         const savedBase = result.theme as string | undefined;
         if (savedBrand && savedBrand !== 'default') {
           setActiveBrandTheme(savedBrand);
-          document.documentElement.setAttribute('data-theme', savedBrand);
+          // Inline script already applied data-theme; just sync localStorage
+          localStorage.setItem('vir-theme', savedBrand);
         } else if (savedBase === 'light') {
           setBaseTheme('light');
-          document.documentElement.setAttribute('data-theme', 'light');
+          localStorage.setItem('vir-theme', 'light');
+        } else {
+          localStorage.removeItem('vir-theme');
         }
         if (Array.isArray(result.unlockedThemes)) {
           setUnlockedThemes(result.unlockedThemes as Array<{ id: string; label: string }>);
@@ -787,15 +790,18 @@ export default function OptionsApp() {
       setBaseTheme('light');
       setActiveBrandTheme('default');
       document.documentElement.setAttribute('data-theme', 'light');
+      localStorage.setItem('vir-theme', 'light');
       chrome.storage.local.set({ theme: 'light', extensionTheme: 'default' });
     } else if (themeId === 'dark') {
       setBaseTheme('dark');
       setActiveBrandTheme('default');
       document.documentElement.removeAttribute('data-theme');
+      localStorage.removeItem('vir-theme');
       chrome.storage.local.set({ theme: 'dark', extensionTheme: 'default' });
     } else {
       setActiveBrandTheme(themeId);
       document.documentElement.setAttribute('data-theme', themeId);
+      localStorage.setItem('vir-theme', themeId);
       chrome.storage.local.set({ extensionTheme: themeId });
     }
   };
@@ -842,7 +848,7 @@ export default function OptionsApp() {
     <div className="bg-bg relative min-h-screen font-sans">
       <DotGridBackground />
 
-      <div className="relative z-[1] mx-auto max-w-3xl px-6 py-12">
+      <div className="relative z-[1] mx-auto max-w-5xl px-6 py-12">
         {/* Page header */}
         <div className="fade-slide-in mb-[var(--nope-space-2xl)] flex flex-col items-center text-center">
           <div
@@ -865,7 +871,7 @@ export default function OptionsApp() {
         </div>
 
         {/* Two-column grid */}
-        <div className="fade-slide-in grid grid-cols-2 items-start gap-[var(--nope-space-xl)]">
+        <div className="fade-slide-in grid grid-cols-3 items-start gap-[var(--nope-space-xl)]">
           {/* ═══════════════════════════════════════
              GitHub
              ═══════════════════════════════════════ */}
@@ -1292,7 +1298,7 @@ export default function OptionsApp() {
           {/* ═══════════════════════════════════════
              Auto-fix with Claude Code — full width
              ═══════════════════════════════════════ */}
-          <section ref={autofixRef} className="col-span-2">
+          <section ref={autofixRef} className="col-span-2" style={{ gridColumn: 'span 2' }}>
             {(() => {
               const isConnected = anthropicKeyStatus === 'valid';
               const readyCount = isConnected
@@ -2136,7 +2142,7 @@ export default function OptionsApp() {
           {/* ═══════════════════════════════════════
              About
              ═══════════════════════════════════════ */}
-          <section ref={aboutRef} className="col-span-2">
+          <section ref={aboutRef} className="col-span-3">
             <div className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
               <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
                 <span className="text-text-primary text-sm font-medium">Visual Issue Reporter</span>
