@@ -1,7 +1,6 @@
 import IssueCard from '../components/IssueCard';
-import RepoSelector from '../components/RepoSelector';
 import ToolButton from '../components/ToolButton';
-import { SettingsCard, StatusDot, Icon, DotGridBackground } from '@extension/ui';
+import { Icon, DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { PageIssue, RecordingCompleteMessage } from '@extension/shared';
 
@@ -157,15 +156,10 @@ export default function HomeView({
   onRecordingStateChange,
   onVideoUploadUpdate,
 }: HomeViewProps) {
-  const [repos, setRepos] = useState<string[]>([]);
-  const [selectedRepo, setSelectedRepo] = useState('');
   const [activeTool, setActiveTool] = useState<'select' | 'pencil' | 'inspect' | null>(null);
   const [issues, setIssues] = useState<PageIssue[]>([]);
   const [loading, setLoading] = useState(false);
   const [patConnected, setPatConnected] = useState(false);
-  const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
-  const [selectedBranch, setSelectedBranch] = useState('');
-  const [branchesLoading, setBranchesLoading] = useState(false);
 
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
@@ -195,11 +189,6 @@ export default function HomeView({
 
   // Load settings from storage
   useEffect(() => {
-    chrome.storage.local.get(['repoList', 'selectedRepo']).then(result => {
-      const repoList = (result.repoList as string[]) ?? [];
-      if (repoList.length) setRepos(repoList);
-      if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
-    });
     chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean }) => {
       setPatConnected(!!response?.connected);
     });
@@ -301,39 +290,6 @@ export default function HomeView({
       chrome.tabs.onActivated.removeListener(onActivated);
     };
   }, [fetchIssues]);
-
-  const handleRepoChange = (repo: string) => {
-    setSelectedRepo(repo);
-    setSelectedBranch('');
-    setBranches([]);
-    chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-  };
-
-  // Fetch branches when repo changes
-  useEffect(() => {
-    if (!selectedRepo) return;
-    setBranchesLoading(true);
-    chrome.runtime.sendMessage(
-      { type: 'FETCH_BRANCHES', payload: { repo: selectedRepo } },
-      (response: { success: boolean; branches?: Array<{ name: string; default: boolean }> }) => {
-        setBranchesLoading(false);
-        if (response?.success && response.branches) {
-          setBranches(response.branches);
-          // Load saved branch or use default
-          chrome.storage.local.get('selectedBranch').then(result => {
-            const saved = result.selectedBranch as string | undefined;
-            if (saved && response.branches!.some(b => b.name === saved)) {
-              setSelectedBranch(saved);
-            } else {
-              const defaultBranch = response.branches!.find(b => b.default)?.name ?? '';
-              setSelectedBranch(defaultBranch);
-              chrome.storage.local.set({ selectedBranch: defaultBranch });
-            }
-          });
-        }
-      },
-    );
-  }, [selectedRepo]);
 
   const [toolError, setToolError] = useState('');
   const [micHovered, setMicHovered] = useState(false);
@@ -613,74 +569,19 @@ export default function HomeView({
         </div>
 
         {/* ── 2. Actions Card ───────────────────────── */}
-        <SettingsCard title="Actions">
-          {/* Repo + branch selector */}
-          <div className="card-section">
-            <RepoSelector
-              selectedRepo={selectedRepo}
-              repos={repos}
-              onChange={handleRepoChange}
-              onOpenSettings={onOpenSettings}
-            />
-            {selectedRepo && (branchesLoading || branches.length > 1) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, height: 20, minWidth: 0 }}>
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
-                  <path
-                    d="M6 3v12M18 9a3 3 0 100-6 3 3 0 000 6zM6 21a3 3 0 100-6 3 3 0 000 6zM18 9a9 9 0 01-9 9"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                {branchesLoading ? (
-                  <span style={{ fontSize: 12, color: 'var(--nope-text-tertiary)' }}>Loading...</span>
-                ) : (
-                  <select
-                    value={selectedBranch}
-                    onChange={e => {
-                      setSelectedBranch(e.target.value);
-                      chrome.storage.local.set({ selectedBranch: e.target.value });
-                    }}
-                    style={{
-                      flex: 1,
-                      background: 'transparent',
-                      border: 'none',
-                      color: 'var(--nope-text-secondary)',
-                      fontFamily: 'var(--font-body)',
-                      fontSize: 12,
-                      outline: 'none',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      cursor: 'pointer',
-                      padding: '2px 0',
-                      textDecoration: 'underline',
-                      textDecorationColor: 'var(--nope-text-tertiary)',
-                      textUnderlineOffset: '3px',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      minWidth: 0,
-                    }}>
-                    {branches.map(b => (
-                      <option key={b.name} value={b.name} style={{ background: 'var(--nope-bg-secondary)' }}>
-                        {b.name}
-                        {b.default ? ' (default)' : ''}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-            )}
+        <div
+          style={{
+            background: 'var(--nope-bg-secondary)',
+            borderRadius: 'var(--nope-radius-2xl)',
+            border: '1px solid var(--nope-border)',
+            overflow: 'hidden',
+          }}>
+          <div className="card-header">
+            <span className="card-header-title">Actions</span>
           </div>
 
           {/* Tool grid */}
-          <div className="card-section card-section--divided" style={{ position: 'relative' }}>
+          <div className="card-section">
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <ToolButton
                 icon="select"
@@ -860,27 +761,35 @@ export default function HomeView({
               <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--nope-accent-red)' }}>{recordingError}</p>
             )}
           </div>
-        </SettingsCard>
+        </div>
 
         {/* ── 3. Page Issues Card ───────────────────── */}
-        <SettingsCard
-          title="Page Issues"
-          headerRight={
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                background: 'var(--nope-accent)',
-                color: '#ffffff',
-                borderRadius: 99,
-                padding: '1px 7px',
-                minWidth: 20,
-                textAlign: 'center',
-                display: 'inline-block',
-              }}>
-              {issues.length}
-            </span>
-          }>
+        <div
+          style={{
+            background: 'var(--nope-bg-secondary)',
+            borderRadius: 'var(--nope-radius-2xl)',
+            border: '1px solid var(--nope-border)',
+            overflow: 'hidden',
+          }}>
+          <div className="card-header">
+            <span className="card-header-title">Page Issues</span>
+            <div className="ml-auto">
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 600,
+                  background: 'var(--nope-accent)',
+                  color: '#ffffff',
+                  borderRadius: 99,
+                  padding: '1px 7px',
+                  minWidth: 20,
+                  textAlign: 'center',
+                  display: 'inline-block',
+                }}>
+                {issues.length}
+              </span>
+            </div>
+          </div>
           <div className="card-section">
             {loading && <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)' }}>Loading...</p>}
             {!loading && issues.length === 0 && (
@@ -896,11 +805,21 @@ export default function HomeView({
               </div>
             )}
           </div>
-        </SettingsCard>
+        </div>
 
         {/* ── 4. Connectors Card ────────────────────── */}
-        <SettingsCard title="Connectors">
-          {/* GitHub row */}
+        <div
+          style={{
+            background: 'var(--nope-bg-secondary)',
+            borderRadius: 'var(--nope-radius-2xl)',
+            border: '1px solid var(--nope-border)',
+            overflow: 'hidden',
+          }}>
+          <div className="card-header">
+            <span className="card-header-title">Connectors</span>
+          </div>
+
+          {/* GitHub row — no borderTop here, card-header already has border-bottom */}
           <button
             onClick={() => onOpenSettings?.('token')}
             style={{
@@ -917,7 +836,16 @@ export default function HomeView({
             }}
             onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
             onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
-            <StatusDot status={patConnected ? 'green' : 'red'} />
+            <div
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                flexShrink: 0,
+                backgroundColor: patConnected ? 'var(--nope-dot-green-bg)' : 'var(--nope-dot-red-bg)',
+                boxShadow: patConnected ? 'var(--nope-dot-green-shadow)' : 'var(--nope-dot-red-shadow)',
+              }}
+            />
             <span
               style={{
                 fontSize: 13,
@@ -939,8 +867,7 @@ export default function HomeView({
             <Icon
               name="chevron-down"
               size="xs"
-              className="text-text-tertiary flex-none"
-              style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}
+              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
             />
           </button>
 
@@ -962,7 +889,26 @@ export default function HomeView({
             }}
             onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
             onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
-            <StatusDot status={jiraConnected ? (selectedJiraProject ? 'green' : 'orange') : 'red'} />
+            <div
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                flexShrink: 0,
+                backgroundColor:
+                  jiraConnected && selectedJiraProject
+                    ? 'var(--nope-dot-green-bg)'
+                    : jiraConnected
+                      ? 'var(--nope-dot-orange-bg)'
+                      : 'var(--nope-dot-red-bg)',
+                boxShadow:
+                  jiraConnected && selectedJiraProject
+                    ? 'var(--nope-dot-green-shadow)'
+                    : jiraConnected
+                      ? 'var(--nope-dot-orange-shadow)'
+                      : 'var(--nope-dot-red-shadow)',
+              }}
+            />
             <span
               style={{
                 fontSize: 13,
@@ -988,11 +934,10 @@ export default function HomeView({
             <Icon
               name="chevron-down"
               size="xs"
-              className="text-text-tertiary flex-none"
-              style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}
+              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
             />
           </button>
-        </SettingsCard>
+        </div>
       </div>
     </div>
   );
