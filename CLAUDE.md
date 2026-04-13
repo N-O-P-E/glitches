@@ -97,3 +97,17 @@ Load `dist/` as unpacked extension in `chrome://extensions` (Developer mode).
 | `cookies` | Read GitHub session cookies for user-attachments video upload |
 | `declarativeNetRequest` | Inject Cookie/Origin/Referer headers that `fetch()` strips |
 | `host_permissions: <all_urls>` | Inject content scripts and capture screenshots on any page |
+
+## Paywall
+
+The extension is gated behind a Supabase-hosted paywall. Users sign in with their Google account (via `chrome.identity.getAuthToken`) and the side panel fetches an entitlement JWT from the `entitlement` Edge Function. JWTs are cached in `chrome.storage.local` for 24 hours. See `docs/paywall.md` for the architecture and `backend/STRIPE_SETUP.md` for dashboard setup.
+
+Key entry points:
+
+- **Sign in:** `pages/side-panel/src/auth/useGoogleSignIn.ts`
+- **Entitlement check:** `pages/side-panel/src/auth/useEntitlement.ts`
+- **Paywall gate (UI):** `Gate` component in `pages/side-panel/src/SidePanel.tsx`
+- **Background gate (tool activation):** `isEntitled()` in `chrome-extension/src/background/index.ts`
+- **Backend:** Supabase project `glitches` (ref `hbieoplhrwygajqripla`), Edge Functions in `backend/supabase/functions/`
+
+Extension ID is pinned via the `key` field in `manifest.ts` — production ID is `ielbfjojgjecgfkhojnmlcmfgfldjaji`.
