@@ -1,10 +1,11 @@
 import AssigneeSelect from '../components/AssigneeSelect';
+import ConnectorRow from '../components/ConnectorRow';
 import JiraEpicSelect from '../components/JiraEpicSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
 import SearchableSelect from '../components/SearchableSelect';
-import { DotGridBackground, SettingsCard } from '@extension/ui';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { SettingsCard } from '@extension/ui';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
 import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
@@ -35,16 +36,55 @@ interface CreateIssueViewProps {
   jiraConnected?: boolean;
 }
 
-const colors = {
-  bgPrimary: 'var(--bg-primary)',
-  inputBg: 'var(--bg-input)',
-  border: 'var(--border-default)',
-  textPrimary: 'var(--text-primary)',
-  textSecondary: 'var(--text-secondary)',
-  textMuted: 'var(--text-muted)',
-  success: 'var(--status-success)',
-  error: 'var(--status-error)',
-} as const;
+const BRANCH_PRIORITY = ['main', 'master'];
+const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
+
+interface UrlPresetSettings {
+  selectedRepo: string;
+  selectedBranch: string;
+  selectedLabels: string[];
+  selectedAssignee: string;
+  autoFixChecked: boolean;
+  selectedJiraProject: string;
+  selectedIssueType: string;
+  selectedJiraEpic: string;
+  selectedJiraAssignee: string;
+  selectedJiraPriority: string;
+}
+
+const normalizePresetKey = (urlString: string): string => {
+  try {
+    const url = new URL(urlString);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+    return `${hostname}${pathname}`;
+  } catch {
+    return '';
+  }
+};
+
+const normalizePresetSettings = (settings: UrlPresetSettings): UrlPresetSettings => ({
+  ...settings,
+  selectedLabels: [...settings.selectedLabels].sort((a, b) => a.localeCompare(b)),
+});
+
+const arePresetSettingsEqual = (a: UrlPresetSettings, b: UrlPresetSettings): boolean =>
+  JSON.stringify(normalizePresetSettings(a)) === JSON.stringify(normalizePresetSettings(b));
+
+const compareBranches = (a: string, b: string) => {
+  const normalizedA = a.toLowerCase();
+  const normalizedB = b.toLowerCase();
+  const priorityA = BRANCH_PRIORITY.indexOf(normalizedA);
+  const priorityB = BRANCH_PRIORITY.indexOf(normalizedB);
+
+  if (priorityA !== -1 || priorityB !== -1) {
+    if (priorityA === -1) return 1;
+    if (priorityB === -1) return -1;
+    return priorityA - priorityB;
+  }
+
+  return normalizedA.localeCompare(normalizedB);
+};
 
 export default function CreateIssueView({
   captureData,
@@ -95,8 +135,41 @@ export default function CreateIssueView({
   const [successUrl, setSuccessUrl] = useState('');
   const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
   const [autoFixError, setAutoFixError] = useState<string | null>(null);
+  const [activeTabUrl, setActiveTabUrl] = useState('');
+  const [presetSaveState, setPresetSaveState] = useState<'idle' | 'saved' | 'forgotten'>('idle');
+  const [savedPreset, setSavedPreset] = useState<UrlPresetSettings | null>(null);
   const githubSelected = !!githubConnected;
   const jiraSelected = !!jiraConnected;
+  const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
+  const presetKey = normalizePresetKey(currentPageUrl);
+  const currentPresetDraft: UrlPresetSettings = useMemo(
+    () => ({
+      selectedRepo,
+      selectedBranch,
+      selectedLabels,
+      selectedAssignee,
+      autoFixChecked,
+      selectedJiraProject,
+      selectedIssueType,
+      selectedJiraEpic,
+      selectedJiraAssignee,
+      selectedJiraPriority,
+    }),
+    [
+      selectedRepo,
+      selectedBranch,
+      selectedLabels,
+      selectedAssignee,
+      autoFixChecked,
+      selectedJiraProject,
+      selectedIssueType,
+      selectedJiraEpic,
+      selectedJiraAssignee,
+      selectedJiraPriority,
+    ],
+  );
+  const hasPreset = !!savedPreset;
+  const isPresetDirty = !!savedPreset && !arePresetSettingsEqual(currentPresetDraft, savedPreset);
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -108,6 +181,12 @@ export default function CreateIssueView({
       });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.url) setActiveTabUrl(tab.url);
+    });
+  }, []);
 
   useEffect(() => {
     chrome.storage.local.get('githubPatUser').then(result => {
@@ -150,6 +229,39 @@ export default function CreateIssueView({
       if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
     });
   }, []);
+
+  useEffect(() => {
+    if (!presetKey) {
+      setSavedPreset(null);
+      return;
+    }
+    chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
+      const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
+      const preset = allPresets[presetKey];
+      if (!preset) {
+        setSavedPreset(null);
+        return;
+      }
+      setSavedPreset(preset);
+
+      setSelectedRepo(preset.selectedRepo || '');
+      setSelectedBranch(preset.selectedBranch || '');
+      setSelectedLabels(Array.isArray(preset.selectedLabels) ? preset.selectedLabels : []);
+      setSelectedAssignee(preset.selectedAssignee || '');
+      setAutoFixChecked(!!preset.autoFixChecked);
+      setSelectedJiraProject(preset.selectedJiraProject || '');
+      setSelectedIssueType(preset.selectedIssueType || '');
+      setSelectedJiraEpic(preset.selectedJiraEpic || '');
+      setSelectedJiraAssignee(preset.selectedJiraAssignee || '');
+      setSelectedJiraPriority(preset.selectedJiraPriority || '');
+
+      void chrome.storage.local.set({
+        selectedRepo: preset.selectedRepo || '',
+        selectedBranch: preset.selectedBranch || '',
+        selectedJiraProject: preset.selectedJiraProject || '',
+      });
+    });
+  }, [presetKey]);
 
   // Fetch JIRA issue types when project changes
   useEffect(() => {
@@ -239,13 +351,18 @@ export default function CreateIssueView({
       (response: { success: boolean; branches?: Array<{ name: string; default: boolean }> }) => {
         setBranchesLoading(false);
         if (response?.success && response.branches) {
-          setBranches(response.branches);
+          const sortedBranches = [...response.branches].sort((a, b) => compareBranches(a.name, b.name));
+          setBranches(sortedBranches);
           chrome.storage.local.get('selectedBranch').then(result => {
             const saved = result.selectedBranch as string | undefined;
-            if (saved && response.branches!.some(b => b.name === saved)) {
+            if (saved && sortedBranches.some(b => b.name === saved)) {
               setSelectedBranch(saved);
             } else {
-              const defaultBranch = response.branches!.find(b => b.default)?.name ?? '';
+              const defaultBranch =
+                sortedBranches.find(b => b.default)?.name ??
+                sortedBranches.find(b => BRANCH_PRIORITY.includes(b.name.toLowerCase()))?.name ??
+                sortedBranches[0]?.name ??
+                '';
               setSelectedBranch(defaultBranch);
               chrome.storage.local.set({ selectedBranch: defaultBranch });
             }
@@ -520,6 +637,40 @@ export default function CreateIssueView({
     liveBrowserMetadata,
   ]);
 
+  const handleSavePreset = useCallback(async () => {
+    if (!presetKey) return;
+    const preset: UrlPresetSettings = currentPresetDraft;
+
+    const current = await chrome.storage.local.get(URL_PRESETS_STORAGE_KEY);
+    const allPresets = (current[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
+    await chrome.storage.local.set({
+      [URL_PRESETS_STORAGE_KEY]: {
+        ...allPresets,
+        [presetKey]: preset,
+      },
+    });
+    setSavedPreset(preset);
+    setPresetSaveState('saved');
+  }, [presetKey, currentPresetDraft]);
+
+  const handleForgetPreset = useCallback(async () => {
+    if (!presetKey) return;
+    const current = await chrome.storage.local.get(URL_PRESETS_STORAGE_KEY);
+    const allPresets = (current[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
+    if (!(presetKey in allPresets)) return;
+    const rest = { ...allPresets };
+    delete rest[presetKey];
+    await chrome.storage.local.set({ [URL_PRESETS_STORAGE_KEY]: rest });
+    setSavedPreset(null);
+    setPresetSaveState('forgotten');
+  }, [presetKey]);
+
+  useEffect(() => {
+    if (presetSaveState === 'idle') return;
+    const timeout = setTimeout(() => setPresetSaveState('idle'), 1800);
+    return () => clearTimeout(timeout);
+  }, [presetSaveState]);
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -532,188 +683,125 @@ export default function CreateIssueView({
   }, [handleSubmit]);
 
   const openOptionsSection = useCallback((section: 'github' | 'jira') => {
-    void chrome.tabs.create({
-      url: chrome.runtime.getURL(`options/index.html?section=${section}`),
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section },
     });
   }, []);
 
   if (successUrl !== undefined && successUrl !== '') {
     return (
-      <div
-        style={{
-          flex: 1,
-          minHeight: 'calc(100vh - 60px)',
-          background: colors.bgPrimary,
-          color: colors.textPrimary,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '40px 32px',
-          textAlign: 'center',
-        }}>
-        {/* Icon */}
-        <div
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 16,
-            background: 'var(--accent-10)',
-            border: '1px solid var(--accent-20)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 20,
-          }}>
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ color: 'var(--accent-subtle)' }}>
-            <path
-              d="M10.7998 14.0147L8.78539 13.4853L8.28179 11.8971L6.77099 11.3676L6.53209 10.3631C6.37692 9.71056 5.79399 9.25 5.12329 9.25C4.4703 9.25 3.9 9.68951 3.83879 10.3396C3.7639 11.1349 3.7654 12.2732 4.13328 13.4372C4.85399 15.7174 7.73342 18.25 7.73342 18.25"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M9.41183 21.2998H17.8574C23.1531 14.1426 19.3131 0.0716867 9.73622 3.26372L10.6287 5.39186L10.233 6.69549L11.399 7.65333L10.9023 9.67504L11.8958 11.1912L11.399 14.7292L7.75 18.1078C7.75 20.236 9.41183 21.2998 9.41183 21.2998Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M6.89045 3.53518L6.40769 2.28C6.34281 2.11131 6.18074 2 6 2C5.81926 2 5.65719 2.11131 5.59231 2.28L5.10955 3.53518C5.00797 3.79927 4.79927 4.00797 4.53518 4.10955L3.28 4.59231C3.11131 4.65719 3 4.81926 3 5C3 5.18074 3.11131 5.34281 3.28 5.40769L4.53518 5.89045C4.79927 5.99203 5.00797 6.20073 5.10955 6.46482L5.59231 7.72C5.65719 7.88869 5.81926 8 6 8C6.18074 8 6.34281 7.88869 6.40769 7.72L6.89045 6.46482C6.99203 6.20073 7.20073 5.99203 7.46482 5.89045L8.72 5.40769C8.88869 5.34281 9 5.18074 9 5C9 4.81926 8.88869 4.65719 8.72 4.59231L7.46482 4.10955C7.20073 4.00797 6.99203 3.79927 6.89045 3.53518Z"
-              fill="currentColor"
-            />
-          </svg>
-        </div>
+      <main className="create-issue-success">
+        <section className="create-issue-success-card" aria-live="polite">
+          <div className="create-issue-success-icon">
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="create-issue-success-icon-svg">
+              <path
+                d="M10.7998 14.0147L8.78539 13.4853L8.28179 11.8971L6.77099 11.3676L6.53209 10.3631C6.37692 9.71056 5.79399 9.25 5.12329 9.25C4.4703 9.25 3.9 9.68951 3.83879 10.3396C3.7639 11.1349 3.7654 12.2732 4.13328 13.4372C4.85399 15.7174 7.73342 18.25 7.73342 18.25"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M9.41183 21.2998H17.8574C23.1531 14.1426 19.3131 0.0716867 9.73622 3.26372L10.6287 5.39186L10.233 6.69549L11.399 7.65333L10.9023 9.67504L11.8958 11.1912L11.399 14.7292L7.75 18.1078C7.75 20.236 9.41183 21.2998 9.41183 21.2998Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M6.89045 3.53518L6.40769 2.28C6.34281 2.11131 6.18074 2 6 2C5.81926 2 5.65719 2.11131 5.59231 2.28L5.10955 3.53518C5.00797 3.79927 4.79927 4.00797 4.53518 4.10955L3.28 4.59231C3.11131 4.65719 3 4.81926 3 5C3 5.18074 3.11131 5.34281 3.28 5.40769L4.53518 5.89045C4.79927 5.99203 5.00797 6.20073 5.10955 6.46482L5.59231 7.72C5.65719 7.88869 5.81926 8 6 8C6.18074 8 6.34281 7.88869 6.40769 7.72L6.89045 6.46482C6.99203 6.20073 7.20073 5.99203 7.46482 5.89045L8.72 5.40769C8.88869 5.34281 9 5.18074 9 5C9 4.81926 8.88869 4.65719 8.72 4.59231L7.46482 4.10955C7.20073 4.00797 6.99203 3.79927 6.89045 3.53518Z"
+                fill="currentColor"
+              />
+            </svg>
+          </div>
 
-        {/* Title */}
-        <h2
-          style={{
-            fontSize: 22,
-            margin: '0 0 8px',
-            color: colors.textPrimary,
-          }}>
-          Issue reported
-        </h2>
+          <h2 className="create-issue-success-title">Issue reported</h2>
 
-        {/* Subtitle — context-aware based on auto-fix result */}
-        <p
-          style={{
-            fontSize: 13,
-            color: 'var(--text-secondary)',
-            margin: '0 0 24px',
-            lineHeight: 1.5,
-            maxWidth: 280,
-          }}>
-          {autoFixResult === 'triggered'
-            ? 'Claude Code is analyzing the issue and will open a PR with the fix.'
-            : autoFixResult === 'no-workflow'
-              ? 'Issue labeled for auto-fix, but the workflow file is missing. Add it via Settings to enable Claude Code.'
-              : autoFixResult === 'failed'
-                ? `Auto-fix setup failed${autoFixError ? `: ${autoFixError}` : '.'}`
-                : 'Now use your favorite claw to fix this issue properly.'}
-        </p>
+          <p className="create-issue-success-subtitle">
+            {autoFixResult === 'triggered'
+              ? 'Claude Code is analyzing the issue and will open a PR with the fix.'
+              : autoFixResult === 'no-workflow'
+                ? 'Issue labeled for auto-fix, but the workflow file is missing. Add it via Settings to enable Claude Code.'
+                : autoFixResult === 'failed'
+                  ? `Auto-fix setup failed${autoFixError ? `: ${autoFixError}` : '.'}`
+                  : 'Now use your favorite claw to fix this issue properly.'}
+          </p>
 
-        {/* View on GitHub button */}
-        <a
-          href={successUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => onSuccess()}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '10px 20px',
-            background: 'var(--accent-gradient)',
-            color: 'var(--text-on-accent)',
-            borderRadius: 10,
-            fontSize: 14,
-            fontWeight: 600,
-            textDecoration: 'none',
-            transition: 'all 0.15s',
-            boxShadow: '0 4px 16px var(--accent-15)',
-          }}>
-          {successUrl.includes('atlassian') ? 'View in Jira' : 'View on GitHub'}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </a>
+          <a
+            href={successUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => onSuccess()}
+            className="create-issue-success-link">
+            {successUrl.includes('atlassian') ? 'View in Jira' : 'View on GitHub'}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-hidden="true">
+              <path
+                d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
+          </a>
 
-        {/* Back link */}
-        <button
-          onClick={onSuccess}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-muted)',
-            fontSize: 12,
-            cursor: 'pointer',
-            marginTop: 16,
-            padding: 0,
-            transition: 'all 0.15s',
-          }}>
-          Report another issue
-        </button>
-        {autoFixResult === 'no-workflow' && (
-          <button
-            onClick={() => onOpenWizard?.(2)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--accent-link)',
-              fontSize: 12,
-              cursor: 'pointer',
-              marginTop: 8,
-              textDecoration: 'underline',
-            }}>
-            Complete Claude Code setup
+          <button onClick={onSuccess} className="create-issue-success-secondary-btn">
+            Report another issue
           </button>
-        )}
-      </div>
+          {autoFixResult === 'no-workflow' && (
+            <button onClick={() => onOpenWizard?.(2)} className="create-issue-success-setup-btn">
+              Complete Claude Code setup
+            </button>
+          )}
+        </section>
+      </main>
     );
   }
 
-  return (
-    <div className="bg-bg relative min-h-screen font-sans">
-      <DotGridBackground />
+  const isSubmitDisabled =
+    submitting ||
+    (!githubSelected && !jiraSelected) ||
+    (githubSelected && !selectedRepo) ||
+    (jiraSelected && !selectedJiraProject);
 
-      {/* Header */}
-      <div
-        className="relative z-[1]"
-        style={{ padding: '20px 20px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button
-          onClick={onBack}
-          className="icon-btn"
-          style={{
-            width: 32,
-            height: 32,
-            borderRadius: 10,
-            border: '1px solid var(--nope-border)',
-            background: 'var(--nope-bg-secondary)',
-            cursor: 'pointer',
-            color: 'var(--nope-text-tertiary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            padding: 0,
-            transition: 'all 150ms var(--nope-ease-out-cubic)',
-          }}
-          aria-label="Back">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+  const videoStatusClass =
+    videoUploadStatus?.status === 'uploading'
+      ? 'create-issue-video-status create-issue-video-status--uploading'
+      : videoUploadStatus?.status === 'success'
+        ? 'create-issue-video-status create-issue-video-status--success'
+        : 'create-issue-video-status create-issue-video-status--error';
+
+  const presetButtonClass = [
+    'create-issue-preset-btn',
+    presetSaveState === 'saved'
+      ? 'create-issue-preset-btn--saved'
+      : presetSaveState === 'forgotten'
+        ? 'create-issue-preset-btn--forgotten'
+        : isPresetDirty
+          ? 'create-issue-preset-btn--dirty'
+          : '',
+    !presetKey || submitting ? 'create-issue-preset-btn--disabled' : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <main className="sidepanel-view">
+      <header className="create-issue-header">
+        <button onClick={onBack} className="icon-btn create-issue-back-btn" aria-label="Back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path
               d="M19.25 12H4.75M11 5.75L4.75 12L11 18.25"
               stroke="currentColor"
@@ -723,61 +811,20 @@ export default function CreateIssueView({
             />
           </svg>
         </button>
-        <h1
-          style={{
-            margin: 0,
-            fontSize: 20,
-            fontWeight: 600,
-            letterSpacing: '-0.03em',
-            lineHeight: 1.25,
-            color: 'var(--nope-text-primary)',
-          }}>
-          Create Issue
-        </h1>
-      </div>
+        <h1 className="create-issue-title">Create Issue</h1>
+      </header>
 
-      <div
-        className="relative z-[1]"
-        style={{ padding: '16px 20px 80px', display: 'flex', flexDirection: 'column', gap: 'var(--nope-space-lg)' }}>
-        <div
-          style={{
-            background: 'var(--nope-bg-secondary)',
-            borderRadius: 'var(--nope-radius-2xl)',
-            border: '1px solid var(--nope-border)',
-            overflow: 'hidden',
-          }}>
-          {videoUploadStatus && (
-            <div style={{ padding: '12px 16px', borderBottom: '1px solid var(--nope-border)' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '10px 12px',
-                  borderRadius: 'var(--nope-radius-md)',
-                  fontSize: 13,
-                  fontWeight: 500,
-                  background:
-                    videoUploadStatus.status === 'uploading'
-                      ? 'var(--bg-input)'
-                      : videoUploadStatus.status === 'success'
-                        ? 'rgba(34, 197, 94, 0.1)'
-                        : 'rgba(239, 68, 68, 0.1)',
-                  color:
-                    videoUploadStatus.status === 'uploading'
-                      ? 'var(--text-secondary)'
-                      : videoUploadStatus.status === 'success'
-                        ? 'var(--status-success)'
-                        : 'var(--status-error)',
-                  border: `1px solid ${
-                    videoUploadStatus.status === 'uploading'
-                      ? 'var(--border-default)'
-                      : videoUploadStatus.status === 'success'
-                        ? 'rgba(34, 197, 94, 0.2)'
-                        : 'rgba(239, 68, 68, 0.2)'
-                  }`,
-                }}>
-                <span style={{ flex: 1 }}>
+      <form
+        className="create-issue-form"
+        onSubmit={e => {
+          e.preventDefault();
+          void handleSubmit();
+        }}>
+        <SettingsCard title="Issue summary">
+          <div className="card-section">
+            {videoUploadStatus && (
+              <div className={videoStatusClass}>
+                <span className="create-issue-video-status-label">
                   {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
                   {videoUploadStatus.status === 'success' && 'Recording ready'}
                   {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
@@ -787,72 +834,38 @@ export default function CreateIssueView({
                     href={videoUploadStatus.videoUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: 'inherit', fontSize: 12, opacity: 0.75 }}>
+                    className="create-issue-video-status-link">
                     Preview
                   </a>
                 )}
               </div>
-            </div>
-          )}
-
-          <div style={{ padding: '14px 16px' }}>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 500,
-                color: 'var(--nope-text-tertiary)',
-                marginBottom: 6,
-                display: 'block',
-                fontFamily: 'var(--nope-font-sans)',
-              }}>
-              Issue Summary
-            </span>
+            )}
+            <label htmlFor="issue-description" className="create-issue-field-label">
+              Issue description
+            </label>
             <textarea
+              id="issue-description"
               placeholder="Describe the issue..."
               value={description}
               onChange={e => setDescription(e.target.value)}
-              style={{
-                width: '100%',
-                minHeight: 100,
-                background: 'var(--nope-input-bg)',
-                border: '1px solid var(--nope-input-border)',
-                borderRadius: 'var(--nope-radius-md)',
-                padding: '12px 14px',
-                color: 'var(--nope-text-primary)',
-                fontSize: 14,
-                outline: 'none',
-                resize: 'vertical',
-                boxSizing: 'border-box',
-              }}
+              className="create-issue-description-input"
             />
           </div>
 
           {liveBrowserMetadata && (
-            <div style={{ borderTop: '1px solid var(--nope-border)' }}>
+            <section className="create-issue-environment">
               <button
+                type="button"
                 onClick={() => setEnvironmentExpanded(prev => !prev)}
-                style={{
-                  width: '100%',
-                  background: 'transparent',
-                  border: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '12px 16px',
-                  cursor: 'pointer',
-                }}
+                className="create-issue-environment-toggle"
                 aria-expanded={environmentExpanded}>
-                <span style={{ color: 'var(--nope-text-primary)', fontSize: 13, fontWeight: 500 }}>Environment</span>
+                <span className="create-issue-environment-label">Environment</span>
                 <svg
-                  width="14"
-                  height="14"
+                  width="12"
+                  height="12"
                   viewBox="0 0 24 24"
                   fill="none"
-                  style={{
-                    color: 'var(--nope-text-tertiary)',
-                    transform: environmentExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: 'transform 0.15s ease',
-                  }}>
+                  className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
                   <path
                     d="M6.75 9.75L12 15L17.25 9.75"
                     stroke="currentColor"
@@ -862,70 +875,53 @@ export default function CreateIssueView({
                   />
                 </svg>
               </button>
+
               {environmentExpanded && (
-                <div style={{ padding: '0 16px 14px' }}>
-                  <div
-                    style={{
-                      padding: '10px 12px',
-                      background: 'var(--nope-input-bg)',
-                      border: '1px solid var(--nope-input-border)',
-                      borderRadius: 'var(--nope-radius-md)',
-                    }}>
-                    <div
-                      style={{ display: 'flex', gap: 6, flexWrap: 'wrap', fontSize: 11, color: colors.textSecondary }}>
-                      <span
-                        style={{
-                          background: 'var(--nope-border)',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--nope-radius-sm)',
-                        }}>
+                <div className="create-issue-environment-content">
+                  <div className="create-issue-environment-panel">
+                    <div className="create-issue-environment-tags">
+                      <span className="create-issue-environment-tag">
                         {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
                       </span>
-                      <span
-                        style={{
-                          background: 'var(--nope-border)',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--nope-radius-sm)',
-                        }}>
+                      <span className="create-issue-environment-tag">
                         {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
                       </span>
-                      <span
-                        style={{
-                          background: 'var(--nope-border)',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--nope-radius-sm)',
-                        }}>
+                      <span className="create-issue-environment-tag">
                         {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
                         {liveBrowserMetadata.device.pixelRatio}x
                       </span>
-                      <span
-                        style={{
-                          background: 'var(--nope-border)',
-                          padding: '2px 6px',
-                          borderRadius: 'var(--nope-radius-sm)',
-                        }}>
-                        {liveBrowserMetadata.device.colorScheme}
-                      </span>
+                      <span className="create-issue-environment-tag">{liveBrowserMetadata.device.colorScheme}</span>
                     </div>
                   </div>
                 </div>
               )}
-            </div>
+            </section>
           )}
-        </div>
+        </SettingsCard>
 
-        <SettingsCard
-          title="GitHub"
-          status={githubConnected ? 'green' : 'red'}
-          headerRight={
-            <span className="text-text-tertiary text-xs">
-              {githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Not connected'}
-            </span>
-          }>
-          {githubConnected ? (
+        <div className="sidepanel-connectors-card">
+          <div className="card-header">
+            <span className="card-header-title">Connectors</span>
+          </div>
+
+          {/* GitHub row */}
+          <ConnectorRow
+            name="GitHub"
+            dotTone={githubConnected ? 'green' : 'red'}
+            statusTone={githubConnected ? 'secondary' : 'tertiary'}
+            chevronDirection={githubConnected ? 'down' : 'right'}
+            interactive={!githubConnected}
+            borderBottom={githubConnected}
+            status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup in options'}
+            onClick={() => {
+              if (!githubConnected) openOptionsSection('github');
+            }}
+          />
+
+          {githubConnected && (
             <>
-              <div className="card-section" style={{ display: 'flex', gap: 8 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+              <div className="card-section create-issue-row create-issue-row--two-col">
+                <div className="create-issue-col create-issue-col--grow">
                   <SearchableSelect
                     label="Repository"
                     value={selectedRepo}
@@ -935,52 +931,34 @@ export default function CreateIssueView({
                       setBranches([]);
                       chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
                     }}
-                    options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
+                    options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r, searchText: r }))}
                     placeholder="Select repo..."
                   />
                 </div>
-                {selectedRepo && (branchesLoading || branches.length > 1) && (
-                  <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
-                    <span
-                      style={{
-                        fontSize: 11,
-                        fontWeight: 500,
-                        color: 'var(--nope-text-tertiary)',
-                        marginBottom: 6,
-                        display: 'block',
-                      }}>
-                      Branch
-                    </span>
-                    <select
+                {selectedRepo && (
+                  <div className="create-issue-col create-issue-col--grow">
+                    <SearchableSelect
+                      label="Branch"
                       value={selectedBranch}
-                      disabled={branchesLoading}
-                      onChange={e => {
-                        const b = e.target.value;
-                        setSelectedBranch(b);
-                        chrome.storage.local.set({ selectedBranch: b });
+                      loading={branchesLoading}
+                      onChange={branch => {
+                        setSelectedBranch(branch);
+                        chrome.storage.local.set({ selectedBranch: branch });
                       }}
-                      style={{
-                        width: '100%',
-                        backgroundColor: 'var(--nope-input-bg)',
-                        border: '1px solid var(--nope-input-border)',
-                        borderRadius: 'var(--nope-radius-md)',
-                        padding: '8px 10px',
-                        color: 'var(--nope-text-primary)',
-                        fontSize: 13,
-                        outline: 'none',
-                      }}>
-                      {branches.map(b => (
-                        <option key={b.name} value={b.name}>
-                          {b.name}
-                        </option>
-                      ))}
-                    </select>
+                      options={branches.map(branch => ({
+                        value: branch.name,
+                        label: branch.name,
+                        searchText: branch.name,
+                      }))}
+                      placeholder={branchesLoading ? 'Loading branches...' : 'Select branch'}
+                      emptyMessage="No branches found"
+                    />
                   </div>
                 )}
               </div>
 
               {selectedRepo && (
-                <div className="card-section card-section--divided" style={{ display: 'flex', gap: 10 }}>
+                <div className="card-section card-section--divided create-issue-row create-issue-row--two-col-wide">
                   <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
                   <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
                 </div>
@@ -988,85 +966,45 @@ export default function CreateIssueView({
 
               {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
                 <div
-                  className="card-section card-section--divided"
-                  style={{ display: 'flex', alignItems: 'center', gap: 'var(--nope-space-md)', cursor: 'pointer' }}
+                  className="card-section card-section--divided create-issue-autofix-switch"
                   role="switch"
                   aria-checked={autoFixChecked}
                   tabIndex={0}
                   onClick={() => setAutoFixChecked(v => !v)}
                   onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--nope-text-primary)' }}>
-                      Auto-fix with Claude Code
-                    </div>
-                    <div style={{ fontSize: 11, color: 'var(--nope-text-tertiary)', marginTop: 2, lineHeight: 1.4 }}>
+                  <div className="create-issue-autofix-copy">
+                    <div className="create-issue-autofix-title">Auto-fix with Claude Code</div>
+                    <div className="create-issue-autofix-subtitle">
                       Claude Code will analyze this issue and open a PR with a fix
                     </div>
                   </div>
-                  <div
-                    style={{
-                      position: 'relative',
-                      width: 36,
-                      height: 20,
-                      borderRadius: 99,
-                      background: autoFixChecked ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
-                      transition: 'background 150ms var(--nope-ease-out-cubic)',
-                      flexShrink: 0,
-                    }}>
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: 2,
-                        left: autoFixChecked ? 18 : 2,
-                        width: 16,
-                        height: 16,
-                        borderRadius: '50%',
-                        background: '#ffffff',
-                        transition: 'left 150ms var(--nope-ease-out-cubic)',
-                        boxShadow: 'var(--nope-shadow-toggle)',
-                      }}
-                    />
+                  <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                    <div className="create-issue-toggle-knob" />
                   </div>
                 </div>
               )}
             </>
-          ) : (
-            <div className="card-section">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)', lineHeight: 1.5 }}>
-                Connect GitHub in Settings to create issues.
-              </p>
-              <button
-                onClick={() => openOptionsSection('github')}
-                style={{
-                  marginTop: 8,
-                  padding: '0',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--nope-accent)',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}>
-                Open GitHub settings
-              </button>
-            </div>
           )}
-        </SettingsCard>
 
-        <SettingsCard
-          title="Jira"
-          status={jiraConnected ? 'green' : 'red'}
-          headerRight={
-            <span className="text-text-tertiary text-xs">
-              {jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Not connected'}
-            </span>
-          }>
+          {/* Jira row */}
+          <ConnectorRow
+            name="Jira"
+            dotTone={jiraConnected ? 'green' : 'red'}
+            statusTone={jiraConnected ? 'secondary' : 'tertiary'}
+            chevronDirection={jiraConnected ? 'down' : 'right'}
+            interactive={!jiraConnected}
+            borderTop
+            borderBottom={jiraConnected}
+            status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup in options'}
+            onClick={() => {
+              if (!jiraConnected) openOptionsSection('jira');
+            }}
+          />
+
           {jiraConnected ? (
             <>
-              <div
-                className="card-section"
-                style={{ display: 'flex', gap: 8, overflow: 'visible', position: 'relative' }}>
-                <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+              <div className="card-section create-issue-row create-issue-row--jira-top">
+                <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
                   <JiraProjectSelect
                     selected={selectedJiraProject}
                     onChange={key => {
@@ -1076,7 +1014,7 @@ export default function CreateIssueView({
                     }}
                   />
                 </div>
-                <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                <div className="create-issue-col create-issue-col--fixed">
                   <SearchableSelect
                     label="Type"
                     value={selectedIssueType}
@@ -1096,8 +1034,8 @@ export default function CreateIssueView({
                 </div>
               )}
               {selectedJiraProject && (
-                <div className="card-section card-section--divided" style={{ display: 'flex', gap: 8 }}>
-                  <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="card-section card-section--divided create-issue-row create-issue-row--jira-secondary">
+                  <div className="create-issue-col create-issue-col--grow">
                     <SearchableSelect
                       label="Assignee"
                       value={selectedJiraAssignee}
@@ -1109,7 +1047,7 @@ export default function CreateIssueView({
                       placeholder="Unassigned"
                     />
                   </div>
-                  <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                  <div className="create-issue-col create-issue-col--fixed">
                     <SearchableSelect
                       label="Priority"
                       value={selectedJiraPriority}
@@ -1121,162 +1059,156 @@ export default function CreateIssueView({
                 </div>
               )}
               <div className="card-section card-section--divided">
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 500,
-                    color: 'var(--nope-text-tertiary)',
-                    marginBottom: 6,
-                    display: 'block',
-                  }}>
+                <label htmlFor="jira-title" className="create-issue-field-label">
                   Jira title
-                </span>
+                </label>
                 <input
+                  id="jira-title"
                   type="text"
                   placeholder="Issue title..."
                   value={jiraTitle}
                   onChange={e => setJiraTitle(e.target.value)}
-                  style={{
-                    width: '100%',
-                    background: 'var(--nope-input-bg)',
-                    border: '1px solid var(--nope-input-border)',
-                    borderRadius: 'var(--nope-radius-md)',
-                    padding: '12px 14px',
-                    color: 'var(--nope-text-primary)',
-                    fontSize: 14,
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
+                  className="create-issue-text-input"
                 />
               </div>
             </>
-          ) : (
-            <div className="card-section">
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)', lineHeight: 1.5 }}>
-                Connect Jira in Settings to create tickets.
-              </p>
-              <button
-                onClick={() => openOptionsSection('jira')}
-                style={{
-                  marginTop: 8,
-                  padding: '0',
-                  border: 'none',
-                  background: 'transparent',
-                  color: 'var(--nope-accent)',
-                  fontSize: 12,
-                  cursor: 'pointer',
-                  textDecoration: 'underline',
-                }}>
-                Open Jira settings
-              </button>
-            </div>
-          )}
-        </SettingsCard>
+          ) : null}
+        </div>
 
         {error && (
-          <div
-            style={{
-              padding: '10px 14px',
-              background: 'var(--error-10)',
-              border: `1px solid var(--error-30)`,
-              borderRadius: 8,
-              fontSize: 12,
-              color: colors.error,
-              lineHeight: 1.5,
-              wordBreak: 'break-word',
-            }}>
+          <div className="create-issue-error-banner" role="alert">
             <span
               dangerouslySetInnerHTML={{
                 __html: error.replace(
                   /(https?:\/\/[^\s]+)/g,
-                  '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;word-break:break-all">$1</a>',
+                  '<a href="$1" target="_blank" rel="noopener noreferrer" class="create-issue-error-link">$1</a>',
                 ),
               }}
             />
             <button
+              type="button"
               onClick={() => {
                 setError('');
                 void handleSubmit();
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: colors.textMuted,
-                cursor: 'pointer',
-                fontSize: 11,
-                textDecoration: 'underline',
-                padding: 0,
-                marginTop: 6,
-                display: 'block',
-              }}>
+              className="create-issue-error-retry">
               Retry
             </button>
           </div>
         )}
 
-        <button
-          onClick={() => void handleSubmit()}
-          disabled={
-            submitting ||
-            (!githubSelected && !jiraSelected) ||
-            (githubSelected && !selectedRepo) ||
-            (jiraSelected && !selectedJiraProject)
-          }
-          style={{
-            width: '100%',
-            background:
-              submitting ||
-              (!githubSelected && !jiraSelected) ||
-              (githubSelected && !selectedRepo) ||
-              (jiraSelected && !selectedJiraProject)
-                ? 'var(--nope-accent-25)'
-                : 'var(--nope-accent)',
-            border: 'none',
-            borderRadius: 'var(--nope-radius-lg)',
-            padding: '14px',
-            color: '#ffffff',
-            fontSize: 14,
-            fontWeight: 600,
-            letterSpacing: '-0.01em',
-            cursor:
-              submitting ||
-              (!githubSelected && !jiraSelected) ||
-              (githubSelected && !selectedRepo) ||
-              (jiraSelected && !selectedJiraProject)
-                ? 'not-allowed'
-                : 'pointer',
-            textAlign: 'center',
-            fontFamily: 'var(--nope-font-sans)',
-            transition: 'opacity 150ms var(--nope-ease-out-cubic)',
-            opacity:
-              submitting ||
-              (!githubSelected && !jiraSelected) ||
-              (githubSelected && !selectedRepo) ||
-              (jiraSelected && !selectedJiraProject)
-                ? 0.4
-                : 1,
-          }}>
-          {submitting ? (
-            'Submitting...'
-          ) : (
-            <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-              Submit
-              <span
-                style={{
-                  fontSize: 11,
-                  opacity: 0.6,
-                  background: 'rgba(255,255,255,0.15)',
-                  padding: '2px 8px',
-                  borderRadius: 5,
-                  fontWeight: 400,
-                  letterSpacing: '0.02em',
-                }}>
-                {'\u2318'} + Enter
+        <div className="create-issue-submit-row">
+          <button
+            type="button"
+            onClick={() => void (hasPreset && !isPresetDirty ? handleForgetPreset() : handleSavePreset())}
+            disabled={!presetKey || submitting}
+            title={
+              !presetKey
+                ? 'No page URL found yet'
+                : hasPreset && !isPresetDirty
+                  ? `Forget preset for ${presetKey}`
+                  : hasPreset
+                    ? `Update preset for ${presetKey}`
+                    : `Save preset for ${presetKey}`
+            }
+            aria-label={
+              hasPreset && !isPresetDirty
+                ? 'Forget preset for this URL'
+                : hasPreset
+                  ? 'Update preset for this URL'
+                  : 'Save current settings as preset for this URL'
+            }
+            className={presetButtonClass}>
+            {hasPreset && !isPresetDirty ? (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M4.75 6.5L5.65512 19.3901C5.72868 20.4377 6.6 21.25 7.6502 21.25H16.3498C17.4 21.25 18.2713 20.4377 18.3449 19.3901L19.25 6.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M10 10.5V16.25"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M14 10.5V16.25"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M3.25 5.75H20.75"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8.5246 5.58289C8.73079 3.84652 10.2081 2.5 12 2.5C13.7919 2.5 15.2692 3.84652 15.4754 5.58289"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            ) : (
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M3.75 5.75C3.75 4.64543 4.64543 3.75 5.75 3.75H16.4216C16.952 3.75 17.4607 3.96071 17.8358 4.33579L19.6642 6.16421C20.0393 6.53929 20.25 7.04799 20.25 7.57843V18.25C20.25 19.3546 19.3546 20.25 18.25 20.25H5.75C4.64543 20.25 3.75 19.3546 3.75 18.25V5.75Z"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M7.75 19.25V13.75C7.75 13.1977 8.19772 12.75 8.75 12.75H15.25C15.8023 12.75 16.25 13.1977 16.25 13.75V19.25C16.25 19.8023 15.8023 20.25 15.25 20.25H8.75C8.19772 20.25 7.75 19.8023 7.75 19.25Z"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M7.75 3.75V7.25C7.75 7.80228 8.19772 8.25 8.75 8.25H15.25C15.8023 8.25 16.25 7.80228 16.25 7.25V3.75"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            )}
+          </button>
+
+          <button
+            type="submit"
+            disabled={isSubmitDisabled}
+            className={`btn btn-primary btn-full create-issue-submit-btn ${isSubmitDisabled ? 'create-issue-submit-btn--disabled' : ''}`}>
+            {submitting ? (
+              'Submitting...'
+            ) : (
+              <span className="create-issue-submit-btn-content">
+                Submit
+                <span className="create-issue-submit-shortcut">{'\u2318'} + Enter</span>
               </span>
-            </span>
-          )}
-        </button>
-      </div>
-    </div>
+            )}
+          </button>
+        </div>
+        {presetSaveState === 'saved' && (
+          <p className="create-issue-preset-feedback create-issue-preset-feedback--saved">
+            Preset saved for this page.
+          </p>
+        )}
+        {presetSaveState === 'forgotten' && (
+          <p className="create-issue-preset-feedback create-issue-preset-feedback--forgotten">
+            Preset removed for this page.
+          </p>
+        )}
+      </form>
+    </main>
   );
 }

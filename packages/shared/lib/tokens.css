@@ -122,6 +122,8 @@
   /* Semantic shadows */
   --nope-shadow-toggle: 0 1px 3px rgba(0, 0, 0, 0.4);
   --nope-glow-card-overlay: rgba(91, 108, 247, 0.08);
+  --nope-interactive-hover-lift-translate-y: -1px;
+  --nope-interactive-hover-lift-shadow: 0 4px 12px var(--nope-accent-10);
 
   /* ═══════════════════════════════════════
      COMPONENTS — Buttons
@@ -144,6 +146,9 @@
   /* Accent button */
   --nope-btn-accent-bg: var(--nope-accent);
   --nope-btn-accent-color: #ffffff;
+  --nope-btn-accent-hover-bg: var(--nope-accent);
+  --nope-btn-accent-hover-translate-y: var(--nope-interactive-hover-lift-translate-y);
+  --nope-btn-accent-hover-shadow: var(--nope-interactive-hover-lift-shadow);
 
   /* Shared button tokens */
   --nope-btn-height: 36px;

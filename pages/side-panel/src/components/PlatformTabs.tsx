@@ -58,15 +58,7 @@ const PlatformTabs = ({
   const state = { githubSelected, jiraSelected, githubConnected, jiraConnected, onToggleGithub, onToggleJira };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'row',
-        gap: 0,
-        background: 'var(--nope-bg-tertiary)',
-        borderRadius: 12,
-        padding: 3,
-      }}>
+    <div className="platform-tabs">
       {tabs.map(({ platform, label, Icon, selectedKey, connectedKey, toggleKey }) => {
         const isSelected = state[selectedKey];
         const isConnected = state[connectedKey];
@@ -78,26 +70,7 @@ const PlatformTabs = ({
             disabled={!isConnected}
             onClick={isConnected ? () => onToggle() : undefined}
             title={isConnected ? undefined : 'Connect in Settings'}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              padding: '8px 12px',
-              borderRadius: 8,
-              border: 'none',
-              background: isSelected ? 'var(--nope-bg-secondary)' : 'transparent',
-              color: isSelected ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-              fontFamily: 'var(--nope-font-sans)',
-              fontSize: 13,
-              fontWeight: isSelected ? 600 : 500,
-              cursor: isConnected ? 'pointer' : 'not-allowed',
-              opacity: isConnected ? 1 : 0.5,
-              boxShadow: isSelected ? 'inset 0 0 0 1px var(--nope-border)' : 'none',
-              transition: 'all 0.15s ease',
-              boxSizing: 'border-box',
-            }}>
+            className={`platform-tabs-btn ${isSelected ? 'platform-tabs-btn--selected' : ''} ${!isConnected ? 'platform-tabs-btn--disabled' : ''}`}>
             <Icon />
             {label}
           </button>

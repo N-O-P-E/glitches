@@ -1,6 +1,7 @@
+import ConnectorRow from '../components/ConnectorRow';
 import IssueCard from '../components/IssueCard';
 import ToolButton from '../components/ToolButton';
-import { Icon, DotGridBackground } from '@extension/ui';
+import { Icon } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { PageIssue, RecordingCompleteMessage } from '@extension/shared';
 
@@ -300,7 +301,6 @@ export default function HomeView({
   }, [fetchIssues]);
 
   const [toolError, setToolError] = useState('');
-  const [micHovered, setMicHovered] = useState(false);
 
   const handleToolClick = (tool: 'select' | 'pencil' | 'inspect') => {
     setActiveTool(tool);
@@ -522,75 +522,24 @@ export default function HomeView({
   };
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans">
-      <DotGridBackground />
-
-      {/* ── Scrollable content ───────────────────────── */}
-      <div
-        className="relative z-[1] flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-space-lg)]"
-        style={{ paddingBottom: 72 }}>
-        {/* ── 1. Header ─────────────────────────────── */}
-        <div className="flex items-start justify-between">
+    <main className="sidepanel-view">
+      <div className="sidepanel-view-content sidepanel-view-content--with-footer">
+        <header className="home-header">
           <div>
-            <h1
-              style={{
-                margin: 0,
-                fontSize: 20,
-                fontWeight: 600,
-                letterSpacing: '-0.03em',
-                lineHeight: 1.25,
-                color: 'var(--nope-text-primary)',
-              }}>
-              Visual Issues
-            </h1>
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: 12,
-                letterSpacing: '-0.01em',
-                color: 'var(--nope-text-tertiary)',
-              }}>
-              Capture and report visual bugs
-            </p>
+            <h1 className="home-title">Visual Issues</h1>
+            <p className="home-subtitle">Capture and report visual bugs</p>
           </div>
-          <button
-            className="icon-btn"
-            onClick={() => onOpenSettings()}
-            title="Settings"
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 10,
-              border: '1px solid var(--nope-border)',
-              background: 'var(--nope-bg-secondary)',
-              cursor: 'pointer',
-              color: 'var(--nope-text-tertiary)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              padding: 0,
-              transition: 'all 150ms var(--nope-ease-out-cubic)',
-            }}>
+          <button className="home-settings-btn icon-btn" onClick={() => onOpenSettings()} title="Settings">
             <Icon name="settings" size="sm" />
           </button>
-        </div>
+        </header>
 
-        {/* ── 2. Actions Card ───────────────────────── */}
-        <div
-          style={{
-            background: 'var(--nope-bg-secondary)',
-            borderRadius: 'var(--nope-radius-2xl)',
-            border: '1px solid var(--nope-border)',
-            overflow: 'hidden',
-          }}>
-          <div className="card-header">
+        <section className="sidepanel-card" aria-label="Actions">
+          <header className="card-header">
             <span className="card-header-title">Actions</span>
-          </div>
-
-          {/* Tool grid */}
+          </header>
           <div className="card-section">
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            <div className="home-tools-grid">
               <ToolButton
                 icon="select"
                 label="Select"
@@ -621,37 +570,18 @@ export default function HomeView({
                   onClick={handleRecordClick}
                 />
               ) : (
-                <button
-                  onClick={handleStopRecording}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 8,
-                    padding: '14px 8px',
-                    borderRadius: 16,
-                    border: '1px solid rgba(238,85,85,0.3)',
-                    background: 'var(--nope-accent-red-10)',
-                    cursor: 'pointer',
-                    fontFamily: 'var(--font-body)',
-                    fontSize: 13,
-                    fontWeight: 500,
-                    color: 'var(--nope-accent-red)',
-                    transition: 'all 150ms var(--nope-ease-out-cubic)',
-                  }}>
-                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
+                <button onClick={handleStopRecording} className="home-stop-recording-btn">
+                  <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
                     <rect width="10" height="10" rx="2" fill="currentColor" />
                   </svg>
                   <span>Stop</span>
-                  <span style={{ fontVariantNumeric: 'tabular-nums', opacity: 0.7 }}>
-                    {formatTime(recordingSeconds)}
-                  </span>
+                  <time className="home-recording-time">{formatTime(recordingSeconds)}</time>
                 </button>
               )}
             </div>
 
-            {/* Mic toggle — full width below grid */}
             <button
+              type="button"
               onClick={async () => {
                 if (micEnabled) {
                   setMicEnabled(false);
@@ -712,35 +642,8 @@ export default function HomeView({
                   setRecordingError('Microphone permission was not granted. Try again via the mic toggle.');
                 }
               }}
-              onMouseEnter={() => setMicHovered(true)}
-              onMouseLeave={() => setMicHovered(false)}
-              style={{
-                marginTop: 8,
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                padding: '14px 8px',
-                background: micEnabled
-                  ? 'var(--nope-accent-green-10)'
-                  : micHovered
-                    ? 'var(--nope-bg-tertiary)'
-                    : 'var(--nope-bg-secondary)',
-                border: `1px solid ${micEnabled ? 'rgba(0,166,126,0.25)' : micHovered ? 'var(--nope-border-hover)' : 'var(--nope-border)'}`,
-                borderRadius: 16,
-                cursor: 'pointer',
-                fontFamily: 'var(--font-body)',
-                fontSize: 13,
-                fontWeight: 500,
-                color: micEnabled
-                  ? 'var(--nope-accent-green)'
-                  : micHovered
-                    ? 'var(--nope-text-primary)'
-                    : 'var(--nope-text-secondary)',
-                transition: 'all 150ms var(--nope-ease-out-cubic)',
-              }}>
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+              className={`home-mic-toggle ${micEnabled ? 'home-mic-toggle--enabled' : ''}`}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 {micEnabled ? (
                   <path
                     d="M12.0009 19C15.0764 19 17.7195 17.1489 18.8769 14.5M12.0009 19C8.92546 19 6.28233 17.1489 5.125 14.5M12.0009 19V21.25M12.0009 15.75C9.65372 15.75 7.75093 13.8472 7.75093 11.5V7C7.75093 4.65279 9.65372 2.75 12.0009 2.75C14.3481 2.75 16.2509 4.65279 16.2509 7V11.5C16.2509 13.8472 14.3481 15.75 12.0009 15.75Z"
@@ -762,247 +665,75 @@ export default function HomeView({
               {micEnabled ? 'Microphone on' : 'Microphone off'}
             </button>
 
-            {toolError && (
-              <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--nope-accent-red)' }}>{toolError}</p>
-            )}
-            {recordingError && (
-              <p style={{ margin: '8px 0 0', fontSize: 12, color: 'var(--nope-accent-red)' }}>{recordingError}</p>
-            )}
+            {toolError && <p className="home-inline-error">{toolError}</p>}
+            {recordingError && <p className="home-inline-error">{recordingError}</p>}
           </div>
-        </div>
+        </section>
 
-        {/* ── 3. Page Issues Card ───────────────────── */}
-        <div
-          style={{
-            background: 'var(--nope-bg-secondary)',
-            borderRadius: 'var(--nope-radius-2xl)',
-            border: '1px solid var(--nope-border)',
-            overflow: 'hidden',
-          }}>
-          <div className="card-header">
+        <section className="sidepanel-card" aria-label="Page Issues">
+          <header className="card-header">
             <span className="card-header-title">Page Issues</span>
-            <div className="ml-auto">
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  background: 'var(--nope-accent)',
-                  color: '#ffffff',
-                  borderRadius: 99,
-                  padding: '1px 7px',
-                  minWidth: 20,
-                  textAlign: 'center',
-                  display: 'inline-block',
-                }}>
-                {issues.length}
-              </span>
-            </div>
-          </div>
+            <span className="home-issues-count-badge" aria-label={`${issues.length} issues`}>
+              {issues.length}
+            </span>
+          </header>
           <div className="card-section">
-            {loading && <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)' }}>Loading...</p>}
-            {!loading && issues.length === 0 && (
-              <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)' }}>
-                No issues found for this page.
-              </p>
-            )}
+            {loading && <p className="home-empty-text">Loading...</p>}
+            {!loading && issues.length === 0 && <p className="home-empty-text">No issues found for this page.</p>}
             {!loading && issues.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="home-issues-list" role="list">
                 {issues.map(issue => (
                   <IssueCard key={issue.number} issue={issue} />
                 ))}
               </div>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* ── 4. Connectors Card ────────────────────── */}
-        <div
-          style={{
-            background: 'var(--nope-bg-secondary)',
-            borderRadius: 'var(--nope-radius-2xl)',
-            border: '1px solid var(--nope-border)',
-            overflow: 'hidden',
-          }}>
-          <div className="card-header">
+        <section className="sidepanel-connectors-card" aria-label="Connectors">
+          <header className="card-header">
             <span className="card-header-title">Connectors</span>
-          </div>
+          </header>
 
-          {/* GitHub row — no borderTop here, card-header already has border-bottom */}
-          <button
+          <ConnectorRow
+            name="GitHub"
+            dotTone={patConnected ? 'green' : 'red'}
+            statusTone={patConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            status={patConnected ? (githubUsername ? `@${githubUsername} · repo scope` : 'Connected') : 'Not connected'}
             onClick={() => onOpenSettings?.('token')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--nope-space-md)',
-              padding: 'var(--nope-card-padding)',
-              width: '100%',
-              background: 'transparent',
-              border: 'none',
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'background 150ms var(--nope-ease-out-cubic)',
-            }}
-            onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
-            onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                flexShrink: 0,
-                backgroundColor: patConnected ? 'var(--nope-dot-green-bg)' : 'var(--nope-dot-red-bg)',
-                boxShadow: patConnected ? 'var(--nope-dot-green-shadow)' : 'var(--nope-dot-red-shadow)',
-              }}
-            />
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: 'var(--nope-text-primary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              GitHub
-            </span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: 12,
-                color: patConnected ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              {patConnected ? (githubUsername ? `@${githubUsername} · repo scope` : 'Connected') : 'Not connected'}
-            </span>
-            <Icon
-              name="chevron-down"
-              size="xs"
-              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
-            />
-          </button>
+          />
 
-          {/* Jira row */}
-          <button
-            onClick={() => onOpenSettings?.('jira')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--nope-space-md)',
-              padding: 'var(--nope-card-padding)',
-              width: '100%',
-              background: 'transparent',
-              border: 'none',
-              borderTop: '1px solid var(--nope-border)',
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'background 150ms var(--nope-ease-out-cubic)',
-            }}
-            onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
-            onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                flexShrink: 0,
-                backgroundColor:
-                  jiraConnected && selectedJiraProject
-                    ? 'var(--nope-dot-green-bg)'
-                    : jiraConnected
-                      ? 'var(--nope-dot-orange-bg)'
-                      : 'var(--nope-dot-red-bg)',
-                boxShadow:
-                  jiraConnected && selectedJiraProject
-                    ? 'var(--nope-dot-green-shadow)'
-                    : jiraConnected
-                      ? 'var(--nope-dot-orange-shadow)'
-                      : 'var(--nope-dot-red-shadow)',
-              }}
-            />
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: 'var(--nope-text-primary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              Jira
-            </span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: 12,
-                color: jiraConnected ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              {jiraConnected
+          <ConnectorRow
+            name="Jira"
+            dotTone={jiraConnected && selectedJiraProject ? 'green' : jiraConnected ? 'orange' : 'red'}
+            statusTone={jiraConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            borderTop
+            status={
+              jiraConnected
                 ? jiraDomain
                   ? jiraProjectName
                     ? `${jiraProjectName} · ${jiraDomain}`
                     : jiraDomain
                   : selectedJiraProject || 'Connected'
-                : 'Not connected'}
-            </span>
-            <Icon
-              name="chevron-down"
-              size="xs"
-              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
-            />
-          </button>
+                : 'Not connected'
+            }
+            onClick={() => onOpenSettings?.('jira')}
+          />
 
-          {/* Auto-fix row */}
-          <button
+          <ConnectorRow
+            name="Claude Code"
+            dotTone={autoFixConfigured ? 'orange' : 'red'}
+            statusTone={autoFixConfigured ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            borderTop
+            status={autoFixConfigured ? 'API key set' : 'Not configured'}
             onClick={() => onOpenSettings?.('autofix')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 'var(--nope-space-md)',
-              padding: 'var(--nope-card-padding)',
-              width: '100%',
-              background: 'transparent',
-              border: 'none',
-              borderTop: '1px solid var(--nope-border)',
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'background 150ms var(--nope-ease-out-cubic)',
-            }}
-            onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
-            onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
-            <div
-              style={{
-                width: 8,
-                height: 8,
-                borderRadius: '50%',
-                flexShrink: 0,
-                backgroundColor: autoFixConfigured ? 'var(--nope-dot-orange-bg)' : 'var(--nope-dot-red-bg)',
-                boxShadow: autoFixConfigured ? 'var(--nope-dot-orange-shadow)' : 'var(--nope-dot-red-shadow)',
-              }}
-            />
-            <span
-              style={{
-                fontSize: 13,
-                fontWeight: 500,
-                color: 'var(--nope-text-primary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              Claude Code
-            </span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: 12,
-                color: autoFixConfigured ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
-                fontFamily: 'var(--font-body)',
-              }}>
-              {autoFixConfigured ? 'API key set' : 'Not configured'}
-            </span>
-            <Icon
-              name="chevron-down"
-              size="xs"
-              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
-            />
-          </button>
-        </div>
+          />
+        </section>
       </div>
-    </div>
+    </main>
   );
 }
 

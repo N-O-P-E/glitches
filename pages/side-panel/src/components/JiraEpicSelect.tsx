@@ -8,20 +8,6 @@ interface JiraEpicSelectProps {
   onChange: (epicKey: string) => void;
 }
 
-const baseInputStyle: React.CSSProperties = {
-  flex: 1,
-  minWidth: 0,
-  backgroundColor: 'var(--bg-input)',
-  border: '1px solid var(--border-default)',
-  borderRadius: 8,
-  padding: '8px 10px',
-  color: 'var(--text-primary)',
-  fontSize: 13,
-  outline: 'none',
-  boxSizing: 'border-box',
-  lineHeight: '1.4',
-};
-
 export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraEpicSelectProps) {
   const [epics, setEpics] = useState<JiraEpic[]>([]);
   const [loading, setLoading] = useState(false);
@@ -175,20 +161,12 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
   ];
 
   return (
-    <div>
-      <span
-        style={{
-          fontSize: 12,
-          color: 'var(--text-secondary)',
-          marginBottom: 4,
-          display: 'block',
-        }}>
-        Epic (optional)
-      </span>
+    <section className="jira-epic-select">
+      <span className="jira-epic-select-label">Epic (optional)</span>
 
       {/* Select + toggle create button */}
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-        <div style={{ flex: 1, minWidth: 0 }}>
+      <div className="jira-epic-select-row">
+        <div className="jira-epic-select-col">
           <SearchableSelect
             value={selected}
             onChange={onChange}
@@ -207,23 +185,7 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
             setNewEpicName('');
             setCreateError('');
           }}
-          style={{
-            flexShrink: 0,
-            width: 30,
-            height: 30,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            backgroundColor: showCreate ? 'var(--accent-10)' : 'var(--bg-input)',
-            border: `1px solid ${showCreate ? 'var(--accent-link)' : 'var(--border-default)'}`,
-            borderRadius: 8,
-            color: showCreate ? 'var(--accent-link)' : 'var(--text-secondary)',
-            fontSize: 18,
-            lineHeight: 1,
-            cursor: 'pointer',
-            outline: 'none',
-            transition: 'all 0.15s',
-          }}>
+          className={`jira-epic-select-toggle ${showCreate ? 'jira-epic-select-toggle--active' : ''}`}>
           {showCreate ? (
             // X icon
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -242,8 +204,8 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
 
       {/* Inline create form */}
       {showCreate && (
-        <div style={{ marginTop: 6 }}>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <div className="jira-epic-select-create">
+          <div className="jira-epic-select-create-row">
             <input
               type="text"
               placeholder="Epic name"
@@ -256,41 +218,19 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
               onKeyDown={e => {
                 if (e.key === 'Enter') handleCreate();
               }}
-              style={baseInputStyle}
+              className="jira-epic-select-input"
             />
             <button
               type="button"
               disabled={creating || !newEpicName.trim()}
               onClick={handleCreate}
-              style={{
-                flexShrink: 0,
-                padding: '8px 12px',
-                borderRadius: 8,
-                background: creating || !newEpicName.trim() ? 'var(--accent-10)' : 'var(--accent-gradient)',
-                border: 'none',
-                color: creating || !newEpicName.trim() ? 'var(--text-secondary)' : 'var(--text-on-accent)',
-                fontSize: 13,
-                cursor: creating || !newEpicName.trim() ? 'default' : 'pointer',
-                outline: 'none',
-                transition: 'all 0.15s',
-                whiteSpace: 'nowrap',
-                lineHeight: '1.4',
-              }}>
+              className={`jira-epic-select-create-btn ${creating || !newEpicName.trim() ? 'jira-epic-select-create-btn--disabled' : ''}`}>
               {creating ? 'Creating...' : 'Create'}
             </button>
           </div>
-          {createError && (
-            <p
-              style={{
-                margin: '4px 0 0',
-                fontSize: 12,
-                color: 'var(--color-error, #e5534b)',
-              }}>
-              {createError}
-            </p>
-          )}
+          {createError && <p className="jira-epic-select-error">{createError}</p>}
         </div>
       )}
-    </div>
+    </section>
   );
 }

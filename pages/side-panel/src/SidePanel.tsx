@@ -2,7 +2,9 @@ import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useTheme } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
+import { DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { BaseTheme } from './useTheme';
 import type { VideoUploadStatus } from './views/HomeView';
 import type { BrowserMetadata, CaptureCompleteMessage, RecordingCompleteMessage } from '@extension/shared';
 
@@ -10,6 +12,16 @@ type View = 'home' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
 export default function SidePanel() {
+  const applyBaseTheme = (base?: BaseTheme) => {
+    const shouldUseLight =
+      base === 'light' || (base === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+    if (shouldUseLight) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  };
+
   const suppressOverlayResetRef = useRef(false);
   const [view, setView] = useState<View>('home');
   const [captureData, setCaptureData] = useState<CaptureCompleteMessage['payload'] | null>(null);
@@ -22,19 +34,32 @@ export default function SidePanel() {
   const isRecordingRef = useRef(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [jiraConnected, setJiraConnected] = useState(false);
+  const [connectionsReady, setConnectionsReady] = useState(false);
 
   const openSettings = (section?: string) => {
-    const url = new URL(chrome.runtime.getURL('options/index.html'));
-    if (section) url.searchParams.set('section', section);
-    chrome.tabs.create({ url: url.toString() });
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section },
+    });
   };
 
   const recheckConnections = useCallback(() => {
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setGithubConnected(res.connected);
+    const githubPromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
     });
-    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setJiraConnected(res.connected);
+
+    const jiraPromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
+    });
+
+    void Promise.all([githubPromise, jiraPromise]).then(([github, jira]) => {
+      setGithubConnected(github);
+      setJiraConnected(jira);
+      setConnectionsReady(true);
     });
   }, []);
 
@@ -53,14 +78,12 @@ export default function SidePanel() {
       if ('theme' in changes || 'extensionTheme' in changes || 'unlockedThemes' in changes) {
         chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
           const brand = result.extensionTheme as string | undefined;
-          const base = result.theme as string | undefined;
+          const base = result.theme as BaseTheme | undefined;
           const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
           if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
             document.documentElement.setAttribute('data-theme', brand);
-          } else if (base === 'light') {
-            document.documentElement.setAttribute('data-theme', 'light');
           } else {
-            document.documentElement.removeAttribute('data-theme');
+            applyBaseTheme(base);
           }
         });
       }
@@ -68,6 +91,26 @@ export default function SidePanel() {
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
   }, [recheckConnections]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => {
+      chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
+        const brand = result.extensionTheme as string | undefined;
+        const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
+        const base = result.theme as BaseTheme | undefined;
+
+        if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
+          return;
+        }
+        if (base === 'auto') {
+          applyBaseTheme('auto');
+        }
+      });
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   // Listen for messages from content-UI
   useEffect(() => {
@@ -151,43 +194,14 @@ export default function SidePanel() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: 48 }}>
-      {!online && (
-        <div
-          style={{
-            padding: '8px 16px',
-            background: 'var(--status-warning)',
-            color: '#000',
-            fontSize: 13,
-            fontWeight: 500,
-            textAlign: 'center',
-          }}>
-          You are offline. Connect to report issues.
-        </div>
-      )}
-      <div style={{ flex: 1 }}>
-        {view === 'home' && !githubConnected && !jiraConnected ? (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '48px 24px',
-              textAlign: 'center',
-              minHeight: '60vh',
-            }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: 'var(--nope-bg-tertiary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 16,
-              }}>
+    <div className="sidepanel-shell">
+      <DotGridBackground />
+      <div className="sidepanel-shell-gradient" />
+      {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
+      <div className="sidepanel-shell-content">
+        {view === 'home' && !connectionsReady ? null : view === 'home' && !githubConnected && !jiraConnected ? (
+          <section className="sidepanel-empty-state">
+            <div className="sidepanel-empty-state-icon-wrap">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
                 <path
                   d="M9.75 15.25L12 12.75M12 12.75L14.25 15.25M12 12.75V19.25M19.25 16.25C20.341 15.489 21 14.267 21 12.916C21 10.803 19.337 9.083 17.245 8.999C16.696 6.552 14.562 4.75 12 4.75C9.112 4.75 6.75 7.112 6.75 10C6.75 10.13 6.755 10.259 6.765 10.387C5.092 10.93 3.75 12.362 3.75 14.25C3.75 16.32 5.43 18 7.5 18"
@@ -198,26 +212,14 @@ export default function SidePanel() {
                 />
               </svg>
             </div>
-            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a platform</h2>
-            <p style={{ fontSize: 13, color: 'var(--nope-text-secondary)', maxWidth: 260, marginBottom: 16 }}>
+            <h2 className="sidepanel-empty-state-title">Connect a platform</h2>
+            <p className="sidepanel-empty-state-text">
               You need at least one issue tracker connected to start reporting.
             </p>
-            <button
-              onClick={() => openSettings()}
-              style={{
-                height: 36,
-                padding: '0 24px',
-                background: 'var(--nope-text-primary)',
-                color: 'var(--nope-bg)',
-                border: 'none',
-                borderRadius: 'var(--nope-radius-md)',
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}>
+            <button onClick={() => openSettings()} className="sidepanel-empty-state-btn">
               Open Settings
             </button>
-          </div>
+          </section>
         ) : view === 'home' ? (
           <HomeView
             key={refreshKey}
@@ -276,55 +278,21 @@ export default function SidePanel() {
         )}
       </div>
       {/* Footer */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          padding: '12px 20px',
-          textAlign: 'center',
-          fontSize: 18,
-          fontWeight: 600,
-          letterSpacing: 0,
-          fontFamily: "'Instrument Serif', serif",
-          color: 'var(--brand-footer-text)',
-          background: 'var(--brand-footer-bg)',
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 50,
-        }}>
+      <footer className="sidepanel-footer">
         {theme === 'default' ? (
-          <a
-            href="https://studionope.nl"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'inherit', textDecoration: 'none' }}>
+          <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
             Built by <strong>Studio N.O.P.E.</strong>
           </a>
         ) : (
           <>
-            <a
-              href="https://studionope.nl"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'inherit', textDecoration: 'none' }}>
+            <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
               Studio N.O.P.E.
             </a>
-            <span style={{ opacity: 0.6, fontWeight: 400, fontSize: 13 }}>x</span>
-            <strong
-              style={{
-                fontSize: 20,
-                fontFamily: 'var(--font-heading)',
-                letterSpacing: 'var(--font-heading-tracking)',
-              }}>
-              {availableThemes.find(t => t.id === theme)?.label ?? ''}
-            </strong>
+            <span className="sidepanel-footer-separator">x</span>
+            <strong className="sidepanel-footer-brand">{availableThemes.find(t => t.id === theme)?.label ?? ''}</strong>
           </>
         )}
-      </div>
+      </footer>
     </div>
   );
 }

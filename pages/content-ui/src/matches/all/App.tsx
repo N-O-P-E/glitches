@@ -75,8 +75,7 @@ const CURSOR_IMAGE = makeCursor(
   `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M11.25 20.25H5.75C4.645 20.25 3.75 19.355 3.75 18.25V5.75C3.75 4.645 4.645 3.75 5.75 3.75H18.25C19.355 3.75 20.25 4.645 20.25 5.75V11.25" stroke="white" stroke-width="1.5" stroke-linecap="round"/><path d="M3.75 16.25L6.586 13.414C7.367 12.633 8.633 12.633 9.414 13.414L12 16" stroke="white" stroke-width="1.5" stroke-linecap="round"/><circle cx="14.5" cy="9.5" r="2" stroke="white" stroke-width="1.5"/><path d="M15.75 18.5H21.25M18.5 15.75V21.25" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
 );
 
-const STROKE_COLORS = [
-  '#8B5CF6', // purple (default)
+const STROKE_COLORS_BASE = [
   '#EF4444', // red
   '#F59E0B', // amber
   '#22C55E', // green
@@ -93,12 +92,19 @@ const STROKE_WIDTHS = [
 ];
 
 const DEFAULT_OVERLAY_THEME: OverlayTheme = {
-  accent: '#8B5CF6',
-  accentLight: 'rgba(139, 92, 246, 0.25)',
+  accent: '#5B6CF7',
+  accentLight: 'rgba(91, 108, 247, 0.2)',
   surface: '#1e293b',
   textPrimary: '#f1f5f9',
   textSecondary: 'rgba(148, 163, 184, 0.6)',
   border: 'rgba(148, 163, 184, 0.2)',
+  drawDefault: '#000000',
+};
+const UI_FONT_STACK = `var(--nope-font-sans, "Geist Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)`;
+const getDefaultStrokeColor = (theme: OverlayTheme) => theme.drawDefault ?? '#000000';
+const getStrokeColors = (defaultStroke: string) => {
+  const normalizedDefault = defaultStroke.toLowerCase();
+  return [defaultStroke, ...STROKE_COLORS_BASE.filter(color => color.toLowerCase() !== normalizedDefault)];
 };
 
 /**
@@ -231,8 +237,8 @@ const App = () => {
   const pencilCanvasRef = useRef<HTMLCanvasElement>(null);
   const isPencilDrawing = useRef(false);
   const strokeOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const [strokeColor, setStrokeColor] = useState('#8B5CF6');
-  const strokeColorRef = useRef('#8B5CF6');
+  const [strokeColor, setStrokeColor] = useState(getDefaultStrokeColor(DEFAULT_OVERLAY_THEME));
+  const strokeColorRef = useRef(getDefaultStrokeColor(DEFAULT_OVERLAY_THEME));
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [canvasSubTool, setCanvasSubTool] = useState<CanvasSubTool>('draw');
   const [overlayTheme, setOverlayTheme] = useState<OverlayTheme>(DEFAULT_OVERLAY_THEME);
@@ -1329,6 +1335,13 @@ const App = () => {
     return '24px';
   };
   const toolbarBottom = getToolbarBottom();
+  const defaultStrokeColor = getDefaultStrokeColor(overlayTheme);
+  const strokeColors = getStrokeColors(defaultStrokeColor);
+
+  useEffect(() => {
+    setStrokeColor(defaultStrokeColor);
+    strokeColorRef.current = defaultStrokeColor;
+  }, [defaultStrokeColor]);
 
   // Shared comment pill styles — used by both saved comments and the editing textarea
   const commentPillStyle: React.CSSProperties = {
@@ -1336,7 +1349,7 @@ const App = () => {
     borderRadius: 6,
     fontSize: 13,
     fontWeight: 500,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontFamily: UI_FONT_STACK,
     border: '1px solid rgba(255,255,255,0.3)',
     lineHeight: '18px',
     boxSizing: 'border-box',
@@ -1357,9 +1370,9 @@ const App = () => {
             top: inspectHighlight.top - 2,
             width: inspectHighlight.width + 4,
             height: inspectHighlight.height + 4,
-            border: '2px solid #8B5CF6',
+            border: `2px solid ${overlayTheme.accent}`,
             borderRadius: 4,
-            background: 'rgba(139, 92, 246, 0.08)',
+            background: `${overlayTheme.accent}14`,
             pointerEvents: 'none',
             zIndex: 2147483646,
             transition: 'all 0.1s ease-out',
@@ -1379,7 +1392,7 @@ const App = () => {
             borderRadius: 12,
             padding: '8px 16px',
             fontSize: 13,
-            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            fontFamily: UI_FONT_STACK,
             color: overlayTheme.textSecondary,
             zIndex: 2147483647,
             pointerEvents: 'none',
@@ -1772,20 +1785,28 @@ const App = () => {
                 left: '50%',
                 transform: 'translateX(-50%)',
                 display: 'flex',
-                gap: '4px',
-                padding: '8px',
+                gap: '6px',
+                padding: '10px 12px',
                 background: overlayTheme.surface,
                 border: `1px solid ${overlayTheme.border}`,
-                borderRadius: '14px',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,0,0,0.1)',
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                borderRadius: '18px',
+                boxShadow:
+                  '0 1px 0 rgba(255,255,255,0.08) inset, 0 12px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18)',
+                backdropFilter: 'blur(14px) saturate(115%)',
+                fontFamily: UI_FONT_STACK,
                 zIndex: 2147483647,
                 alignItems: 'center',
               }}
               onClick={e => e.stopPropagation()}
               onKeyDown={e => e.stopPropagation()}>
               <style>{`
-                .tb-btn:hover:not([disabled]) { background: rgba(148,163,184,0.12) !important; }
+                .tb-btn:hover:not([disabled]) {
+                  background: rgba(148,163,184,0.16) !important;
+                  border-color: ${overlayTheme.border} !important;
+                }
+                .tb-btn:active:not([disabled]) {
+                  transform: translateY(1px);
+                }
               `}</style>
               {/* Tool toggle: Select area / Draw / Text */}
               <div style={{ display: 'flex', gap: '2px', alignItems: 'center', padding: '0 2px' }}>
@@ -1800,9 +1821,9 @@ const App = () => {
                     title="Select area (S)"
                     className="tb-btn"
                     style={{
-                      height: 34,
-                      borderRadius: '6px',
-                      border: 'none',
+                      height: 36,
+                      borderRadius: '10px',
+                      border: '1px solid transparent',
                       background: activeTool === 'select' ? overlayTheme.accentLight : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
@@ -1812,7 +1833,7 @@ const App = () => {
                       transition: 'all 0.15s ease-out',
                       padding: '0 6px',
                       color: activeTool === 'select' ? overlayTheme.textPrimary : overlayTheme.textSecondary,
-                      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                      fontFamily: UI_FONT_STACK,
                     }}>
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path
@@ -1833,9 +1854,9 @@ const App = () => {
                     title="Pointer — interact with the page (V)"
                     className="tb-btn"
                     style={{
-                      height: 34,
-                      borderRadius: '6px',
-                      border: 'none',
+                      height: 36,
+                      borderRadius: '10px',
+                      border: '1px solid transparent',
                       background: recordingPointerMode ? overlayTheme.accentLight : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
@@ -1845,7 +1866,7 @@ const App = () => {
                       transition: 'all 0.15s ease-out',
                       padding: '0 6px',
                       color: recordingPointerMode ? overlayTheme.textPrimary : overlayTheme.textSecondary,
-                      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                      fontFamily: UI_FONT_STACK,
                     }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path
@@ -1869,9 +1890,9 @@ const App = () => {
                   title="Draw (D)"
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
                     background:
                       !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
                         ? overlayTheme.accentLight
@@ -1887,7 +1908,7 @@ const App = () => {
                       !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
                         ? overlayTheme.textPrimary
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
@@ -1918,9 +1939,9 @@ const App = () => {
                   title="Comment (C)"
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
                     background:
                       activeTool === 'pencil' && canvasSubTool === 'text' ? overlayTheme.accentLight : 'transparent',
                     cursor: 'pointer',
@@ -1934,7 +1955,7 @@ const App = () => {
                       activeTool === 'pencil' && canvasSubTool === 'text'
                         ? overlayTheme.textPrimary
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
@@ -1964,9 +1985,9 @@ const App = () => {
                   title="Image (I)"
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
                     background:
                       activeTool === 'pencil' && canvasSubTool === 'image' ? overlayTheme.accentLight : 'transparent',
                     cursor: 'pointer',
@@ -1980,7 +2001,7 @@ const App = () => {
                       activeTool === 'pencil' && canvasSubTool === 'image'
                         ? overlayTheme.textPrimary
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
@@ -2008,7 +2029,7 @@ const App = () => {
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Stroke width presets */}
               <div style={{ display: 'flex', gap: '2px', alignItems: 'center', padding: '0 4px' }}>
@@ -2019,10 +2040,10 @@ const App = () => {
                     title={`${sw.label} stroke`}
                     className="tb-btn"
                     style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '6px',
-                      border: 'none',
+                      width: 30,
+                      height: 30,
+                      borderRadius: '9px',
+                      border: '1px solid transparent',
                       background: strokeWidth === sw.value ? overlayTheme.accentLight : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
@@ -2045,11 +2066,11 @@ const App = () => {
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Color swatches */}
               <div style={{ display: 'flex', gap: '5px', alignItems: 'center', padding: '0 4px' }}>
-                {STROKE_COLORS.map(color => (
+                {strokeColors.map(color => (
                   <button
                     key={color}
                     onClick={() => setStrokeColor(color)}
@@ -2080,7 +2101,7 @@ const App = () => {
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Undo */}
               <button
@@ -2091,12 +2112,12 @@ const App = () => {
                 style={{
                   background: 'transparent',
                   color: !hasCanvasContent ? overlayTheme.border : overlayTheme.textSecondary,
-                  border: 'none',
-                  borderRadius: '6px',
-                  width: 34,
-                  height: 34,
+                  border: '1px solid transparent',
+                  borderRadius: '10px',
+                  width: 36,
+                  height: 36,
                   fontSize: '15px',
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                  fontFamily: UI_FONT_STACK,
                   cursor: !hasCanvasContent ? 'default' : 'pointer',
                   transition: 'all 0.15s ease-out',
                   display: 'flex',
@@ -2130,10 +2151,10 @@ const App = () => {
                 style={{
                   background: 'transparent',
                   color: overlayTheme.textSecondary,
-                  border: 'none',
-                  borderRadius: '6px',
-                  width: 34,
-                  height: 34,
+                  border: '1px solid transparent',
+                  borderRadius: '10px',
+                  width: 36,
+                  height: 36,
                   cursor: 'pointer',
                   transition: 'all 0.15s ease-out',
                   display: 'flex',
@@ -2180,7 +2201,7 @@ const App = () => {
                 borderRadius: 10,
                 padding: '6px 14px',
                 fontSize: 12,
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                fontFamily: UI_FONT_STACK,
                 color: overlayTheme.textSecondary,
                 zIndex: 2147483647,
                 pointerEvents: 'auto',
@@ -2250,7 +2271,7 @@ const App = () => {
                 padding: '8px 16px',
                 fontSize: 13,
                 fontWeight: 500,
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                fontFamily: UI_FONT_STACK,
                 color: '#c4b5fd',
                 zIndex: 2147483647,
                 pointerEvents: 'none',

@@ -47,6 +47,7 @@ export interface OverlayTheme {
   textPrimary: string;
   textSecondary: string;
   border: string;
+  drawDefault?: string;
 }
 
 export interface ShowScreenshotMessage {

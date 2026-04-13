@@ -19,54 +19,66 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
   const [domain, setDomain] = useState('');
   const [email, setEmail] = useState('');
 
-  useEffect(() => {
-    chrome.storage.local.get(['jiraDomain', 'jiraEmail', 'jiraToken'], result => {
-      const d = result.jiraDomain as string | undefined;
-      const e = result.jiraEmail as string | undefined;
-      const t = result.jiraToken as string | undefined;
-      if (!d || !t) return;
-      setDomain(d);
-      if (e) setEmail(e);
-      setExistingInfo({
-        username: e || 'Connected',
-        maskedToken: `${t.slice(0, 4)}····${t.slice(-4)}`,
-        detail: d,
-      });
-      setConnected(true);
-    });
-  }, []);
-
-  const handleConnect = async (token: string) => {
-    const trimmedDomain = domain
+  const normalizeDomain = (value: string) =>
+    value
       .trim()
       .replace(/^https?:\/\//, '')
       .replace(/\/$/, '');
+
+  const validateToken = (jiraDomain: string, jiraEmail: string, jiraToken: string) =>
+    new Promise<{ success: boolean; displayName?: string; error?: string }>(resolve => {
+      chrome.runtime.sendMessage(
+        { type: 'VALIDATE_JIRA_TOKEN', payload: { domain: jiraDomain, email: jiraEmail, token: jiraToken } },
+        response => {
+          if (chrome.runtime.lastError) {
+            resolve({ success: false, error: chrome.runtime.lastError.message });
+            return;
+          }
+          resolve(response as { success: boolean; displayName?: string; error?: string });
+        },
+      );
+    });
+
+  useEffect(() => {
+    const initialize = async () => {
+      const result = await chrome.storage.local.get(['jiraDomain', 'jiraEmail', 'jiraToken', 'jiraUser']);
+      const rawDomain = result.jiraDomain as string | undefined;
+      const jiraEmail = result.jiraEmail as string | undefined;
+      const jiraToken = result.jiraToken as string | undefined;
+      const jiraUser = result.jiraUser as string | undefined;
+      if (!rawDomain || !jiraEmail || !jiraToken) return;
+
+      const jiraDomain = normalizeDomain(rawDomain);
+      setDomain(jiraDomain);
+      setEmail(jiraEmail);
+
+      const validated = await validateToken(jiraDomain, jiraEmail, jiraToken);
+      if (!validated.success) return;
+
+      setExistingInfo({
+        username: validated.displayName || jiraUser || jiraEmail,
+        maskedToken: `${jiraToken.slice(0, 4)}····${jiraToken.slice(-4)}`,
+        detail: jiraDomain,
+      });
+      setConnected(true);
+    };
+
+    void initialize();
+  }, []);
+
+  const handleConnect = async (token: string) => {
+    const trimmedDomain = normalizeDomain(domain);
     const trimmedEmail = email.trim();
 
     if (!trimmedDomain || !trimmedEmail) {
       return { success: false, error: 'Enter your domain and email in step 1 first' };
     }
 
-    try {
-      const res = await fetch(`https://${trimmedDomain}/rest/api/3/myself`, {
-        headers: {
-          Authorization: `Basic ${btoa(`${trimmedEmail}:${token}`)}`,
-          Accept: 'application/json',
-        },
-      });
-      if (res.ok) {
-        const user = await res.json();
-        await chrome.storage.local.set({
-          jiraDomain: trimmedDomain,
-          jiraEmail: trimmedEmail,
-          jiraToken: token,
-        });
-        return { success: true, username: user.displayName, detail: trimmedDomain };
-      }
-      return { success: false, error: 'Authentication failed' };
-    } catch {
-      return { success: false, error: 'Connection failed' };
+    const validated = await validateToken(trimmedDomain, trimmedEmail, token);
+    if (validated.success) {
+      return { success: true, username: validated.displayName || trimmedEmail, detail: trimmedDomain };
     }
+    return { success: false, error: validated.error || 'Authentication failed' };
   };
 
   return (

@@ -82,7 +82,15 @@ const parseRepoName = (repo: string): { owner: string; repo: string } | null => 
 /** Overlay theme definitions for content-UI (keyed by theme ID) */
 const OVERLAY_THEMES: Record<
   string,
-  { accent: string; accentLight: string; surface: string; textPrimary: string; textSecondary: string; border: string }
+  {
+    accent: string;
+    accentLight: string;
+    surface: string;
+    textPrimary: string;
+    textSecondary: string;
+    border: string;
+    drawDefault: string;
+  }
 > = {
   'ask-phill': {
     accent: '#D8CCB5',
@@ -91,6 +99,7 @@ const OVERLAY_THEMES: Record<
     textPrimary: '#FAF8F7',
     textSecondary: 'rgba(250,248,247,0.5)',
     border: 'rgba(255,255,255,0.1)',
+    drawDefault: '#FAF8F7',
   },
   strix: {
     accent: '#FFDB32',
@@ -99,10 +108,110 @@ const OVERLAY_THEMES: Record<
     textPrimary: '#FFFFFF',
     textSecondary: 'rgba(255,255,255,0.55)',
     border: 'rgba(255,255,255,0.1)',
+    drawDefault: '#FFFFFF',
   },
 };
 
+const DEFAULT_OVERLAY_THEME_DARK = {
+  accent: '#5B6CF7',
+  accentLight: 'rgba(91, 108, 247, 0.2)',
+  surface: '#1e293b',
+  textPrimary: '#f1f5f9',
+  textSecondary: 'rgba(148, 163, 184, 0.6)',
+  border: 'rgba(148, 163, 184, 0.2)',
+  drawDefault: '#000000',
+};
+
+const DEFAULT_OVERLAY_THEME_LIGHT = {
+  accent: '#5B6CF7',
+  accentLight: 'rgba(91, 108, 247, 0.16)',
+  surface: '#ffffff',
+  textPrimary: '#171717',
+  textSecondary: 'rgba(23, 23, 23, 0.58)',
+  border: 'rgba(17, 17, 17, 0.14)',
+  drawDefault: '#FFFFFF',
+};
+
+const resolveOverlayTheme = (themeId?: string, baseTheme?: string) => {
+  if (themeId && themeId !== 'default' && OVERLAY_THEMES[themeId]) {
+    return OVERLAY_THEMES[themeId];
+  }
+  return baseTheme === 'light' ? DEFAULT_OVERLAY_THEME_LIGHT : DEFAULT_OVERLAY_THEME_DARK;
+};
+
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
+
+const OPTIONS_PAGE_URL = chrome.runtime.getURL('options/index.html');
+const isOptionsPageUrl = (url?: string) => Boolean(url && url.startsWith(OPTIONS_PAGE_URL));
+
+const buildOptionsUrl = (section?: string) => {
+  const url = new URL(OPTIONS_PAGE_URL);
+  if (section) {
+    url.searchParams.set('section', section);
+  }
+  return url.toString();
+};
+
+const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
+  try {
+    await chrome.sidePanel.setOptions({
+      tabId,
+      enabled: !isOptionsPageUrl(url),
+      path: 'side-panel/index.html',
+    });
+  } catch {
+    // Ignore failures on unsupported/system tabs
+  }
+};
+
+const openOrFocusOptionsPage = async (section?: string) => {
+  const targetUrl = buildOptionsUrl(section);
+  const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const currentWindowId = activeTab?.windowId;
+
+  const existingOptionsTabs = await chrome.tabs.query({ url: `${OPTIONS_PAGE_URL}*` });
+
+  if (existingOptionsTabs.length > 0) {
+    const sameWindowTab =
+      currentWindowId !== undefined ? existingOptionsTabs.find(tab => tab.windowId === currentWindowId) : undefined;
+    const targetTab = sameWindowTab ?? existingOptionsTabs[0];
+
+    if (targetTab.id !== undefined) {
+      await chrome.tabs.update(targetTab.id, { url: targetUrl, active: false });
+    }
+    return;
+  }
+
+  await chrome.tabs.create({
+    url: targetUrl,
+    active: false,
+    ...(currentWindowId !== undefined ? { windowId: currentWindowId } : {}),
+  });
+};
+
+chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    await syncSidePanelVisibilityForTab(tabId, tab.url);
+  } catch {
+    // Ignore tab lookup failures
+  }
+});
+
+chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (changeInfo.url !== undefined) {
+    void syncSidePanelVisibilityForTab(tabId, changeInfo.url ?? tab.url);
+  }
+});
+
+// Initialize side panel enabled/disabled state for current tabs.
+void chrome.tabs.query({}).then(tabs => {
+  tabs.forEach(tab => {
+    if (tab.id !== undefined) {
+      void syncSidePanelVisibilityForTab(tab.id, tab.url);
+    }
+  });
+});
 
 // Clean up any leftover declarativeNetRequest session rules when service worker suspends
 chrome.runtime.onSuspend.addListener(async () => {
@@ -157,6 +266,15 @@ chrome.runtime.onMessage.addListener(
       handleFetchRepos(sendResponse);
       return true;
     }
+    if (message.type === 'OPEN_OPTIONS_PAGE') {
+      openOrFocusOptionsPage(message.payload?.section as string | undefined)
+        .then(() => sendResponse({ success: true }))
+        .catch(err => {
+          const classified = classifyError(err);
+          sendResponse({ success: false, error: classified.message });
+        });
+      return true;
+    }
     if (message.type === 'VALIDATE_TOKEN') {
       handleValidateToken(message, sendResponse);
       return true;
@@ -194,11 +312,14 @@ chrome.runtime.onMessage.addListener(
       const themeId = message.payload?.theme as string;
       updateIconForTheme(themeId);
       // Forward overlay theme to active tab's content-UI
-      const overlayTheme = themeId && themeId !== 'default' ? OVERLAY_THEMES[themeId] : undefined;
-      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-        if (tab?.id) {
-          chrome.tabs.sendMessage(tab.id, { type: 'UPDATE_OVERLAY_THEME', payload: overlayTheme }).catch(() => {});
-        }
+      chrome.storage.local.get(['theme']).then(result => {
+        const baseTheme = result.theme as string | undefined;
+        const overlayTheme = resolveOverlayTheme(themeId, baseTheme);
+        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+          if (tab?.id) {
+            chrome.tabs.sendMessage(tab.id, { type: 'UPDATE_OVERLAY_THEME', payload: overlayTheme }).catch(() => {});
+          }
+        });
       });
       return false;
     }
@@ -493,14 +614,9 @@ const handleStartReport = async (tool: 'select' | 'pencil', sendResponse: (respo
     const screenshotDataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 80 });
 
     // Read theme for overlay
-    const { extensionTheme, unlockedThemes } = await chrome.storage.local.get(['extensionTheme', 'unlockedThemes']);
+    const { extensionTheme, theme: baseTheme } = await chrome.storage.local.get(['extensionTheme', 'theme']);
     const themeId = extensionTheme as string | undefined;
-    const isThemed =
-      themeId &&
-      themeId !== 'default' &&
-      (unlockedThemes as Array<{ id: string }> | undefined)?.some(t => t.id === themeId);
-
-    const overlayTheme = isThemed && themeId ? OVERLAY_THEMES[themeId] : undefined;
+    const overlayTheme = resolveOverlayTheme(themeId, baseTheme as string | undefined);
 
     const payload: ShowScreenshotMessage = {
       type: 'SHOW_SCREENSHOT',
@@ -639,23 +755,25 @@ const handleCheckTokenStatus = async (sendResponse: (response: CheckTokenStatusR
 
 const RELEASE_TAG = 'visual-issues';
 
-const detectEnvironment = (url: string): string => {
-  try {
-    const parsed = new URL(url);
-    const { hostname } = parsed;
-    if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname.endsWith('.local')) {
-      return 'local';
-    }
-    if (parsed.pathname.includes('/admin/') || hostname === 'admin.shopify.com') {
-      return 'editor';
-    }
-    if (parsed.searchParams.has('preview_theme_id')) {
-      return 'preview';
-    }
-    return 'live';
-  } catch {
-    return 'unknown';
-  }
+const normalizeHostname = (hostname: string): string => hostname.toLowerCase().replace(/^www\./, '');
+
+const normalizePathname = (pathname: string): string => {
+  const trimmed = pathname.trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withoutTrailingSlash = trimmed.replace(/\/+$/, '');
+  return withoutTrailingSlash || '/';
+};
+
+const extractIssuePageUrl = (body: string): string | null => {
+  // Current format: - **Page:** [https://example.com/path](https://example.com/path)
+  const markdownLinkMatch = body.match(/\*\*Page:\*\*\s*\[([^\]]+)\]\([^)]+\)/);
+  if (markdownLinkMatch?.[1]) return markdownLinkMatch[1];
+
+  // Legacy/plain format: - **Page:** https://example.com/path
+  const plainUrlMatch = body.match(/\*\*Page:\*\*\s*(https?:\/\/\S+)/);
+  if (plainUrlMatch?.[1]) return plainUrlMatch[1];
+
+  return null;
 };
 
 const getOrCreateScreenshotRelease = async (octokit: Octokit, owner: string, repo: string): Promise<number> => {
@@ -697,7 +815,6 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       pageUrl,
       viewportWidth,
       viewportHeight,
-      template,
       htmlSnippet,
       labels: userLabels,
       assignee,
@@ -740,17 +857,8 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       }
     })();
 
-    const themeId = (() => {
-      try {
-        return new URL(pageUrl).searchParams.get('preview_theme_id') ?? '';
-      } catch {
-        return '';
-      }
-    })();
-
-    const environment = detectEnvironment(pageUrl);
-
     let body = '';
+    const tableCell = (value: string): string => value.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
     if (videoUrl) {
       const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
@@ -766,40 +874,45 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     body += `## Screenshot\n![Screenshot](${screenshotUrl})\n\n`;
     body += `## Description\n${description}\n\n`;
     body += `## Details\n`;
-    body += `- **Page:** [${pageUrl}](${pageUrl})\n`;
+    body += `| Field | Value |\n`;
+    body += `| --- | --- |\n`;
+    body += `| Page | [${pageUrl}](${pageUrl}) |\n`;
+    body += `| Viewport | ${viewportWidth} x ${viewportHeight} |\n`;
+    if (branch) body += `| Target branch | ${tableCell(branch)} |\n`;
+    if (region) {
+      body += `| Region | x:${Math.round(region.x)}, y:${Math.round(region.y)}, width:${Math.round(region.width)}, height:${Math.round(region.height)} |\n`;
+    }
+    body += `\n`;
+
     const shopify = browserMetadata?.shopify;
     if (shopify) {
-      body += `- **Store:** ${shopify.storeName} (${shopify.storeHandle})\n`;
-      body += `- **Environment:** ${shopify.environment}\n`;
-      if (shopify.template) body += `- **Template:** ${shopify.template}\n`;
-      if (shopify.themeName) body += `- **Theme:** ${shopify.themeName}\n`;
-      if (shopify.themeId) body += `- **Theme ID:** ${shopify.themeId}\n`;
-      if (shopify.editorUrl) body += `- **Editor:** [Open in Theme Editor](${shopify.editorUrl})\n`;
-      if (shopify.locale) body += `- **Locale:** ${shopify.locale}\n`;
-    } else {
-      body += `- **Store:** ${hostname}\n`;
-      body += `- **Environment:** ${environment}\n`;
-      if (template) body += `- **Template:** ${template}\n`;
-      if (themeId) body += `- **Theme ID:** ${themeId}\n`;
-    }
-    body += `- **Viewport:** ${viewportWidth} x ${viewportHeight}\n`;
-    if (region) {
-      body += `- **Region:** x:${Math.round(region.x)}, y:${Math.round(region.y)}, width:${Math.round(region.width)}, height:${Math.round(region.height)}\n`;
+      body += `## Shopify Context\n`;
+      body += `| Field | Value |\n`;
+      body += `| --- | --- |\n`;
+      body += `| Store | ${tableCell(`${shopify.storeName} (${shopify.storeHandle})`)} |\n`;
+      body += `| Environment | ${tableCell(shopify.environment)} |\n`;
+      if (shopify.template) body += `| Template | ${tableCell(shopify.template)} |\n`;
+      if (shopify.themeName) body += `| Theme | ${tableCell(shopify.themeName)} |\n`;
+      if (shopify.themeId) body += `| Theme ID | ${tableCell(shopify.themeId)} |\n`;
+      if (shopify.editorUrl) body += `| Editor | [Open in Theme Editor](${shopify.editorUrl}) |\n`;
+      if (shopify.locale) body += `| Locale | ${tableCell(shopify.locale)} |\n`;
+      body += `\n`;
     }
 
     // Environment section
     if (browserMetadata) {
       body += `\n## Environment\n`;
-      body += `- **Browser:** ${browserMetadata.browser.name} ${browserMetadata.browser.version} (${browserMetadata.browser.engine})\n`;
-      body += `- **OS:** ${browserMetadata.os.name} ${browserMetadata.os.version}\n`;
-      body += `- **Device:** ${browserMetadata.device.type} (${browserMetadata.device.screenWidth}x${browserMetadata.device.screenHeight} @${browserMetadata.device.pixelRatio}x)\n`;
-      body += `- **Viewport:** ${viewportWidth}x${viewportHeight}\n`;
-      body += `- **Zoom:** ${browserMetadata.page.zoomLevel}%\n`;
-      body += `- **Color Scheme:** ${browserMetadata.device.colorScheme}\n`;
-      body += `- **Page Title:** ${browserMetadata.page.title}\n`;
-      body += `- **Language:** ${browserMetadata.page.language}\n`;
-      body += `- **Connection:** ${browserMetadata.network.online ? 'online' : 'offline'}${browserMetadata.network.connectionType ? ` (${browserMetadata.network.connectionType})` : ''}\n`;
-      if (branch) body += `- **Target Branch:** ${branch}\n`;
+      body += `| Field | Value |\n`;
+      body += `| --- | --- |\n`;
+      body += `| Browser | ${tableCell(`${browserMetadata.browser.name} ${browserMetadata.browser.version} (${browserMetadata.browser.engine})`)} |\n`;
+      body += `| OS | ${tableCell(`${browserMetadata.os.name} ${browserMetadata.os.version}`)} |\n`;
+      body += `| Device | ${tableCell(`${browserMetadata.device.type} (${browserMetadata.device.screenWidth}x${browserMetadata.device.screenHeight} @${browserMetadata.device.pixelRatio}x)`)} |\n`;
+      body += `| Zoom | ${tableCell(`${browserMetadata.page.zoomLevel}%`)} |\n`;
+      body += `| Color scheme | ${tableCell(browserMetadata.device.colorScheme)} |\n`;
+      body += `| Page title | ${tableCell(browserMetadata.page.title)} |\n`;
+      body += `| Language | ${tableCell(browserMetadata.page.language)} |\n`;
+      body += `| Connection | ${tableCell(`${browserMetadata.network.online ? 'online' : 'offline'}${browserMetadata.network.connectionType ? ` (${browserMetadata.network.connectionType})` : ''}`)} |\n`;
+      body += `\n`;
     }
 
     // Console Errors section
@@ -815,8 +928,6 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     if (htmlSnippet) {
       body += `\n## HTML Snippet\n\`\`\`html\n${htmlSnippet}\n\`\`\`\n`;
     }
-    body += `\n## Analysis\n`;
-    body += `> Tag \`@\u200Bclaude\` in a comment to analyze this issue against the codebase.\n`;
     body += `\n---\n*Reported via [Visual Issue Reporter](https://github.com/N-O-P-E/visual-issue-reporter)*\n`;
 
     const title = `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
@@ -904,6 +1015,12 @@ const setupAutoFix = async (
     // Not found
   }
 
+  // If the workflow is not present, don't add the auto-fix label.
+  // This keeps issues clean and avoids signaling that automation will run when it cannot.
+  if (!workflowExists) {
+    return 'no-workflow';
+  }
+
   // 3. Add the auto-fix label to the issue
   await octokit.issues.addLabels({
     owner,
@@ -912,7 +1029,7 @@ const setupAutoFix = async (
     labels: ['auto-fix'],
   });
 
-  return workflowExists ? 'triggered' : 'no-workflow';
+  return 'triggered';
 };
 
 const handleFetchLabels = async (
@@ -1034,45 +1151,46 @@ const handleFetchPageIssues = async (
 ) => {
   try {
     const octokit = await getOctokit();
-    const { owner, repo } = await getRepoConfig();
-    const { githubPat } = await chrome.storage.local.get('githubPat');
 
-    let hostname = '';
-    let pathname = '';
+    let normalizedHostname = '';
+    let normalizedPathname = '';
+    let searchNeedle = '';
     try {
       const url = new URL(message.payload.pageUrl);
-      hostname = url.hostname;
-      pathname = url.pathname;
+      normalizedHostname = normalizeHostname(url.hostname);
+      normalizedPathname = normalizePathname(url.pathname);
+      searchNeedle = `${normalizedHostname}${normalizedPathname}`;
     } catch {
       sendResponse({ success: false, error: 'Invalid page URL' });
       return;
     }
 
-    // Don't filter by label — labels may not exist in the repo and get silently dropped.
-    // Instead, fetch recent issues and match by title prefix + body content.
-    const { data: issues } = await octokit.issues.listForRepo({
-      owner,
-      repo,
-      state: 'open',
-      sort: 'created',
-      direction: 'desc',
+    // Search across all repositories the token can access.
+    // Then do strict URL normalization matching below.
+    const query = `is:issue is:open in:title "[Visual]" in:body "${searchNeedle}"`;
+    const searchResult = await octokit.search.issuesAndPullRequests({
+      q: query,
       per_page: 100,
+      sort: 'created',
+      order: 'desc',
     });
+    const issues = searchResult.data.items;
 
     const visualIssues = issues.filter(issue => !issue.pull_request && issue.title.startsWith('[Visual]'));
     console.log(
-      `[VIR] Fetching page issues: ${hostname}${pathname} — ${issues.length} total, ${visualIssues.length} visual`,
+      `[VIR] Fetching page issues: ${normalizedHostname}${normalizedPathname} — ${issues.length} total, ${visualIssues.length} visual`,
     );
 
     const filtered = visualIssues.filter(issue => {
       const body = issue.body ?? '';
-      // **Page:** is written as a markdown link: [url](url)
-      // Extract the URL from the markdown link brackets
-      const pageMatch = body.match(/\*\*Page:\*\*\s*\[([^\]]+)\]/);
-      if (!pageMatch) return false;
+      const extractedUrl = extractIssuePageUrl(body);
+      if (!extractedUrl) return false;
       try {
-        const issueUrl = new URL(pageMatch[1]);
-        return issueUrl.hostname === hostname && issueUrl.pathname === pathname;
+        const issueUrl = new URL(extractedUrl);
+        return (
+          normalizeHostname(issueUrl.hostname) === normalizedHostname &&
+          normalizePathname(issueUrl.pathname) === normalizedPathname
+        );
       } catch {
         return false;
       }
@@ -1101,74 +1219,11 @@ const handleFetchPageIssues = async (
     });
 
     // Merge any recently created issue that the API may not have indexed yet
-    const cacheKey = `${hostname}:${pathname}`;
+    const cacheKey = `${normalizedHostname}:${normalizedPathname}`;
     const cached = recentIssuesCache.get(cacheKey);
     if (cached && !matched.some(i => i.number === cached.number)) {
       matched.unshift(cached);
     }
-
-    // Resolve screenshot URLs to signed/fresh URLs that work cross-origin.
-    // Release asset browser_download_url requires GitHub auth (works on github.com
-    // but not in <img> tags on other domains). We follow the API redirect to get
-    // a short-lived signed CDN URL instead.
-    const hasReleaseAssets = matched.some(i => i.screenshot_url?.includes('/releases/download/'));
-    const releaseAssetMap = new Map<string, string>();
-    if (hasReleaseAssets) {
-      try {
-        const { data: releases } = await octokit.repos.listReleases({ owner, repo, per_page: 10 });
-        const release = releases.find(r => r.tag_name === RELEASE_TAG);
-        if (release) {
-          for (const asset of release.assets) {
-            releaseAssetMap.set(asset.name, asset.url);
-          }
-        }
-      } catch {
-        // API error
-      }
-    }
-
-    await Promise.all(
-      matched.map(async issue => {
-        const url = issue.screenshot_url;
-        if (!url) return;
-
-        if (url.includes('/releases/download/')) {
-          const filename = url.split('/').pop();
-          const apiUrl = filename ? releaseAssetMap.get(filename) : undefined;
-          if (apiUrl && githubPat && apiUrl.startsWith('https://api.github.com/')) {
-            try {
-              const controller = new AbortController();
-              const res = await fetch(apiUrl, {
-                headers: { Authorization: `Bearer ${githubPat}`, Accept: 'application/octet-stream' },
-                signal: controller.signal,
-              });
-              // response.url is the final URL after redirect — a signed CDN URL
-              if (res.url !== apiUrl) {
-                issue.screenshot_url = res.url;
-              }
-              controller.abort();
-            } catch {
-              // Fetch failed or aborted
-            }
-          }
-        } else if (url.includes('raw.githubusercontent.com') || url.includes('/raw/')) {
-          // Legacy: repo-committed screenshot — need fresh download URL
-          const pathMatch =
-            url.match(/https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/(.+)/) ??
-            url.match(/https:\/\/github\.com\/[^/]+\/[^/]+\/raw\/[^/]+\/(.+)/);
-          if (pathMatch) {
-            try {
-              const { data } = await octokit.repos.getContent({ owner, repo, path: pathMatch[1] });
-              if (!Array.isArray(data) && data.download_url) {
-                issue.screenshot_url = data.download_url;
-              }
-            } catch {
-              // File may have been deleted
-            }
-          }
-        }
-      }),
-    );
 
     sendResponse({ success: true, issues: matched });
   } catch (err) {

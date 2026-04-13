@@ -75,10 +75,18 @@ code {
   font-weight: var(--nope-font-medium);
   font-family: var(--nope-font-sans);
   cursor: pointer;
-  transition: opacity var(--nope-duration-fast) var(--nope-ease-out-cubic);
+  transition:
+    opacity var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    transform var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    box-shadow var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    background-color var(--nope-duration-fast) var(--nope-ease-out-cubic);
   border: none;
 }
-.btn:hover { opacity: 0.9; }
+.btn:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: translateY(var(--nope-interactive-hover-lift-translate-y));
+  box-shadow: var(--nope-interactive-hover-lift-shadow);
+}
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-primary {
@@ -101,6 +109,11 @@ code {
 .btn-accent {
   background: var(--nope-btn-accent-bg);
   color: var(--nope-btn-accent-color);
+}
+.btn-accent:hover:not(:disabled) {
+  background: var(--nope-btn-accent-hover-bg);
+  transform: translateY(var(--nope-btn-accent-hover-translate-y));
+  box-shadow: var(--nope-btn-accent-hover-shadow);
 }
 
 .btn-full { width: 100%; }
@@ -278,7 +291,7 @@ code {
    ═══════════════════════════════════════ */
 
 .card-section { padding: var(--nope-card-padding); }
-.card-section--divided { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.card-section--divided { border-top: 1px solid var(--nope-border); }
 
 /* ─── Select — extends .input with chevron arrow ─── */
 .select {

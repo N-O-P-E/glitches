@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 
 type ThemeId = 'default' | 'ask-phill' | 'strix';
+type BaseTheme = 'dark' | 'light' | 'auto';
 
 interface ThemeInfo {
   id: ThemeId;
@@ -20,10 +21,13 @@ const STORAGE_KEY = 'extensionTheme';
 const UNLOCKED_KEY = 'unlockedThemes';
 
 /** Apply a brand theme. When brand is 'default', respects the light/dark base setting. */
+const shouldUseLight = (baseTheme?: string) =>
+  baseTheme === 'light' || (baseTheme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+
+/** Apply a brand theme. When brand is 'default', respects base light/dark/auto setting. */
 const applyTheme = (theme: ThemeId, baseTheme?: string) => {
   if (theme === 'default') {
-    // Preserve light mode if set — don't blindly remove data-theme
-    if (baseTheme === 'light') {
+    if (shouldUseLight(baseTheme)) {
       document.documentElement.setAttribute('data-theme', 'light');
     } else {
       document.documentElement.removeAttribute('data-theme');
@@ -42,7 +46,7 @@ const useTheme = () => {
   useEffect(() => {
     chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
       const saved = result[STORAGE_KEY] as ThemeId | undefined;
-      const base = result['theme'] as string | undefined;
+      const base = result['theme'] as BaseTheme | undefined;
       const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
       setUnlockedThemes(unlocked);
       if (saved) {
@@ -63,6 +67,21 @@ const useTheme = () => {
       }
     });
   }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => {
+      if (theme !== 'default') return;
+      chrome.storage.local.get('theme', result => {
+        const base = result.theme as BaseTheme | undefined;
+        if (base === 'auto') {
+          applyTheme('default', 'auto');
+        }
+      });
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, [theme]);
 
   const changeTheme = (newTheme: ThemeId) => {
     setTheme(newTheme);
@@ -95,7 +114,7 @@ const useTheme = () => {
 const initTheme = () => {
   chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
     const saved = result[STORAGE_KEY] as ThemeId | undefined;
-    const base = result['theme'] as string | undefined;
+    const base = result['theme'] as BaseTheme | undefined;
     const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
     if (saved && saved !== 'default') {
       const isUnlocked = unlocked.some(t => t.id === saved);
@@ -104,11 +123,13 @@ const initTheme = () => {
         return;
       }
     }
-    if (base === 'light') {
+    if (shouldUseLight(base)) {
       document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
     }
   });
 };
 
-export type { ThemeId, ThemeInfo };
+export type { BaseTheme, ThemeId, ThemeInfo };
 export { useTheme, initTheme };

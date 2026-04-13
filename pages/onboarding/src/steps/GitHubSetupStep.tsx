@@ -16,33 +16,69 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
     { username: string; maskedToken: string; detail: string } | undefined
   >();
 
-  useEffect(() => {
-    chrome.storage.local.get(['githubToken'], result => {
-      const token = result.githubToken as string | undefined;
-      if (!token) return;
-      setExistingInfo({
-        username: 'Connected',
-        maskedToken: `${token.slice(0, 4)}····${token.slice(-4)}`,
-        detail: 'repo scope',
+  const validateToken = (token: string) =>
+    new Promise<{ success: boolean; login?: string; error?: string }>(resolve => {
+      chrome.runtime.sendMessage({ type: 'VALIDATE_TOKEN', payload: { token } }, response => {
+        if (chrome.runtime.lastError) {
+          resolve({ success: false, error: chrome.runtime.lastError.message });
+          return;
+        }
+        resolve(response as { success: boolean; login?: string; error?: string });
       });
-      setConnected(true);
     });
+
+  const checkConnection = () =>
+    new Promise<{ connected: boolean; login?: string }>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, response => {
+        if (chrome.runtime.lastError) {
+          resolve({ connected: false });
+          return;
+        }
+        resolve((response as { connected: boolean; login?: string } | undefined) ?? { connected: false });
+      });
+    });
+
+  useEffect(() => {
+    const initialize = async () => {
+      const current = await checkConnection();
+      if (current.connected) {
+        const username = current.login ?? 'Connected';
+        setExistingInfo({
+          username,
+          maskedToken: 'Stored in extension',
+          detail: 'repo scope',
+        });
+        setConnected(true);
+        return;
+      }
+
+      // One-time migration for older onboarding versions that saved githubToken.
+      const { githubToken } = await chrome.storage.local.get(['githubToken']);
+      const legacyToken = githubToken as string | undefined;
+      if (!legacyToken) return;
+
+      const validated = await validateToken(legacyToken);
+      if (validated.success) {
+        await chrome.storage.local.remove(['githubToken']);
+        setExistingInfo({
+          username: validated.login ?? 'Connected',
+          maskedToken: `${legacyToken.slice(0, 4)}····${legacyToken.slice(-4)}`,
+          detail: 'repo scope',
+        });
+        setConnected(true);
+      }
+    };
+
+    void initialize();
   }, []);
 
   const handleConnect = async (token: string) => {
-    try {
-      const res = await fetch('https://api.github.com/user', {
-        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
-      });
-      if (res.ok) {
-        const user = await res.json();
-        await chrome.storage.local.set({ githubToken: token });
-        return { success: true, username: user.login, detail: 'repo scope' };
-      }
-      return { success: false, error: 'Invalid or expired token' };
-    } catch {
-      return { success: false, error: 'Connection failed' };
+    const result = await validateToken(token);
+    if (result.success) {
+      await chrome.storage.local.remove(['githubToken']);
+      return { success: true, username: result.login ?? 'Connected', detail: 'repo scope' };
     }
+    return { success: false, error: result.error ?? 'Invalid or expired token' };
   };
 
   return (
