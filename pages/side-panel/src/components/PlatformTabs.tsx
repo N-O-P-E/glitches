@@ -1,3 +1,5 @@
+import type React from 'react';
+
 interface PlatformTabsProps {
   githubSelected: boolean;
   jiraSelected: boolean;
@@ -22,7 +24,7 @@ const JiraIcon = () => (
 const tabs: {
   platform: Platform;
   label: string;
-  Icon: () => JSX.Element;
+  Icon: () => React.ReactElement;
   selectedKey: 'githubSelected' | 'jiraSelected';
   connectedKey: 'githubConnected' | 'jiraConnected';
   toggleKey: 'onToggleGithub' | 'onToggleJira';

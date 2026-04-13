@@ -93,7 +93,7 @@ export default function CreateIssueView({
 
   // Submit result state
   const [successUrl, setSuccessUrl] = useState('');
-  const [autoFixResult, setAutoFixResult] = useState<'triggered' | 'no-workflow' | 'failed' | null>(null);
+  const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
   const [autoFixError, setAutoFixError] = useState<string | null>(null);
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
