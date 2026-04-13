@@ -23,3 +23,19 @@ export const fetchEntitlement = async (params: {
   }
   return res.json();
 };
+
+export const redeemKey = async (params: {
+  googleAccessToken: string;
+  key: string;
+}): Promise<{ ok: true; type: string }> => {
+  const res = await fetch(`${BASE}/redeem-key`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const body = await res.json();
+  if (!res.ok) {
+    throw Object.assign(new Error(body.error ?? 'redeem_failed'), { code: body.error });
+  }
+  return body;
+};

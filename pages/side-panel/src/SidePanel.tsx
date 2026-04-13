@@ -5,6 +5,7 @@ import { useTheme } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
 import { PaywallView } from './views/PaywallView';
+import { RedeemKeyView } from './views/RedeemKeyView';
 import { SignInView } from './views/SignInView';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './views/HomeView';
@@ -17,7 +18,8 @@ type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: stri
 const Gate = ({ children }: { children: ReactNode }) => {
   const { state: auth, signIn } = useGoogleSignIn();
   const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
-  const { state: ent } = useEntitlement(accessToken);
+  const { state: ent, refresh } = useEntitlement(accessToken);
+  const [redeeming, setRedeeming] = useState(false);
 
   if (auth.status === 'idle' || auth.status === 'signing-in' || auth.status === 'error') {
     return (
@@ -34,14 +36,19 @@ const Gate = ({ children }: { children: ReactNode }) => {
   }
   if (ent.status === 'error') return <div style={{ padding: 24 }}>Error: {ent.message}</div>;
   if (ent.claims.status === 'active' || ent.claims.status === 'trialing') return <>{children}</>;
-  return (
-    <PaywallView
-      email={ent.claims.email}
-      onRedeemKey={() => {
-        // Task 22 wires license-key redemption UI
-      }}
-    />
-  );
+  if (redeeming && accessToken) {
+    return (
+      <RedeemKeyView
+        accessToken={accessToken}
+        onSuccess={() => {
+          setRedeeming(false);
+          void refresh();
+        }}
+        onCancel={() => setRedeeming(false)}
+      />
+    );
+  }
+  return <PaywallView email={ent.claims.email} onRedeemKey={() => setRedeeming(true)} />;
 };
 
 export default function SidePanel() {
