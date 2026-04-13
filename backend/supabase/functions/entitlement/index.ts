@@ -52,10 +52,18 @@ Deno.serve(async req => {
     await supa.from('devices').insert({ id: body.deviceId, account_email: identity.email, label });
   }
 
+  // Look up best current subscription
+  const { data: subs } = await supa
+    .from('subscriptions')
+    .select('status, current_period_end, trial_end, cancel_at_period_end')
+    .eq('account_email', identity.email);
+
+  const status = resolveStatus(subs ?? []);
+
   const claims: EntitlementClaims = {
     email: identity.email,
-    status: 'none', // Task 16 replaces this with subscription-aware status
-    plan: null,
+    status,
+    plan: status === 'none' ? null : 'personal',
     deviceId: body.deviceId,
   };
 
@@ -65,6 +73,26 @@ Deno.serve(async req => {
 
   return json({ token, claims, expiresIn: TOKEN_TTL_SECONDS });
 });
+
+type SubRow = {
+  status: string;
+  current_period_end: string | null;
+  trial_end: string | null;
+  cancel_at_period_end: boolean;
+};
+
+function resolveStatus(subs: SubRow[]): EntitlementClaims['status'] {
+  const now = Date.now();
+  const active = subs.find(
+    s =>
+      (s.status === 'active' || s.status === 'trialing') &&
+      s.current_period_end &&
+      new Date(s.current_period_end).getTime() > now,
+  );
+  if (!active) return 'none';
+  if (active.status === 'trialing') return 'trialing';
+  return 'active';
+}
 
 function parseLabel(ua: string): string {
   const os = /Mac/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : /Linux/.test(ua) ? 'Linux' : 'Unknown';
