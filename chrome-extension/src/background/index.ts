@@ -104,6 +104,14 @@ const OVERLAY_THEMES: Record<
 
 chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
+const isEntitled = async (): Promise<boolean> => {
+  const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
+  if (!cache) return false;
+  if (cache.expiresAt < Date.now()) return false;
+  const s = cache.claims?.status;
+  return s === 'active' || s === 'trialing';
+};
+
 // Clean up any leftover declarativeNetRequest session rules when service worker suspends
 chrome.runtime.onSuspend.addListener(async () => {
   try {
@@ -130,7 +138,17 @@ chrome.runtime.onMessage.addListener(
     if (sender.id !== chrome.runtime.id) return false;
 
     if (message.type === 'ACTIVATE_TOOL') {
-      handleStartReport(message.payload.tool, sendResponse);
+      isEntitled().then(entitled => {
+        if (!entitled) {
+          // Open side panel so the user sees the paywall instead of activating the tool
+          if (sender.tab?.id !== undefined) {
+            chrome.sidePanel.open({ tabId: sender.tab.id }).catch(() => {});
+          }
+          sendResponse({ success: false, error: 'Subscription required.' });
+          return;
+        }
+        handleStartReport(message.payload.tool, sendResponse);
+      });
       return true;
     }
     if (message.type === 'CREATE_ISSUE') {
