@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Pricing — Visual Issue Reporter</title></head>
+<body>
+  <h1>Visual Issue Reporter</h1>
+  <div class="plan">
+    <h2>Monthly</h2>
+    <p>$12.99 / month</p>
+    <button data-plan="monthly">Start 7-day free trial</button>
+  </div>
+  <div class="plan">
+    <h2>Annual</h2>
+    <p>$9.99 / month ($119.88 billed yearly)</p>
+    <button data-plan="annual">Start 7-day free trial</button>
+  </div>
+  <label>Email: <input id="email" type="email" required></label>
+  <script>
+    const BACKEND = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
+    document.querySelectorAll('button[data-plan]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const email = document.getElementById('email').value.trim();
+        if (!email) return alert('Enter your email (use your Google account email)');
+        const res = await fetch(`${BACKEND}/create-checkout`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ email, plan: btn.dataset.plan })
+        });
+        const { url, error } = await res.json();
+        if (error) return alert(error);
+        location.href = url;
+      });
+    });
+  </script>
+</body>
+</html>
