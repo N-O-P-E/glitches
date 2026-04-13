@@ -58,12 +58,23 @@ Deno.serve(async req => {
     .select('status, current_period_end, trial_end, cancel_at_period_end')
     .eq('account_email', identity.email);
 
-  const status = resolveStatus(subs ?? []);
+  const subStatus = resolveStatus(subs ?? []);
+
+  // Check for redeemed license key
+  const { data: redeemedKey } = await supa
+    .from('license_keys')
+    .select('key')
+    .eq('redeemed_email', identity.email)
+    .limit(1)
+    .maybeSingle();
+
+  const effectiveStatus = subStatus !== 'none' ? subStatus : redeemedKey ? 'active' : 'none';
+  const effectivePlan = effectiveStatus === 'none' ? null : subStatus !== 'none' ? 'personal' : 'key';
 
   const claims: EntitlementClaims = {
     email: identity.email,
-    status,
-    plan: status === 'none' ? null : 'personal',
+    status: effectiveStatus,
+    plan: effectivePlan,
     deviceId: body.deviceId,
   };
 
