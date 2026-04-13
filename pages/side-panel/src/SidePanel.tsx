@@ -1,13 +1,48 @@
+import { useEntitlement } from './auth/useEntitlement';
+import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useTheme } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
+import { PaywallView } from './views/PaywallView';
+import { SignInView } from './views/SignInView';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './views/HomeView';
 import type { BrowserMetadata, CaptureCompleteMessage, RecordingCompleteMessage } from '@extension/shared';
+import type { ReactNode } from 'react';
 
 type View = 'home' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
+
+const Gate = ({ children }: { children: ReactNode }) => {
+  const { state: auth, signIn } = useGoogleSignIn();
+  const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
+  const { state: ent } = useEntitlement(accessToken);
+
+  if (auth.status === 'idle' || auth.status === 'signing-in' || auth.status === 'error') {
+    return (
+      <SignInView
+        onSignIn={() => signIn(true)}
+        signingIn={auth.status === 'signing-in'}
+        error={auth.status === 'error' ? auth.message : undefined}
+      />
+    );
+  }
+  if (ent.status === 'loading') return <div style={{ padding: 24 }}>Loading…</div>;
+  if (ent.status === 'error' && ent.code === 'device_limit_exceeded') {
+    return <div style={{ padding: 24 }}>Device limit reached. Open Settings to manage devices.</div>;
+  }
+  if (ent.status === 'error') return <div style={{ padding: 24 }}>Error: {ent.message}</div>;
+  if (ent.claims.status === 'active' || ent.claims.status === 'trialing') return <>{children}</>;
+  return (
+    <PaywallView
+      email={ent.claims.email}
+      onRedeemKey={() => {
+        // Task 22 wires license-key redemption UI
+      }}
+    />
+  );
+};
 
 export default function SidePanel() {
   const suppressOverlayResetRef = useRef(false);
@@ -136,180 +171,182 @@ export default function SidePanel() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: 48 }}>
-      {!online && (
-        <div
-          style={{
-            padding: '8px 16px',
-            background: 'var(--status-warning)',
-            color: '#000',
-            fontSize: 13,
-            fontWeight: 500,
-            textAlign: 'center',
-          }}>
-          You are offline. Connect to report issues.
-        </div>
-      )}
-      <div style={{ flex: 1 }}>
-        {view === 'home' && !githubConnected && !jiraConnected ? (
+    <Gate>
+      <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: 48 }}>
+        {!online && (
           <div
             style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '48px 24px',
+              padding: '8px 16px',
+              background: 'var(--status-warning)',
+              color: '#000',
+              fontSize: 13,
+              fontWeight: 500,
               textAlign: 'center',
-              minHeight: '60vh',
             }}>
+            You are offline. Connect to report issues.
+          </div>
+        )}
+        <div style={{ flex: 1 }}>
+          {view === 'home' && !githubConnected && !jiraConnected ? (
             <div
               style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: 'var(--nope-bg-tertiary)',
                 display: 'flex',
+                flexDirection: 'column',
                 alignItems: 'center',
                 justifyContent: 'center',
-                marginBottom: 16,
+                padding: '48px 24px',
+                textAlign: 'center',
+                minHeight: '60vh',
               }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M9.75 15.25L12 12.75M12 12.75L14.25 15.25M12 12.75V19.25M19.25 16.25C20.341 15.489 21 14.267 21 12.916C21 10.803 19.337 9.083 17.245 8.999C16.696 6.552 14.562 4.75 12 4.75C9.112 4.75 6.75 7.112 6.75 10C6.75 10.13 6.755 10.259 6.765 10.387C5.092 10.93 3.75 12.362 3.75 14.25C3.75 16.32 5.43 18 7.5 18"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <div
+                style={{
+                  width: 48,
+                  height: 48,
+                  borderRadius: '50%',
+                  background: 'var(--nope-bg-tertiary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 16,
+                }}>
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9.75 15.25L12 12.75M12 12.75L14.25 15.25M12 12.75V19.25M19.25 16.25C20.341 15.489 21 14.267 21 12.916C21 10.803 19.337 9.083 17.245 8.999C16.696 6.552 14.562 4.75 12 4.75C9.112 4.75 6.75 7.112 6.75 10C6.75 10.13 6.755 10.259 6.765 10.387C5.092 10.93 3.75 12.362 3.75 14.25C3.75 16.32 5.43 18 7.5 18"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+              <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a platform</h2>
+              <p style={{ fontSize: 13, color: 'var(--nope-text-secondary)', maxWidth: 260, marginBottom: 16 }}>
+                You need at least one issue tracker connected to start reporting.
+              </p>
+              <button
+                onClick={() => openSettings()}
+                style={{
+                  height: 36,
+                  padding: '0 24px',
+                  background: 'var(--nope-text-primary)',
+                  color: 'var(--nope-bg)',
+                  border: 'none',
+                  borderRadius: 'var(--nope-radius-md)',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: 'pointer',
+                }}>
+                Open Settings
+              </button>
             </div>
-            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a platform</h2>
-            <p style={{ fontSize: 13, color: 'var(--nope-text-secondary)', maxWidth: 260, marginBottom: 16 }}>
-              You need at least one issue tracker connected to start reporting.
-            </p>
-            <button
-              onClick={() => openSettings()}
-              style={{
-                height: 36,
-                padding: '0 24px',
-                background: 'var(--nope-text-primary)',
-                color: 'var(--nope-bg)',
-                border: 'none',
-                borderRadius: 'var(--nope-radius-md)',
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}>
-              Open Settings
-            </button>
-          </div>
-        ) : view === 'home' ? (
-          <HomeView
-            key={refreshKey}
-            onOpenSettings={(section?: string) => openSettings(section)}
-            themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
-            onMount={() => {
-              // Dismiss any stale overlay when returning to home
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onRecordingComplete={handleRecordingComplete}
-            onRecordingStateChange={(active: boolean) => {
-              isRecordingRef.current = active;
-            }}
-            onVideoUploadUpdate={handleVideoUploadUpdate}
-          />
-        ) : null}
-        {view === 'create-issue' && (
-          <CreateIssueView
-            captureData={captureData}
-            browserMetadata={browserMetadata}
-            recordingData={recordingData}
-            videoUploadStatus={videoUploadStatus}
-            onOpenWizard={() => openSettings()}
-            githubConnected={githubConnected}
-            jiraConnected={jiraConnected}
-            onBack={() => {
-              setView('home');
-              setCaptureData(null);
-              setRecordingData(null);
-              setVideoUploadStatus(null);
-              // Dismiss the overlay on the page
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onDismissOverlay={() => {
-              // Dismiss overlay but suppress the TOOL_SWITCHED reset so success screen stays
-              suppressOverlayResetRef.current = true;
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onSuccess={() => {
-              setView('home');
-              setCaptureData(null);
-              setRecordingData(null);
-              setVideoUploadStatus(null);
-              // Dismiss the overlay on the page
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-          />
-        )}
-      </div>
-      {/* Footer */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          padding: '12px 20px',
-          textAlign: 'center',
-          fontSize: 18,
-          fontWeight: 600,
-          letterSpacing: 0,
-          fontFamily: "'Instrument Serif', serif",
-          color: 'var(--brand-footer-text)',
-          background: 'var(--brand-footer-bg)',
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 50,
-        }}>
-        {theme === 'default' ? (
-          <a
-            href="https://studionope.nl"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'inherit', textDecoration: 'none' }}>
-            Built by <strong>Studio N.O.P.E.</strong>
-          </a>
-        ) : (
-          <>
+          ) : view === 'home' ? (
+            <HomeView
+              key={refreshKey}
+              onOpenSettings={(section?: string) => openSettings(section)}
+              themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
+              onMount={() => {
+                // Dismiss any stale overlay when returning to home
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onRecordingComplete={handleRecordingComplete}
+              onRecordingStateChange={(active: boolean) => {
+                isRecordingRef.current = active;
+              }}
+              onVideoUploadUpdate={handleVideoUploadUpdate}
+            />
+          ) : null}
+          {view === 'create-issue' && (
+            <CreateIssueView
+              captureData={captureData}
+              browserMetadata={browserMetadata}
+              recordingData={recordingData}
+              videoUploadStatus={videoUploadStatus}
+              onOpenWizard={() => openSettings()}
+              githubConnected={githubConnected}
+              jiraConnected={jiraConnected}
+              onBack={() => {
+                setView('home');
+                setCaptureData(null);
+                setRecordingData(null);
+                setVideoUploadStatus(null);
+                // Dismiss the overlay on the page
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onDismissOverlay={() => {
+                // Dismiss overlay but suppress the TOOL_SWITCHED reset so success screen stays
+                suppressOverlayResetRef.current = true;
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onSuccess={() => {
+                setView('home');
+                setCaptureData(null);
+                setRecordingData(null);
+                setVideoUploadStatus(null);
+                // Dismiss the overlay on the page
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+            />
+          )}
+        </div>
+        {/* Footer */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            padding: '12px 20px',
+            textAlign: 'center',
+            fontSize: 18,
+            fontWeight: 600,
+            letterSpacing: 0,
+            fontFamily: "'Instrument Serif', serif",
+            color: 'var(--brand-footer-text)',
+            background: 'var(--brand-footer-bg)',
+            position: 'fixed',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            zIndex: 50,
+          }}>
+          {theme === 'default' ? (
             <a
               href="https://studionope.nl"
               target="_blank"
               rel="noopener noreferrer"
               style={{ color: 'inherit', textDecoration: 'none' }}>
-              Studio N.O.P.E.
+              Built by <strong>Studio N.O.P.E.</strong>
             </a>
-            <span style={{ opacity: 0.6, fontWeight: 400, fontSize: 13 }}>x</span>
-            <strong
-              style={{
-                fontSize: 20,
-                fontFamily: 'var(--font-heading)',
-                letterSpacing: 'var(--font-heading-tracking)',
-              }}>
-              {availableThemes.find(t => t.id === theme)?.label ?? ''}
-            </strong>
-          </>
-        )}
+          ) : (
+            <>
+              <a
+                href="https://studionope.nl"
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: 'inherit', textDecoration: 'none' }}>
+                Studio N.O.P.E.
+              </a>
+              <span style={{ opacity: 0.6, fontWeight: 400, fontSize: 13 }}>x</span>
+              <strong
+                style={{
+                  fontSize: 20,
+                  fontFamily: 'var(--font-heading)',
+                  letterSpacing: 'var(--font-heading-tracking)',
+                }}>
+                {availableThemes.find(t => t.id === theme)?.label ?? ''}
+              </strong>
+            </>
+          )}
+        </div>
       </div>
-    </div>
+    </Gate>
   );
 }
