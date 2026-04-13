@@ -62,10 +62,14 @@ export default function SearchableSelect({
       {label && (
         <span
           style={{
-            fontSize: 12,
-            color: 'var(--text-secondary)',
-            marginBottom: 4,
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'var(--nope-text-tertiary)',
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase',
+            marginBottom: 6,
             display: 'block',
+            fontFamily: 'var(--nope-font-sans)',
           }}>
           {label}
         </span>
@@ -80,11 +84,15 @@ export default function SearchableSelect({
           }}
           style={{
             width: '100%',
-            backgroundColor: 'var(--bg-input)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 8,
+            backgroundColor: 'var(--nope-input-bg)',
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             padding: '8px 10px',
-            color: loading ? 'var(--text-secondary)' : selectedOption ? 'var(--text-primary)' : 'var(--text-secondary)',
+            color: loading
+              ? 'var(--nope-text-tertiary)'
+              : selectedOption
+                ? 'var(--nope-text-primary)'
+                : 'var(--nope-text-tertiary)',
             fontSize: 13,
             outline: 'none',
             cursor: loading ? 'default' : 'pointer',
@@ -99,7 +107,7 @@ export default function SearchableSelect({
             whiteSpace: 'nowrap',
             boxSizing: 'border-box',
             lineHeight: '1.4',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--nope-font-sans)',
           }}>
           {loading ? 'Loading...' : selectedOption ? selectedOption.label : placeholder}
         </button>
@@ -120,16 +128,16 @@ export default function SearchableSelect({
           placeholder={selectedOption ? selectedOption.label : placeholder}
           style={{
             width: '100%',
-            backgroundColor: 'var(--bg-input)',
-            border: '1px solid var(--accent-link)',
-            borderRadius: 8,
+            backgroundColor: 'var(--nope-input-bg)',
+            border: '1px solid var(--nope-accent-25)',
+            borderRadius: 'var(--nope-radius-md)',
             padding: '8px 10px',
-            color: 'var(--text-primary)',
+            color: 'var(--nope-text-primary)',
             fontSize: 13,
             outline: 'none',
             boxSizing: 'border-box',
             lineHeight: '1.4',
-            fontFamily: 'var(--font-body)',
+            fontFamily: 'var(--nope-font-sans)',
           }}
         />
       )}
@@ -145,13 +153,13 @@ export default function SearchableSelect({
             width: 'max-content',
             maxWidth: 320,
             marginTop: 4,
-            backgroundColor: 'var(--bg-secondary, #1e293b)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 8,
+            backgroundColor: 'var(--nope-bg-secondary)',
+            border: '1px solid var(--nope-border)',
+            borderRadius: 'var(--nope-radius-md)',
             maxHeight: 200,
             overflowY: 'auto',
             zIndex: 9999,
-            boxShadow: '0 4px 12px var(--shadow-dropdown, rgba(0,0,0,0.4))',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
           }}>
           {filtered.length === 0 ? (
             <div

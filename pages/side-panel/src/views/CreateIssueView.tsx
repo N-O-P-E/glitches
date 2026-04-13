@@ -4,7 +4,7 @@ import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
 import PlatformTabs from '../components/PlatformTabs';
 import SearchableSelect from '../components/SearchableSelect';
-import { ToggleField, DotGridBackground } from '@extension/ui';
+import { DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
@@ -728,353 +728,385 @@ export default function CreateIssueView({
         style={{ padding: '16px 20px 80px', display: 'flex', flexDirection: 'column', gap: 'var(--nope-space-lg)' }}>
         {/* Platform tabs */}
         {(githubConnected || jiraConnected) && (
-          <div style={{ marginBottom: 14 }}>
-            <PlatformTabs
-              githubSelected={githubSelected}
-              jiraSelected={jiraSelected}
-              onToggleGithub={() => {
-                // At least one must remain selected
-                if (githubSelected && !jiraSelected) return;
-                setGithubSelected(prev => !prev);
-              }}
-              onToggleJira={() => {
-                // At least one must remain selected
-                if (jiraSelected && !githubSelected) return;
-                setJiraSelected(prev => !prev);
-              }}
-              githubConnected={!!githubConnected}
-              jiraConnected={!!jiraConnected}
-            />
-          </div>
+          <PlatformTabs
+            githubSelected={githubSelected}
+            jiraSelected={jiraSelected}
+            onToggleGithub={() => {
+              if (githubSelected && !jiraSelected) return;
+              setGithubSelected(prev => !prev);
+            }}
+            onToggleJira={() => {
+              if (jiraSelected && !githubSelected) return;
+              setJiraSelected(prev => !prev);
+            }}
+            githubConnected={!!githubConnected}
+            jiraConnected={!!jiraConnected}
+          />
         )}
 
-        {/* Video upload status */}
-        {videoUploadStatus && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 14px',
-              marginBottom: 12,
-              borderRadius: 8,
-              fontSize: 13,
-              fontWeight: 500,
-              background:
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--bg-input)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'rgba(34, 197, 94, 0.1)'
-                    : 'rgba(239, 68, 68, 0.1)',
-              color:
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--text-secondary)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'var(--status-success)'
-                    : 'var(--status-error)',
-              border: `1px solid ${
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--border-default)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'rgba(34, 197, 94, 0.2)'
-                    : 'rgba(239, 68, 68, 0.2)'
-              }`,
-            }}>
-            {videoUploadStatus.status === 'uploading' && (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
-                <path
-                  d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C6.89137 21.25 2.75 17.1086 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75C17.1086 2.75 21.25 6.89137 21.25 12Z"
-                  stroke="currentColor"
-                  strokeOpacity="0.3"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-            {videoUploadStatus.status === 'success' && (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
-                <path
-                  d="M5 13l4 4L19 7"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-            <span style={{ flex: 1 }}>
-              {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
-              {videoUploadStatus.status === 'success' && 'Recording ready'}
-              {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
-            </span>
-            {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
-              <a
-                href={videoUploadStatus.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: 'inherit',
-                  opacity: 0.7,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 12,
-                  textDecoration: 'none',
-                  flexShrink: 0,
-                  transition: 'opacity 0.15s',
-                }}
-                onMouseEnter={e => {
-                  (e.currentTarget as HTMLElement).style.opacity = '1';
-                }}
-                onMouseLeave={e => {
-                  (e.currentTarget as HTMLElement).style.opacity = '0.7';
-                }}>
-                Preview
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+        {/* Form card */}
+        <div
+          style={{
+            background: 'var(--nope-bg-secondary)',
+            borderRadius: 'var(--nope-radius-2xl)',
+            border: '1px solid var(--nope-border)',
+            overflow: 'hidden',
+          }}>
+          {/* Video upload status */}
+          {videoUploadStatus && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 14px',
+                margin: '16px 16px 0',
+                borderRadius: 'var(--nope-radius-md)',
+                fontSize: 13,
+                fontWeight: 500,
+                background:
+                  videoUploadStatus.status === 'uploading'
+                    ? 'var(--bg-input)'
+                    : videoUploadStatus.status === 'success'
+                      ? 'rgba(34, 197, 94, 0.1)'
+                      : 'rgba(239, 68, 68, 0.1)',
+                color:
+                  videoUploadStatus.status === 'uploading'
+                    ? 'var(--text-secondary)'
+                    : videoUploadStatus.status === 'success'
+                      ? 'var(--status-success)'
+                      : 'var(--status-error)',
+                border: `1px solid ${
+                  videoUploadStatus.status === 'uploading'
+                    ? 'var(--border-default)'
+                    : videoUploadStatus.status === 'success'
+                      ? 'rgba(34, 197, 94, 0.2)'
+                      : 'rgba(239, 68, 68, 0.2)'
+                }`,
+              }}>
+              {videoUploadStatus.status === 'uploading' && (
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
                   <path
-                    d="M10 5.25H6.75C5.64543 5.25 4.75 6.14543 4.75 7.25V17.25C4.75 18.3546 5.64543 19.25 6.75 19.25H16.75C17.8546 19.25 18.75 18.3546 18.75 17.25V14M14.75 4.75H19.25M19.25 4.75V9.25M19.25 4.75L11 13"
+                    d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C6.89137 21.25 2.75 17.1086 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75C17.1086 2.75 21.25 6.89137 21.25 12Z"
+                    stroke="currentColor"
+                    strokeOpacity="0.3"
+                    strokeWidth="1.5"
+                  />
+                  <path
+                    d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25"
                     stroke="currentColor"
                     strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              )}
+              {videoUploadStatus.status === 'success' && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
+                  <path
+                    d="M5 13l4 4L19 7"
+                    stroke="currentColor"
+                    strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
                   />
                 </svg>
-              </a>
-            )}
-          </div>
-        )}
-
-        {/* GitHub section heading */}
-        {githubSelected && (
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 8,
-              marginTop: 4,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-            </svg>
-            GitHub
-          </div>
-        )}
-
-        {/* GitHub: Repo + Branch selectors */}
-        {githubSelected && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            {/* Repo selector — SearchableSelect to avoid native select white-bg issue */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <SearchableSelect
-                label="Repository"
-                value={selectedRepo}
-                onChange={repo => {
-                  setSelectedRepo(repo);
-                  setSelectedBranch('');
-                  setBranches([]);
-                  chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-                }}
-                options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
-                placeholder="Select repo..."
-              />
-            </div>
-
-            {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
-            {selectedRepo && (branchesLoading || branches.length > 1) && (
-              <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
-                <span
+              )}
+              <span style={{ flex: 1 }}>
+                {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
+                {videoUploadStatus.status === 'success' && 'Recording ready'}
+                {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
+              </span>
+              {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
+                <a
+                  href={videoUploadStatus.videoUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   style={{
-                    fontSize: 11,
-                    fontWeight: 500,
-                    color: 'var(--nope-text-tertiary)',
-                    letterSpacing: '0.05em',
-                    textTransform: 'uppercase' as const,
-                    marginBottom: 6,
-                    display: 'block',
-                    fontFamily: 'var(--nope-font-sans)',
+                    color: 'inherit',
+                    opacity: 0.7,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    fontSize: 12,
+                    textDecoration: 'none',
+                    flexShrink: 0,
+                    transition: 'opacity 0.15s',
+                  }}
+                  onMouseEnter={e => {
+                    (e.currentTarget as HTMLElement).style.opacity = '1';
+                  }}
+                  onMouseLeave={e => {
+                    (e.currentTarget as HTMLElement).style.opacity = '0.7';
                   }}>
-                  Branch
-                </span>
-                <div style={{ position: 'relative' }}>
-                  <select
-                    value={selectedBranch}
-                    disabled={branchesLoading}
-                    onChange={e => {
-                      const b = e.target.value;
-                      setSelectedBranch(b);
-                      chrome.storage.local.set({ selectedBranch: b });
-                    }}
+                  Preview
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M10 5.25H6.75C5.64543 5.25 4.75 6.14543 4.75 7.25V17.25C4.75 18.3546 5.64543 19.25 6.75 19.25H16.75C17.8546 19.25 18.75 18.3546 18.75 17.25V14M14.75 4.75H19.25M19.25 4.75V9.25M19.25 4.75L11 13"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </a>
+              )}
+            </div>
+          )}
+
+          {/* GitHub section heading */}
+          {githubSelected && (
+            <div className="card-header">
+              <svg
+                width="12"
+                height="12"
+                viewBox="0 0 24 24"
+                fill="currentColor"
+                style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
+                <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
+              </svg>
+              <span className="card-header-title">GitHub</span>
+            </div>
+          )}
+
+          {/* GitHub: Repo + Branch selectors */}
+          {githubSelected && (
+            <div className="card-section" style={{ display: 'flex', gap: 8 }}>
+              {/* Repo selector — SearchableSelect to avoid native select white-bg issue */}
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <SearchableSelect
+                  label="Repository"
+                  value={selectedRepo}
+                  onChange={repo => {
+                    setSelectedRepo(repo);
+                    setSelectedBranch('');
+                    setBranches([]);
+                    chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
+                  }}
+                  options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
+                  placeholder="Select repo..."
+                />
+              </div>
+
+              {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
+              {selectedRepo && (branchesLoading || branches.length > 1) && (
+                <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
+                  <span
                     style={{
-                      width: '100%',
-                      backgroundColor: branchesLoading ? 'transparent' : 'var(--nope-input-bg)',
-                      border: '1px solid var(--nope-input-border)',
-                      borderRadius: 'var(--nope-radius-md)',
-                      padding: '8px 10px',
-                      color: branchesLoading ? 'transparent' : 'var(--nope-text-primary)',
-                      fontSize: 13,
-                      outline: 'none',
-                      cursor: branchesLoading ? 'default' : 'pointer',
-                      appearance: 'none' as const,
-                      backgroundImage: branchesLoading
-                        ? 'none'
-                        : `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                      backgroundRepeat: 'no-repeat',
-                      backgroundPosition: 'right 8px center',
-                      backgroundSize: '10px 10px',
-                      paddingRight: branchesLoading ? 10 : 26,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      boxSizing: 'border-box',
-                      lineHeight: '1.4',
-                      transition: 'color 0.15s',
+                      fontSize: 11,
+                      fontWeight: 500,
+                      color: 'var(--nope-text-tertiary)',
+                      letterSpacing: '0.05em',
+                      textTransform: 'uppercase' as const,
+                      marginBottom: 6,
+                      display: 'block',
+                      fontFamily: 'var(--nope-font-sans)',
                     }}>
-                    {branches.map(b => (
-                      <option key={b.name} value={b.name}>
-                        {b.name}
-                      </option>
-                    ))}
-                    {branchesLoading && <option value="">—</option>}
-                  </select>
-                  {/* Skeleton overlay while loading */}
-                  {branchesLoading && (
-                    <div
+                    Branch
+                  </span>
+                  <div style={{ position: 'relative' }}>
+                    <select
+                      value={selectedBranch}
+                      disabled={branchesLoading}
+                      onChange={e => {
+                        const b = e.target.value;
+                        setSelectedBranch(b);
+                        chrome.storage.local.set({ selectedBranch: b });
+                      }}
                       style={{
-                        position: 'absolute',
-                        inset: 0,
-                        borderRadius: 7,
-                        background: 'var(--bg-input)',
+                        width: '100%',
+                        backgroundColor: branchesLoading ? 'transparent' : 'var(--nope-input-bg)',
+                        border: '1px solid var(--nope-input-border)',
+                        borderRadius: 'var(--nope-radius-md)',
+                        padding: '8px 10px',
+                        color: branchesLoading ? 'transparent' : 'var(--nope-text-primary)',
+                        fontSize: 13,
+                        outline: 'none',
+                        cursor: branchesLoading ? 'default' : 'pointer',
+                        appearance: 'none' as const,
+                        backgroundImage: branchesLoading
+                          ? 'none'
+                          : `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
+                        backgroundRepeat: 'no-repeat',
+                        backgroundPosition: 'right 8px center',
+                        backgroundSize: '10px 10px',
+                        paddingRight: branchesLoading ? 10 : 26,
                         overflow: 'hidden',
-                        pointerEvents: 'none',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        boxSizing: 'border-box',
+                        lineHeight: '1.4',
+                        transition: 'color 0.15s',
                       }}>
+                      {branches.map(b => (
+                        <option key={b.name} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                      {branchesLoading && <option value="">—</option>}
+                    </select>
+                    {/* Skeleton overlay while loading */}
+                    {branchesLoading && (
                       <div
                         style={{
                           position: 'absolute',
                           inset: 0,
-                          background:
-                            'linear-gradient(90deg, transparent 0%, var(--border-subtle) 50%, transparent 100%)',
-                          backgroundSize: '200% 100%',
-                          animation: 'shimmer 1.2s ease-in-out infinite',
-                        }}
-                      />
-                    </div>
-                  )}
+                          borderRadius: 7,
+                          background: 'var(--bg-input)',
+                          overflow: 'hidden',
+                          pointerEvents: 'none',
+                        }}>
+                        <div
+                          style={{
+                            position: 'absolute',
+                            inset: 0,
+                            background:
+                              'linear-gradient(90deg, transparent 0%, var(--border-subtle) 50%, transparent 100%)',
+                            backgroundSize: '200% 100%',
+                            animation: 'shimmer 1.2s ease-in-out infinite',
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Labels & Assignee — GitHub only */}
-        {githubSelected && selectedRepo && (
-          <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-            <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
-            <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
-          </div>
-        )}
-
-        {/* JIRA section heading */}
-        {jiraSelected && (
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 8,
-              marginTop: githubSelected ? 10 : 4,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="#2684FF">
-              <path d="M11.571 11.513H0a5.218 5.218 0 005.232 5.215h2.13v2.057A5.215 5.215 0 0012.575 24V12.518a1.005 1.005 0 00-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 005.215 5.214h2.129v2.058a5.218 5.218 0 005.215 5.214V6.758a1.001 1.001 0 00-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 005.215 5.215h2.129v2.057A5.215 5.215 0 0024.013 12.487V1.005A1.005 1.005 0 0023.013 0z" />
-            </svg>
-            JIRA
-          </div>
-        )}
-
-        {/* JIRA: Project, Type, Epic, Assignee selectors */}
-        {jiraSelected && (
-          <>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14, overflow: 'visible', position: 'relative' }}>
-              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-                <JiraProjectSelect
-                  selected={selectedJiraProject}
-                  onChange={key => {
-                    setSelectedJiraProject(key);
-                    setSelectedJiraEpic('');
-                    chrome.storage.local.set({ selectedJiraProject: key });
-                  }}
-                />
-              </div>
-              <div style={{ flex: '0 0 auto', minWidth: 100 }}>
-                <SearchableSelect
-                  label="Type"
-                  value={selectedIssueType}
-                  onChange={setSelectedIssueType}
-                  options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
-                  placeholder="Type"
-                />
-              </div>
+              )}
             </div>
-            {selectedJiraProject && (
-              <div style={{ marginBottom: 14 }}>
-                <JiraEpicSelect
-                  projectKey={selectedJiraProject}
-                  selected={selectedJiraEpic}
-                  onChange={setSelectedJiraEpic}
-                />
-              </div>
-            )}
-            {selectedJiraProject && (
-              <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <SearchableSelect
-                    label="Assignee"
-                    value={selectedJiraAssignee}
-                    onChange={setSelectedJiraAssignee}
-                    options={[
-                      { value: '', label: 'Unassigned' },
-                      ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
-                    ]}
-                    placeholder="Unassigned"
+          )}
+
+          {/* Labels & Assignee — GitHub only */}
+          {githubSelected && selectedRepo && (
+            <div className="card-section card-section--divided" style={{ display: 'flex', gap: 10 }}>
+              <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
+              <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
+            </div>
+          )}
+
+          {/* JIRA section heading */}
+          {jiraSelected && (
+            <div
+              className={githubSelected ? 'card-header' : 'card-header'}
+              style={{ borderTop: githubSelected ? '1px solid var(--nope-border)' : undefined }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="#2684FF" style={{ flexShrink: 0 }}>
+                <path d="M11.571 11.513H0a5.218 5.218 0 005.232 5.215h2.13v2.057A5.215 5.215 0 0012.575 24V12.518a1.005 1.005 0 00-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 005.215 5.214h2.129v2.058a5.218 5.218 0 005.215 5.214V6.758a1.001 1.001 0 00-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 005.215 5.215h2.129v2.057A5.215 5.215 0 0024.013 12.487V1.005A1.005 1.005 0 0023.013 0z" />
+              </svg>
+              <span className="card-header-title">Jira</span>
+            </div>
+          )}
+
+          {/* JIRA: Project, Type, Epic, Assignee selectors */}
+          {jiraSelected && (
+            <>
+              <div
+                className="card-section"
+                style={{ display: 'flex', gap: 8, overflow: 'visible', position: 'relative' }}>
+                <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                  <JiraProjectSelect
+                    selected={selectedJiraProject}
+                    onChange={key => {
+                      setSelectedJiraProject(key);
+                      setSelectedJiraEpic('');
+                      chrome.storage.local.set({ selectedJiraProject: key });
+                    }}
                   />
                 </div>
                 <div style={{ flex: '0 0 auto', minWidth: 100 }}>
                   <SearchableSelect
-                    label="Priority"
-                    value={selectedJiraPriority}
-                    onChange={setSelectedJiraPriority}
-                    options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
-                    placeholder="Default"
+                    label="Type"
+                    value={selectedIssueType}
+                    onChange={setSelectedIssueType}
+                    options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
+                    placeholder="Type"
                   />
                 </div>
               </div>
-            )}
-          </>
-        )}
+              {selectedJiraProject && (
+                <div className="card-section--divided" style={{ paddingTop: 'var(--nope-card-padding)' }}>
+                  <JiraEpicSelect
+                    projectKey={selectedJiraProject}
+                    selected={selectedJiraEpic}
+                    onChange={setSelectedJiraEpic}
+                  />
+                </div>
+              )}
+              {selectedJiraProject && (
+                <div
+                  className="card-section--divided"
+                  style={{
+                    paddingTop: 'var(--nope-card-padding)',
+                    paddingBottom: 'var(--nope-card-padding)',
+                    display: 'flex',
+                    gap: 8,
+                  }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <SearchableSelect
+                      label="Assignee"
+                      value={selectedJiraAssignee}
+                      onChange={setSelectedJiraAssignee}
+                      options={[
+                        { value: '', label: 'Unassigned' },
+                        ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                      ]}
+                      placeholder="Unassigned"
+                    />
+                  </div>
+                  <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                    <SearchableSelect
+                      label="Priority"
+                      value={selectedJiraPriority}
+                      onChange={setSelectedJiraPriority}
+                      options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
+                      placeholder="Default"
+                    />
+                  </div>
+                </div>
+              )}
+            </>
+          )}
 
-        {/* JIRA Title */}
-        {jiraSelected && (
-          <>
+          {/* JIRA Title */}
+          {jiraSelected && (
+            <div className="card-section card-section--divided">
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 500,
+                  color: 'var(--nope-text-tertiary)',
+                  letterSpacing: '0.05em',
+                  textTransform: 'uppercase' as const,
+                  marginBottom: 6,
+                  display: 'block',
+                  fontFamily: 'var(--nope-font-sans)',
+                }}>
+                Title
+              </span>
+              <input
+                type="text"
+                placeholder="Issue title..."
+                value={jiraTitle}
+                onChange={e => setJiraTitle(e.target.value)}
+                style={{
+                  width: '100%',
+                  background: 'var(--nope-input-bg)',
+                  border: '1px solid var(--nope-input-border)',
+                  borderRadius: 'var(--nope-radius-md)',
+                  padding: '12px 14px',
+                  color: 'var(--nope-text-primary)',
+                  fontSize: 14,
+                  outline: 'none',
+                  boxSizing: 'border-box',
+                  transition: 'all 0.15s',
+                }}
+              />
+            </div>
+          )}
+
+          {/* Description */}
+          <div className="card-section card-section--divided">
             <span
               style={{
                 fontSize: 11,
@@ -1086,15 +1118,15 @@ export default function CreateIssueView({
                 display: 'block',
                 fontFamily: 'var(--nope-font-sans)',
               }}>
-              Title
+              Description
             </span>
-            <input
-              type="text"
-              placeholder="Issue title..."
-              value={jiraTitle}
-              onChange={e => setJiraTitle(e.target.value)}
+            <textarea
+              placeholder="Describe the issue..."
+              value={description}
+              onChange={e => setDescription(e.target.value)}
               style={{
                 width: '100%',
+                minHeight: 100,
                 background: 'var(--nope-input-bg)',
                 border: '1px solid var(--nope-input-border)',
                 borderRadius: 'var(--nope-radius-md)',
@@ -1102,233 +1134,210 @@ export default function CreateIssueView({
                 color: 'var(--nope-text-primary)',
                 fontSize: 14,
                 outline: 'none',
+                resize: 'vertical',
                 boxSizing: 'border-box',
                 transition: 'all 0.15s',
-                marginBottom: 14,
               }}
             />
-          </>
-        )}
 
-        {/* Description */}
-        <span
-          style={{
-            fontSize: 11,
-            fontWeight: 500,
-            color: 'var(--nope-text-tertiary)',
-            letterSpacing: '0.05em',
-            textTransform: 'uppercase' as const,
-            marginBottom: 6,
-            display: 'block',
-            fontFamily: 'var(--nope-font-sans)',
-          }}>
-          Description
-        </span>
-        <textarea
-          placeholder="Describe the issue..."
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          style={{
-            width: '100%',
-            minHeight: 100,
-            background: 'var(--nope-input-bg)',
-            border: '1px solid var(--nope-input-border)',
-            borderRadius: 'var(--nope-radius-md)',
-            padding: '12px 14px',
-            color: 'var(--nope-text-primary)',
-            fontSize: 14,
-            outline: 'none',
-            resize: 'vertical',
-            boxSizing: 'border-box',
-            transition: 'all 0.15s',
-          }}
-        />
-
-        {/* Error message */}
-        {error && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: '10px 14px',
-              background: 'var(--error-10)',
-              border: `1px solid var(--error-30)`,
-              borderRadius: 8,
-              fontSize: 12,
-              color: colors.error,
-              lineHeight: 1.5,
-              wordBreak: 'break-word' as const,
-            }}>
-            <span
-              dangerouslySetInnerHTML={{
-                __html: error.replace(
-                  /(https?:\/\/[^\s]+)/g,
-                  '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;word-break:break-all">$1</a>',
-                ),
-              }}
-            />
-            <button
-              onClick={() => {
-                setError('');
-                void handleSubmit();
-              }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: colors.textMuted,
-                cursor: 'pointer',
-                fontSize: 11,
-                textDecoration: 'underline',
-                padding: 0,
-                marginTop: 6,
-                display: 'block',
-                marginLeft: 8,
-                transition: 'all 0.15s',
-              }}>
-              Retry
-            </button>
-          </div>
-        )}
-
-        {/* Browser & Environment info */}
-        {liveBrowserMetadata && (
-          <>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 500,
-                color: 'var(--nope-text-tertiary)',
-                letterSpacing: '0.05em',
-                textTransform: 'uppercase' as const,
-                marginTop: 14,
-                marginBottom: 6,
-                display: 'block',
-                fontFamily: 'var(--nope-font-sans)',
-              }}>
-              Environment
-            </span>
-            <div
-              style={{
-                padding: '10px 12px',
-                background: 'var(--nope-input-bg)',
-                border: '1px solid var(--nope-input-border)',
-                borderRadius: 'var(--nope-radius-md)',
-                fontSize: 11,
-                color: colors.textSecondary,
-                lineHeight: 1.7,
-              }}>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {/* Error message */}
+            {error && (
+              <div
+                style={{
+                  marginTop: 12,
+                  padding: '10px 14px',
+                  background: 'var(--error-10)',
+                  border: `1px solid var(--error-30)`,
+                  borderRadius: 8,
+                  fontSize: 12,
+                  color: colors.error,
+                  lineHeight: 1.5,
+                  wordBreak: 'break-word' as const,
+                }}>
                 <span
+                  dangerouslySetInnerHTML={{
+                    __html: error.replace(
+                      /(https?:\/\/[^\s]+)/g,
+                      '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;word-break:break-all">$1</a>',
+                    ),
+                  }}
+                />
+                <button
+                  onClick={() => {
+                    setError('');
+                    void handleSubmit();
+                  }}
                   style={{
-                    background: 'var(--nope-border)',
-                    padding: '2px 6px',
-                    borderRadius: 'var(--nope-radius-sm)',
+                    background: 'none',
+                    border: 'none',
+                    color: colors.textMuted,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    textDecoration: 'underline',
+                    padding: 0,
+                    marginTop: 6,
+                    display: 'block',
+                    marginLeft: 8,
+                    transition: 'all 0.15s',
                   }}>
-                  {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
-                </span>
-                <span
-                  style={{
-                    background: 'var(--nope-border)',
-                    padding: '2px 6px',
-                    borderRadius: 'var(--nope-radius-sm)',
-                  }}>
-                  {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
-                </span>
-                <span
-                  style={{
-                    background: 'var(--nope-border)',
-                    padding: '2px 6px',
-                    borderRadius: 'var(--nope-radius-sm)',
-                  }}>
-                  {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
-                  {liveBrowserMetadata.device.pixelRatio}x
-                </span>
-                <span
-                  style={{
-                    background: 'var(--nope-border)',
-                    padding: '2px 6px',
-                    borderRadius: 'var(--nope-radius-sm)',
-                  }}>
-                  {liveBrowserMetadata.device.colorScheme}
-                </span>
+                  Retry
+                </button>
               </div>
-              {liveBrowserMetadata.shopify && (
+            )}
+          </div>
+          {/* /Description card-section */}
+
+          {/* Browser & Environment info */}
+          {liveBrowserMetadata && (
+            <>
+              <div
+                className="card-section--divided"
+                style={{
+                  paddingLeft: 'var(--nope-card-padding)',
+                  paddingRight: 'var(--nope-card-padding)',
+                  paddingTop: 'var(--nope-card-padding)',
+                }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'var(--nope-text-tertiary)',
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase' as const,
+                    marginTop: 14,
+                    marginBottom: 6,
+                    display: 'block',
+                    fontFamily: 'var(--nope-font-sans)',
+                  }}>
+                  Environment
+                </span>
                 <div
                   style={{
-                    marginTop: 8,
-                    paddingTop: 8,
-                    borderTop: `1px solid ${colors.border}`,
-                    display: 'flex',
-                    gap: 6,
-                    flexWrap: 'wrap',
+                    padding: '10px 12px',
+                    background: 'var(--nope-input-bg)',
+                    border: '1px solid var(--nope-input-border)',
+                    borderRadius: 'var(--nope-radius-md)',
+                    fontSize: 11,
+                    color: colors.textSecondary,
+                    lineHeight: 1.7,
                   }}>
-                  <span
-                    style={{
-                      background: 'var(--nope-accent-10)',
-                      color: 'var(--nope-accent)',
-                      padding: '2px 6px',
-                      borderRadius: 'var(--nope-radius-sm)',
-                    }}>
-                    {liveBrowserMetadata.shopify.storeName}
-                  </span>
-                  <span
-                    style={{
-                      background: 'var(--nope-accent-10)',
-                      color: 'var(--nope-accent)',
-                      padding: '2px 6px',
-                      borderRadius: 'var(--nope-radius-sm)',
-                    }}>
-                    {liveBrowserMetadata.shopify.environment}
-                  </span>
-                  {liveBrowserMetadata.shopify.template && (
-                    <span
-                      style={{
-                        background: 'var(--nope-accent-10)',
-                        color: 'var(--nope-accent)',
-                        padding: '2px 6px',
-                        borderRadius: 'var(--nope-radius-sm)',
-                      }}>
-                      {liveBrowserMetadata.shopify.template}
-                    </span>
-                  )}
-                  {liveBrowserMetadata.shopify.themeName && (
-                    <span
-                      style={{
-                        background: 'var(--nope-accent-10)',
-                        color: 'var(--nope-accent)',
-                        padding: '2px 6px',
-                        borderRadius: 'var(--nope-radius-sm)',
-                      }}>
-                      {liveBrowserMetadata.shopify.themeName}
-                    </span>
-                  )}
-                  {liveBrowserMetadata.shopify.themeId && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <span
                       style={{
                         background: 'var(--nope-border)',
                         padding: '2px 6px',
                         borderRadius: 'var(--nope-radius-sm)',
                       }}>
-                      Theme #{liveBrowserMetadata.shopify.themeId}
+                      {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
                     </span>
+                    <span
+                      style={{
+                        background: 'var(--nope-border)',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--nope-radius-sm)',
+                      }}>
+                      {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
+                    </span>
+                    <span
+                      style={{
+                        background: 'var(--nope-border)',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--nope-radius-sm)',
+                      }}>
+                      {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
+                      {liveBrowserMetadata.device.pixelRatio}x
+                    </span>
+                    <span
+                      style={{
+                        background: 'var(--nope-border)',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--nope-radius-sm)',
+                      }}>
+                      {liveBrowserMetadata.device.colorScheme}
+                    </span>
+                  </div>
+                  {liveBrowserMetadata.shopify && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        paddingTop: 8,
+                        borderTop: `1px solid ${colors.border}`,
+                        display: 'flex',
+                        gap: 6,
+                        flexWrap: 'wrap',
+                      }}>
+                      <span
+                        style={{
+                          background: 'var(--nope-accent-10)',
+                          color: 'var(--nope-accent)',
+                          padding: '2px 6px',
+                          borderRadius: 'var(--nope-radius-sm)',
+                        }}>
+                        {liveBrowserMetadata.shopify.storeName}
+                      </span>
+                      <span
+                        style={{
+                          background: 'var(--nope-accent-10)',
+                          color: 'var(--nope-accent)',
+                          padding: '2px 6px',
+                          borderRadius: 'var(--nope-radius-sm)',
+                        }}>
+                        {liveBrowserMetadata.shopify.environment}
+                      </span>
+                      {liveBrowserMetadata.shopify.template && (
+                        <span
+                          style={{
+                            background: 'var(--nope-accent-10)',
+                            color: 'var(--nope-accent)',
+                            padding: '2px 6px',
+                            borderRadius: 'var(--nope-radius-sm)',
+                          }}>
+                          {liveBrowserMetadata.shopify.template}
+                        </span>
+                      )}
+                      {liveBrowserMetadata.shopify.themeName && (
+                        <span
+                          style={{
+                            background: 'var(--nope-accent-10)',
+                            color: 'var(--nope-accent)',
+                            padding: '2px 6px',
+                            borderRadius: 'var(--nope-radius-sm)',
+                          }}>
+                          {liveBrowserMetadata.shopify.themeName}
+                        </span>
+                      )}
+                      {liveBrowserMetadata.shopify.themeId && (
+                        <span
+                          style={{
+                            background: 'var(--nope-border)',
+                            padding: '2px 6px',
+                            borderRadius: 'var(--nope-radius-sm)',
+                          }}>
+                          Theme #{liveBrowserMetadata.shopify.themeId}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {liveBrowserMetadata.consoleErrors.length > 0 && (
+                    <div
+                      style={{
+                        marginTop: 8,
+                        paddingTop: 8,
+                        borderTop: `1px solid ${colors.border}`,
+                        color: colors.textSecondary,
+                        fontSize: 11,
+                      }}>
+                      {liveBrowserMetadata.consoleErrors.length} console{' '}
+                      {liveBrowserMetadata.consoleErrors.length === 1 ? 'error' : 'errors'} detected
+                    </div>
                   )}
                 </div>
-              )}
-              {liveBrowserMetadata.consoleErrors.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    paddingTop: 8,
-                    borderTop: `1px solid ${colors.border}`,
-                    color: colors.textSecondary,
-                    fontSize: 11,
-                  }}>
-                  {liveBrowserMetadata.consoleErrors.length} console{' '}
-                  {liveBrowserMetadata.consoleErrors.length === 1 ? 'error' : 'errors'} detected
-                </div>
-              )}
-            </div>
-          </>
-        )}
+              </div>
+              {/* /Environment card-section--divided */}
+            </>
+          )}
+        </div>
+        {/* /Form card */}
 
         {/* Submit button */}
         {(() => {
@@ -1383,12 +1392,70 @@ export default function CreateIssueView({
 
         {/* Auto-fix toggle — GitHub only, only show when repo has both secret AND workflow set up */}
         {githubSelected && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
-          <ToggleField
-            label="Auto-fix with Claude Code"
-            subtitle="Claude Code will analyze this issue and open a PR with a fix"
-            checked={autoFixChecked}
-            onChange={setAutoFixChecked}
-          />
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--nope-space-md)',
+              background: 'var(--nope-bg-secondary)',
+              borderRadius: 'var(--nope-radius-2xl)',
+              border: '1px solid var(--nope-border)',
+              padding: 'var(--nope-card-padding)',
+              cursor: 'pointer',
+            }}
+            role="switch"
+            aria-checked={autoFixChecked}
+            tabIndex={0}
+            onClick={() => setAutoFixChecked(v => !v)}
+            onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+            <div style={{ flex: 1 }}>
+              <div
+                style={{
+                  fontSize: 13,
+                  fontWeight: 500,
+                  color: 'var(--nope-text-primary)',
+                  fontFamily: 'var(--nope-font-sans)',
+                  letterSpacing: '-0.01em',
+                }}>
+                Auto-fix with Claude Code
+              </div>
+              <div
+                style={{
+                  fontSize: 11,
+                  color: 'var(--nope-text-tertiary)',
+                  marginTop: 2,
+                  fontFamily: 'var(--nope-font-sans)',
+                  lineHeight: 1.4,
+                }}>
+                Claude Code will analyze this issue and open a PR with a fix
+              </div>
+            </div>
+            {/* Toggle switch */}
+            <div
+              style={{
+                position: 'relative',
+                width: 36,
+                height: 20,
+                borderRadius: 99,
+                background: autoFixChecked ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
+                transition: 'background 150ms var(--nope-ease-out-cubic)',
+                flexShrink: 0,
+              }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 2,
+                  left: autoFixChecked ? 18 : 2,
+                  width: 16,
+                  height: 16,
+                  borderRadius: '50%',
+                  background: '#ffffff',
+                  transition: 'left 150ms var(--nope-ease-out-cubic)',
+                  boxShadow: 'var(--nope-shadow-toggle)',
+                }}
+              />
+            </div>
+          </div>
         )}
       </div>
     </div>
