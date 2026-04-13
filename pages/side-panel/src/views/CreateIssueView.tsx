@@ -860,7 +860,15 @@ export default function CreateIssueView({
 
           {/* GitHub section heading */}
           {githubSelected && (
-            <div className="card-header">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 16px',
+                borderBottom: '1px solid var(--nope-border)',
+                fontFamily: 'var(--nope-font-sans)',
+              }}>
               <svg
                 width="12"
                 height="12"
@@ -869,13 +877,13 @@ export default function CreateIssueView({
                 style={{ color: 'var(--nope-text-tertiary)', flexShrink: 0 }}>
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
               </svg>
-              <span className="card-header-title">GitHub</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--nope-text-primary)' }}>GitHub</span>
             </div>
           )}
 
           {/* GitHub: Repo + Branch selectors */}
           {githubSelected && (
-            <div className="card-section" style={{ display: 'flex', gap: 8 }}>
+            <div style={{ display: 'flex', gap: 8, padding: '12px 16px' }}>
               {/* Repo selector — SearchableSelect to avoid native select white-bg issue */}
               <div style={{ flex: 1, minWidth: 0 }}>
                 <SearchableSelect
@@ -980,7 +988,7 @@ export default function CreateIssueView({
 
           {/* Labels & Assignee — GitHub only */}
           {githubSelected && selectedRepo && (
-            <div className="card-section card-section--divided" style={{ display: 'flex', gap: 10 }}>
+            <div style={{ display: 'flex', gap: 10, padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
               <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
               <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
             </div>
@@ -989,21 +997,26 @@ export default function CreateIssueView({
           {/* JIRA section heading */}
           {jiraSelected && (
             <div
-              className={githubSelected ? 'card-header' : 'card-header'}
-              style={{ borderTop: githubSelected ? '1px solid var(--nope-border)' : undefined }}>
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                padding: '10px 16px',
+                borderTop: githubSelected ? '1px solid var(--nope-border)' : undefined,
+                borderBottom: '1px solid var(--nope-border)',
+                fontFamily: 'var(--nope-font-sans)',
+              }}>
               <svg width="12" height="12" viewBox="0 0 24 24" fill="#2684FF" style={{ flexShrink: 0 }}>
                 <path d="M11.571 11.513H0a5.218 5.218 0 005.232 5.215h2.13v2.057A5.215 5.215 0 0012.575 24V12.518a1.005 1.005 0 00-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 005.215 5.214h2.129v2.058a5.218 5.218 0 005.215 5.214V6.758a1.001 1.001 0 00-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 005.215 5.215h2.129v2.057A5.215 5.215 0 0024.013 12.487V1.005A1.005 1.005 0 0023.013 0z" />
               </svg>
-              <span className="card-header-title">Jira</span>
+              <span style={{ fontSize: 12, fontWeight: 500, color: 'var(--nope-text-primary)' }}>Jira</span>
             </div>
           )}
 
           {/* JIRA: Project, Type, Epic, Assignee selectors */}
           {jiraSelected && (
             <>
-              <div
-                className="card-section"
-                style={{ display: 'flex', gap: 8, overflow: 'visible', position: 'relative' }}>
+              <div style={{ display: 'flex', gap: 8, padding: '12px 16px', overflow: 'visible', position: 'relative' }}>
                 <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
                   <JiraProjectSelect
                     selected={selectedJiraProject}
@@ -1025,7 +1038,7 @@ export default function CreateIssueView({
                 </div>
               </div>
               {selectedJiraProject && (
-                <div className="card-section--divided" style={{ paddingTop: 'var(--nope-card-padding)' }}>
+                <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
                   <JiraEpicSelect
                     projectKey={selectedJiraProject}
                     selected={selectedJiraEpic}
@@ -1035,10 +1048,9 @@ export default function CreateIssueView({
               )}
               {selectedJiraProject && (
                 <div
-                  className="card-section--divided"
                   style={{
-                    paddingTop: 'var(--nope-card-padding)',
-                    paddingBottom: 'var(--nope-card-padding)',
+                    padding: '12px 16px',
+                    borderTop: '1px solid var(--nope-border)',
                     display: 'flex',
                     gap: 8,
                   }}>
@@ -1070,7 +1082,7 @@ export default function CreateIssueView({
 
           {/* JIRA Title */}
           {jiraSelected && (
-            <div className="card-section card-section--divided">
+            <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
               <span
                 style={{
                   fontSize: 11,
@@ -1106,7 +1118,7 @@ export default function CreateIssueView({
           )}
 
           {/* Description */}
-          <div className="card-section card-section--divided">
+          <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
             <span
               style={{
                 fontSize: 11,
@@ -1190,13 +1202,7 @@ export default function CreateIssueView({
           {/* Browser & Environment info */}
           {liveBrowserMetadata && (
             <>
-              <div
-                className="card-section--divided"
-                style={{
-                  paddingLeft: 'var(--nope-card-padding)',
-                  paddingRight: 'var(--nope-card-padding)',
-                  paddingTop: 'var(--nope-card-padding)',
-                }}>
+              <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
                 <span
                   style={{
                     fontSize: 11,
@@ -1333,7 +1339,7 @@ export default function CreateIssueView({
                   )}
                 </div>
               </div>
-              {/* /Environment card-section--divided */}
+              {/* /Environment section */}
             </>
           )}
         </div>

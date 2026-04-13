@@ -80,7 +80,16 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
       <div style={{ flex: 1 }}>
         <label
           htmlFor="assignee-fallback-input"
-          style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'var(--nope-text-tertiary)',
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase',
+            marginBottom: 6,
+            display: 'block',
+            fontFamily: 'var(--nope-font-sans)',
+          }}>
           Assignee
         </label>
         <input
@@ -91,14 +100,15 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
           onChange={e => onChange(e.target.value)}
           style={{
             width: '100%',
-            background: colors.inputBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
+            background: 'var(--nope-input-bg)',
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             padding: '8px 10px',
             color: colors.textPrimary,
             fontSize: 13,
             outline: 'none',
             boxSizing: 'border-box',
+            fontFamily: 'var(--nope-font-sans)',
             transition: 'all 0.15s',
           }}
         />
@@ -111,10 +121,14 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
       <label
         htmlFor="assignee-select-btn"
         style={{
-          fontSize: 12,
-          color: 'var(--text-secondary)',
-          marginBottom: 4,
+          fontSize: 11,
+          fontWeight: 500,
+          color: 'var(--nope-text-tertiary)',
+          letterSpacing: '0.05em',
+          textTransform: 'uppercase',
+          marginBottom: 6,
           display: 'block',
+          fontFamily: 'var(--nope-font-sans)',
         }}>
         Assignee
       </label>
@@ -132,9 +146,9 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
         style={{
           width: '100%',
           minWidth: 0,
-          background: colors.inputBg,
-          border: `1px solid ${colors.border}`,
-          borderRadius: 8,
+          background: 'var(--nope-input-bg)',
+          border: '1px solid var(--nope-input-border)',
+          borderRadius: 'var(--nope-radius-md)',
           padding: '8px 10px',
           color: selected ? colors.textPrimary : colors.textMuted,
           fontSize: 13,
@@ -146,6 +160,7 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
           alignItems: 'center',
           gap: 4,
           lineHeight: '1.4',
+          fontFamily: 'var(--nope-font-sans)',
           transition: 'all 0.15s',
         }}>
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -182,8 +197,8 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
             right: 0,
             marginTop: 4,
             background: colors.dropdownBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             zIndex: 10,
             boxShadow: '0 8px 24px var(--shadow-dropdown)',
             overflow: 'hidden',

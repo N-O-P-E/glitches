@@ -78,7 +78,16 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
       <div style={{ flex: 1 }}>
         <label
           htmlFor="label-fallback-input"
-          style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'var(--nope-text-tertiary)',
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase',
+            marginBottom: 6,
+            display: 'block',
+            fontFamily: 'var(--nope-font-sans)',
+          }}>
           Labels
         </label>
         <input
@@ -90,14 +99,15 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
           onKeyDown={handleFallbackKeyDown}
           style={{
             width: '100%',
-            background: colors.inputBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
+            background: 'var(--nope-input-bg)',
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             padding: '8px 10px',
             color: colors.textPrimary,
             fontSize: 13,
             outline: 'none',
             boxSizing: 'border-box',
+            fontFamily: 'var(--nope-font-sans)',
             transition: 'all 0.15s',
           }}
         />
@@ -145,7 +155,16 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
     <div ref={containerRef} style={{ flex: 1, position: 'relative' }}>
       <label
         htmlFor="label-select-btn"
-        style={{ fontSize: 12, color: colors.textMuted, marginBottom: 4, display: 'block' }}>
+        style={{
+          fontSize: 11,
+          fontWeight: 500,
+          color: 'var(--nope-text-tertiary)',
+          letterSpacing: '0.05em',
+          textTransform: 'uppercase',
+          marginBottom: 6,
+          display: 'block',
+          fontFamily: 'var(--nope-font-sans)',
+        }}>
         Labels
       </label>
       <button
@@ -155,9 +174,9 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
         style={{
           width: '100%',
           minWidth: 0,
-          background: colors.inputBg,
-          border: `1px solid ${colors.border}`,
-          borderRadius: 8,
+          background: 'var(--nope-input-bg)',
+          border: '1px solid var(--nope-input-border)',
+          borderRadius: 'var(--nope-radius-md)',
           padding: '8px 10px',
           color: selected.length > 0 ? colors.textPrimary : colors.textMuted,
           fontSize: 13,
@@ -169,6 +188,7 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
           alignItems: 'center',
           gap: 4,
           lineHeight: '1.4',
+          fontFamily: 'var(--nope-font-sans)',
           transition: 'all 0.15s',
         }}>
         <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -205,8 +225,8 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
             right: 0,
             marginTop: 4,
             background: colors.dropdownBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             maxHeight: 200,
             overflowY: 'auto',
             zIndex: 10,
