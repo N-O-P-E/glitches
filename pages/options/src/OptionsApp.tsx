@@ -1,4 +1,5 @@
 import { AboutCard } from './cards/AboutCard';
+import { AccountCard } from './cards/AccountCard';
 import { AutoFixCard } from './cards/AutoFixCard';
 import { GitHubCard } from './cards/GitHubCard';
 import { JiraCard } from './cards/JiraCard';
@@ -10,6 +11,7 @@ import { useRef, useState, useEffect } from 'react';
 export default function OptionsApp() {
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
 
+  const accountRef = useRef<HTMLElement>(null);
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
   const appearanceRef = useRef<HTMLElement>(null);
@@ -21,6 +23,7 @@ export default function OptionsApp() {
   useEffect(() => {
     if (!section) return;
     const refs: Record<string, React.RefObject<HTMLElement | null>> = {
+      account: accountRef,
       github: githubRef,
       token: githubRef,
       repos: githubRef,
@@ -67,6 +70,7 @@ export default function OptionsApp() {
         </div>
 
         <div className="fade-slide-in grid grid-cols-3 items-start gap-[var(--nope-space-xl)]">
+          <AccountCard ref={accountRef} />
           <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
           <JiraCard ref={jiraRef} />
           <ThemeCard ref={appearanceRef} />

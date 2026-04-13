@@ -39,3 +39,24 @@ export const redeemKey = async (params: {
   }
   return body;
 };
+
+export const listDevices = async (params: {
+  googleAccessToken: string;
+}): Promise<{ devices: Array<{ id: string; label: string | null; last_seen_at: string }> }> => {
+  const res = await fetch(`${BASE}/list-devices`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) throw new Error('list_devices_failed');
+  return res.json();
+};
+
+export const removeDevice = async (params: { googleAccessToken: string; deviceId: string }): Promise<void> => {
+  const res = await fetch(`${BASE}/remove-device`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) throw new Error('remove_device_failed');
+};
