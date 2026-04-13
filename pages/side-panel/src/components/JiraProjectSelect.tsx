@@ -7,6 +7,9 @@ interface JiraProjectSelectProps {
   onChange: (projectKey: string) => void;
 }
 
+const sortJiraProjects = (list: JiraProject[]) =>
+  [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
 export default function JiraProjectSelect({ selected, onChange }: JiraProjectSelectProps) {
   const [projects, setProjects] = useState<JiraProject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -25,11 +28,12 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
     chrome.storage.local.get('jiraProjectList', result => {
       const cached: JiraProject[] | undefined = result.jiraProjectList;
       if (cached && cached.length > 0) {
-        setProjects(cached);
+        const sorted = sortJiraProjects(cached);
+        setProjects(sorted);
         setLoading(false);
         // Only auto-select if neither the parent nor storage has set a value
         if (!initialSelectedRef.current && !selected) {
-          onChange(cached[0].key);
+          onChange(sorted[0].key);
         }
       }
     });
@@ -39,12 +43,13 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
       .sendMessage({ type: 'FETCH_JIRA_PROJECTS' })
       .then((response: { success: boolean; projects?: JiraProject[] }) => {
         if (response?.success && response.projects && response.projects.length > 0) {
-          setProjects(response.projects);
-          chrome.storage.local.set({ jiraProjectList: response.projects });
+          const sorted = sortJiraProjects(response.projects);
+          setProjects(sorted);
+          chrome.storage.local.set({ jiraProjectList: sorted });
           setLoading(false);
           // Only auto-select if neither the parent nor storage has set a value
           if (!initialSelectedRef.current && !selected) {
-            onChange(response.projects[0].key);
+            onChange(sorted[0].key);
           }
         } else {
           setLoading(false);
@@ -55,7 +60,7 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
       });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const options = projects.map(p => ({
+  const options = sortJiraProjects(projects).map(p => ({
     value: p.key,
     label: `${p.name} (${p.key})`,
   }));

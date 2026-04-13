@@ -91,14 +91,17 @@ const STROKE_WIDTHS = [
   { value: 8, label: 'L' },
 ];
 
+/** Aligned with side panel `tokens.css` / `--nope-*` (dark default) */
 const DEFAULT_OVERLAY_THEME: OverlayTheme = {
-  accent: '#5B6CF7',
-  accentLight: 'rgba(91, 108, 247, 0.2)',
-  surface: '#1e293b',
-  textPrimary: '#f1f5f9',
-  textSecondary: 'rgba(148, 163, 184, 0.6)',
-  border: 'rgba(148, 163, 184, 0.2)',
+  accent: '#5b6cf7',
+  accentLight: 'rgba(91, 108, 247, 0.12)',
+  surface: '#0a0a0a',
+  textPrimary: '#ededed',
+  textSecondary: '#888888',
+  border: '#1a1a1a',
   drawDefault: '#000000',
+  textTertiary: '#666666',
+  interactionHover: 'rgba(255, 255, 255, 0.08)',
 };
 const UI_FONT_STACK = `var(--nope-font-sans, "Geist Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)`;
 const getDefaultStrokeColor = (theme: OverlayTheme) => theme.drawDefault ?? '#000000';
@@ -1337,6 +1340,8 @@ const App = () => {
   const toolbarBottom = getToolbarBottom();
   const defaultStrokeColor = getDefaultStrokeColor(overlayTheme);
   const strokeColors = getStrokeColors(defaultStrokeColor);
+  const overlayMuted = overlayTheme.textTertiary ?? overlayTheme.textSecondary;
+  const overlayControlHover = overlayTheme.interactionHover ?? 'rgba(255, 255, 255, 0.08)';
 
   useEffect(() => {
     setStrokeColor(defaultStrokeColor);
@@ -1458,7 +1463,7 @@ const App = () => {
                   strokeLinecap="round"
                 />
               </svg>
-              <span style={{ fontSize: 11, opacity: 0.5 }}>Esc</span>
+              <span style={{ fontSize: 11, color: overlayTheme.textSecondary, opacity: 0.85 }}>Esc</span>
             </button>
           )}
 
@@ -1790,9 +1795,8 @@ const App = () => {
                 background: overlayTheme.surface,
                 border: `1px solid ${overlayTheme.border}`,
                 borderRadius: '18px',
-                boxShadow:
-                  '0 1px 0 rgba(255,255,255,0.08) inset, 0 12px 32px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.18)',
-                backdropFilter: 'blur(14px) saturate(115%)',
+                boxShadow: '0 12px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset',
+                backdropFilter: 'blur(20px) saturate(1.02)',
                 fontFamily: UI_FONT_STACK,
                 zIndex: 2147483647,
                 alignItems: 'center',
@@ -1801,7 +1805,7 @@ const App = () => {
               onKeyDown={e => e.stopPropagation()}>
               <style>{`
                 .tb-btn:hover:not([disabled]) {
-                  background: rgba(148,163,184,0.16) !important;
+                  background: ${overlayControlHover} !important;
                   border-color: ${overlayTheme.border} !important;
                 }
                 .tb-btn:active:not([disabled]) {
@@ -2057,7 +2061,7 @@ const App = () => {
                         width: sw.value + 4,
                         height: sw.value + 4,
                         borderRadius: '50%',
-                        background: strokeWidth === sw.value ? overlayTheme.textPrimary : 'rgba(148,163,184,0.5)',
+                        background: strokeWidth === sw.value ? overlayTheme.textPrimary : overlayMuted,
                         transition: 'all 0.15s ease-out',
                       }}
                     />
@@ -2083,7 +2087,7 @@ const App = () => {
                         strokeColor === color
                           ? `2px solid ${overlayTheme.textPrimary}`
                           : color === '#000000'
-                            ? '1px solid rgba(148,163,184,0.3)'
+                            ? `1px solid ${overlayTheme.border}`
                             : '1px solid rgba(0,0,0,0.15)',
                       background: color,
                       cursor: 'pointer',
@@ -2176,10 +2180,10 @@ const App = () => {
           )}
 
           {activeTool === 'select' && !isDragging.current && !hasCanvasContent && (
-            <div style={styles.hint}>Click and drag to select a region</div>
+            <div style={{ ...styles.hint, color: overlayTheme.textSecondary }}>Click and drag to select a region</div>
           )}
           {isPencilMode && !hasCanvasContent && !isPencilDrawing.current && !editingComment && (
-            <div style={styles.hint}>
+            <div style={{ ...styles.hint, color: overlayTheme.textSecondary }}>
               {canvasSubTool === 'text'
                 ? 'Click to place a comment'
                 : canvasSubTool === 'image'
@@ -2265,14 +2269,14 @@ const App = () => {
                 top: 24,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                background: '#1e293b',
-                border: '1px solid rgba(139,92,246,0.3)',
+                background: overlayTheme.surface,
+                border: `1px solid ${overlayTheme.border}`,
                 borderRadius: 10,
                 padding: '8px 16px',
                 fontSize: 13,
                 fontWeight: 500,
                 fontFamily: UI_FONT_STACK,
-                color: '#c4b5fd',
+                color: overlayTheme.accent,
                 zIndex: 2147483647,
                 pointerEvents: 'none',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
@@ -2303,12 +2307,12 @@ const styles: Record<string, React.CSSProperties> = {
     position: 'absolute',
     top: '16px',
     right: '16px',
-    background: 'rgba(15, 23, 42, 0.7)',
+    background: 'rgba(10, 10, 10, 0.92)',
     backdropFilter: 'blur(12px)',
     WebkitBackdropFilter: 'blur(12px)',
-    color: 'rgba(241, 245, 249, 0.7)',
-    border: '1px solid rgba(148, 163, 184, 0.15)',
-    borderRadius: '12px',
+    color: '#ededed',
+    border: '1px solid #1a1a1a',
+    borderRadius: 'var(--nope-radius-full, 9999px)',
     padding: '0 14px',
     height: '40px',
     gap: '6px',
@@ -2367,10 +2371,9 @@ const styles: Record<string, React.CSSProperties> = {
     left: 0,
     right: 0,
     textAlign: 'center',
-    color: 'rgba(241, 245, 249, 0.5)',
     fontSize: '13px',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-    letterSpacing: '0.02em',
+    fontFamily: UI_FONT_STACK,
+    letterSpacing: 'var(--nope-tracking-tight, -0.02em)',
     pointerEvents: 'none',
     zIndex: 2,
   },

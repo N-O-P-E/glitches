@@ -162,7 +162,6 @@ export default function HomeView({
   const [loading, setLoading] = useState(false);
   const [patConnected, setPatConnected] = useState(false);
   const [githubUsername, setGithubUsername] = useState('');
-  const [autoFixConfigured, setAutoFixConfigured] = useState(false);
 
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
@@ -176,6 +175,7 @@ export default function HomeView({
   const [recordingError, setRecordingError] = useState('');
   const [micEnabled, setMicEnabled] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const fetchIssuesGenerationRef = useRef(0);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordingStartRef = useRef(0);
@@ -200,23 +200,18 @@ export default function HomeView({
     chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
       setJiraConnected(!!response?.connected);
     });
-    chrome.storage.local.get(
-      ['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain', 'autoFixSettings'],
-      result => {
-        if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
-        if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
-        const autoFix = result.autoFixSettings as { anthropicApiKey?: string } | undefined;
-        setAutoFixConfigured(!!autoFix?.anthropicApiKey);
-        if (result.selectedJiraProject) {
-          setSelectedJiraProject(result.selectedJiraProject as string);
-          const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
-          if (projects) {
-            const proj = projects.find(p => p.key === result.selectedJiraProject);
-            if (proj) setJiraProjectName(proj.name);
-          }
+    chrome.storage.local.get(['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain'], result => {
+      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+      if (result.selectedJiraProject) {
+        setSelectedJiraProject(result.selectedJiraProject as string);
+        const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
+        if (projects) {
+          const proj = projects.find(p => p.key === result.selectedJiraProject);
+          if (proj) setJiraProjectName(proj.name);
         }
-      },
-    );
+      }
+    });
   }, []);
 
   // Listen for tool switch messages from content-UI
@@ -249,23 +244,37 @@ export default function HomeView({
     };
   }, [recording]);
 
-  // Fetch issues for the current page
-  const fetchIssues = useCallback(async () => {
+  // Fetch issues for the current page (generation ref drops stale overlapping responses)
+  const fetchIssues = useCallback(async (pageUrlOverride?: string) => {
+    const gen = ++fetchIssuesGenerationRef.current;
     setLoading(true);
     try {
-      const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (!tab?.url) return;
+      let pageUrl = pageUrlOverride;
+      if (!pageUrl) {
+        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        pageUrl = tab?.url;
+      }
+      if (!pageUrl) {
+        return;
+      }
       const response = await chrome.runtime.sendMessage({
         type: 'FETCH_PAGE_ISSUES',
-        payload: { pageUrl: tab.url },
+        payload: { pageUrl },
       });
+      if (gen !== fetchIssuesGenerationRef.current) {
+        return;
+      }
       if (response?.success && response.issues) {
         setIssues(response.issues as PageIssue[]);
       }
     } catch (err) {
-      console.error('[VIR] Failed to fetch page issues:', err);
+      if (gen === fetchIssuesGenerationRef.current) {
+        console.error('[VIR] Failed to fetch page issues:', err);
+      }
     } finally {
-      setLoading(false);
+      if (gen === fetchIssuesGenerationRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -276,16 +285,20 @@ export default function HomeView({
   // Re-fetch issues when the active tab URL changes or user switches tabs
   useEffect(() => {
     const onUpdated = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
-      if (changeInfo.url || changeInfo.status === 'complete') {
-        // Only respond to updates on the active tab in this window
-        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-          if (tab?.id === tabId) {
-            setToolError('');
-            setActiveTool(null);
-            void fetchIssues();
-          }
-        });
+      if (!changeInfo.url && changeInfo.status !== 'complete') {
+        return;
       }
+      // Only respond to updates on the active tab in this window
+      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+        if (tab?.id !== tabId) {
+          return;
+        }
+        setToolError('');
+        setActiveTool(null);
+        // Prefer changeInfo.url so we don't race tabs.query seeing the previous URL on navigations
+        const pageUrl = changeInfo.url ?? tab.url;
+        void fetchIssues(pageUrl);
+      });
     };
     const onActivated = () => {
       setToolError('');
@@ -720,16 +733,6 @@ export default function HomeView({
                 : 'Not connected'
             }
             onClick={() => onOpenSettings?.('jira')}
-          />
-
-          <ConnectorRow
-            name="Claude Code"
-            dotTone={autoFixConfigured ? 'orange' : 'red'}
-            statusTone={autoFixConfigured ? 'secondary' : 'tertiary'}
-            chevronDirection="right"
-            borderTop
-            status={autoFixConfigured ? 'API key set' : 'Not configured'}
-            onClick={() => onOpenSettings?.('autofix')}
           />
         </section>
       </div>

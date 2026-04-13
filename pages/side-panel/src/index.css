@@ -584,6 +584,16 @@ a {
   resize: vertical;
 }
 
+/* Placeholder: muted + smaller than body text, aligned with field labels */
+.create-issue-description-input::placeholder,
+.create-issue-text-input::placeholder {
+  color: var(--nope-input-placeholder);
+  font-size: var(--nope-text-xxs);
+  font-weight: var(--nope-font-normal);
+  line-height: var(--nope-leading-normal);
+  opacity: 1;
+}
+
 .create-issue-environment {
   border-top: 1px solid var(--nope-border);
 }
@@ -770,44 +780,6 @@ a {
 .create-issue-submit-row {
   display: flex;
   align-items: stretch;
-  gap: var(--nope-space-sm);
-}
-
-.create-issue-preset-btn {
-  width: var(--nope-btn-height-lg);
-  height: var(--nope-btn-height-lg);
-  border-radius: var(--nope-btn-radius);
-  border: 1px solid var(--nope-border);
-  background: var(--nope-bg-secondary);
-  color: var(--nope-text-secondary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  transition: all 150ms var(--nope-ease-out-cubic);
-  flex-shrink: 0;
-}
-
-.create-issue-preset-btn--saved {
-  background: var(--nope-accent-10);
-  color: var(--nope-accent);
-  box-shadow: 0 0 0 1px var(--nope-accent-25) inset;
-}
-
-.create-issue-preset-btn--forgotten {
-  background: var(--nope-accent-red-10);
-  color: var(--nope-accent-red);
-  box-shadow: 0 0 0 1px var(--nope-accent-red-40) inset;
-}
-
-.create-issue-preset-btn--dirty {
-  background: var(--nope-accent-secondary-10);
-  color: var(--nope-accent-secondary);
-}
-
-.create-issue-preset-btn--disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 .create-issue-submit-btn {
@@ -838,19 +810,6 @@ a {
   padding: 2px var(--nope-space-sm);
   font-weight: var(--nope-font-normal);
   letter-spacing: 0.02em;
-}
-
-.create-issue-preset-feedback {
-  margin: 6px 2px 0;
-  font-size: var(--nope-text-xxs);
-}
-
-.create-issue-preset-feedback--saved {
-  color: var(--nope-accent);
-}
-
-.create-issue-preset-feedback--forgotten {
-  color: var(--nope-accent-red);
 }
 
 .create-issue-success {
@@ -1161,6 +1120,15 @@ a {
     0 1px 2px rgba(0, 0, 0, 0.08),
     0 10px 20px rgba(0, 0, 0, 0.12),
     0 20px 40px rgba(0, 0, 0, 0.16);
+}
+
+/* Portaled to document.body so parent overflow:hidden (e.g. connectors card) cannot clip the list */
+.searchable-select-dropdown--portal {
+  position: fixed;
+  margin-top: 0;
+  right: auto;
+  box-sizing: border-box;
+  z-index: 2147483646;
 }
 
 .searchable-select-empty {

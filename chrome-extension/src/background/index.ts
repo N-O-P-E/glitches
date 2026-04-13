@@ -90,6 +90,8 @@ const OVERLAY_THEMES: Record<
     textSecondary: string;
     border: string;
     drawDefault: string;
+    textTertiary?: string;
+    interactionHover?: string;
   }
 > = {
   'ask-phill': {
@@ -100,6 +102,8 @@ const OVERLAY_THEMES: Record<
     textSecondary: 'rgba(250,248,247,0.5)',
     border: 'rgba(255,255,255,0.1)',
     drawDefault: '#FAF8F7',
+    textTertiary: 'rgba(250,248,247,0.35)',
+    interactionHover: 'rgba(255,255,255,0.08)',
   },
   strix: {
     accent: '#FFDB32',
@@ -109,27 +113,34 @@ const OVERLAY_THEMES: Record<
     textSecondary: 'rgba(255,255,255,0.55)',
     border: 'rgba(255,255,255,0.1)',
     drawDefault: '#FFFFFF',
+    textTertiary: 'rgba(255,255,255,0.38)',
+    interactionHover: 'rgba(255,255,255,0.08)',
   },
 };
 
+/** Default dark/light overlay — aligned with packages/shared `tokens.css` / side panel */
 const DEFAULT_OVERLAY_THEME_DARK = {
-  accent: '#5B6CF7',
-  accentLight: 'rgba(91, 108, 247, 0.2)',
-  surface: '#1e293b',
-  textPrimary: '#f1f5f9',
-  textSecondary: 'rgba(148, 163, 184, 0.6)',
-  border: 'rgba(148, 163, 184, 0.2)',
+  accent: '#5b6cf7',
+  accentLight: 'rgba(91, 108, 247, 0.12)',
+  surface: '#0a0a0a',
+  textPrimary: '#ededed',
+  textSecondary: '#888888',
+  border: '#1a1a1a',
   drawDefault: '#000000',
+  textTertiary: '#666666',
+  interactionHover: 'rgba(255, 255, 255, 0.08)',
 };
 
 const DEFAULT_OVERLAY_THEME_LIGHT = {
-  accent: '#5B6CF7',
-  accentLight: 'rgba(91, 108, 247, 0.16)',
-  surface: '#ffffff',
+  accent: '#5b6cf7',
+  accentLight: 'rgba(91, 108, 247, 0.1)',
+  surface: '#fafafa',
   textPrimary: '#171717',
-  textSecondary: 'rgba(23, 23, 23, 0.58)',
-  border: 'rgba(17, 17, 17, 0.14)',
+  textSecondary: '#525252',
+  border: '#e5e5e5',
   drawDefault: '#FFFFFF',
+  textTertiary: '#a3a3a3',
+  interactionHover: 'rgba(0, 0, 0, 0.06)',
 };
 
 const resolveOverlayTheme = (themeId?: string, baseTheme?: string) => {
@@ -144,10 +155,13 @@ chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(consol
 const OPTIONS_PAGE_URL = chrome.runtime.getURL('options/index.html');
 const isOptionsPageUrl = (url?: string) => Boolean(url && url.startsWith(OPTIONS_PAGE_URL));
 
-const buildOptionsUrl = (section?: string) => {
+const buildOptionsUrl = (section?: string, repo?: string) => {
   const url = new URL(OPTIONS_PAGE_URL);
   if (section) {
     url.searchParams.set('section', section);
+  }
+  if (repo) {
+    url.searchParams.set('repo', repo);
   }
   return url.toString();
 };
@@ -164,8 +178,8 @@ const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
   }
 };
 
-const openOrFocusOptionsPage = async (section?: string) => {
-  const targetUrl = buildOptionsUrl(section);
+const openOrFocusOptionsPage = async (opts?: { section?: string; repo?: string }) => {
+  const targetUrl = buildOptionsUrl(opts?.section, opts?.repo);
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const currentWindowId = activeTab?.windowId;
 
@@ -267,7 +281,8 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'OPEN_OPTIONS_PAGE') {
-      openOrFocusOptionsPage(message.payload?.section as string | undefined)
+      const p = message.payload as { section?: string; repo?: string } | undefined;
+      openOrFocusOptionsPage(p ? { section: p.section, repo: p.repo } : undefined)
         .then(() => sendResponse({ success: true }))
         .catch(err => {
           const classified = classifyError(err);

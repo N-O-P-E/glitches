@@ -154,10 +154,12 @@ export default function JiraEpicSelect({ projectKey, selected, onChange }: JiraE
 
   const options = [
     { value: '', label: 'None' },
-    ...epics.map(epic => ({
-      value: epic.key,
-      label: `${epic.summary} (${epic.key})`,
-    })),
+    ...[...epics]
+      .sort((a, b) => a.summary.localeCompare(b.summary, undefined, { sensitivity: 'base' }))
+      .map(epic => ({
+        value: epic.key,
+        label: `${epic.summary} (${epic.key})`,
+      })),
   ];
 
   return (

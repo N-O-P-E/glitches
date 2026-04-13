@@ -1,6 +1,7 @@
+import { MultiPicker } from '../components/MultiPicker';
 import { StatusDot } from '../components/StatusDot';
 import { AccordionRow, Icon } from '@extension/ui';
-import { forwardRef, useState, useEffect, useCallback } from 'react';
+import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import type { AutoFixSettings } from '@extension/shared';
 import type { CSSProperties } from 'react';
 
@@ -153,12 +154,11 @@ jobs:
 };
 
 interface AutoFixCardProps {
-  selectedRepos: string[];
   className?: string;
   style?: CSSProperties;
 }
 
-const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, className, style }, ref) => {
+const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, style }, ref) => {
   const [anthropicApiKey, setAnthropicApiKey] = useState('');
   const [anthropicApiKeyMasked, setAnthropicApiKeyMasked] = useState('');
   const [anthropicKeyChanging, setAnthropicKeyChanging] = useState(false);
@@ -176,6 +176,41 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [lastCopiedSnapshot, setLastCopiedSnapshot] = useState<{ model: string; systemPrompt: string } | null>(null);
   const [systemPromptOpen, setSystemPromptOpen] = useState(false);
+  const [githubConnected, setGithubConnected] = useState(false);
+  const [allRepos, setAllRepos] = useState<string[]>([]);
+  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
+  const [reposLoading, setReposLoading] = useState(false);
+  const repoFromUrlAppliedRef = useRef(false);
+
+  const syncReposFromStorage = useCallback(() => {
+    chrome.storage.local.get(['githubToken', 'githubPat', 'repoList', 'selectedRepos', 'selectedRepo'], result => {
+      const token = (result.githubToken ?? result.githubPat) as string | undefined;
+      setGithubConnected(!!token);
+      const repoList = (result.repoList as string[]) ?? [];
+      setAllRepos(repoList);
+      const multiRepos = result.selectedRepos as string[] | undefined;
+      const singleRepo = result.selectedRepo as string | undefined;
+      let next: string[] = multiRepos && multiRepos.length > 0 ? [...multiRepos] : singleRepo ? [singleRepo] : [];
+
+      if (!repoFromUrlAppliedRef.current && typeof window !== 'undefined') {
+        const url = new URL(window.location.href);
+        const repoParam = url.searchParams.get('repo');
+        if (repoParam) {
+          const repo = repoParam.trim();
+          if (/^[^/]+\/[^/]+$/.test(repo)) {
+            repoFromUrlAppliedRef.current = true;
+            next = next.includes(repo) ? [repo, ...next.filter(r => r !== repo)] : [repo, ...next];
+            url.searchParams.delete('repo');
+            const qs = url.searchParams.toString();
+            window.history.replaceState({}, '', `${url.pathname}${qs ? `?${qs}` : ''}`);
+            void chrome.storage.local.set({ selectedRepos: next, selectedRepo: repo });
+          }
+        }
+      }
+
+      setSelectedRepos(next);
+    });
+  }, []);
 
   // Load from storage
   useEffect(() => {
@@ -194,6 +229,61 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
         setLastCopiedSnapshot(result.yamlCopiedSnapshot as { model: string; systemPrompt: string });
       }
     });
+  }, []);
+
+  useEffect(() => {
+    syncReposFromStorage();
+    const listener: Parameters<typeof chrome.storage.onChanged.addListener>[0] = (changes, area) => {
+      if (area !== 'local') return;
+      if (
+        'repoList' in changes ||
+        'selectedRepos' in changes ||
+        'selectedRepo' in changes ||
+        'githubPat' in changes ||
+        'githubToken' in changes
+      ) {
+        syncReposFromStorage();
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, [syncReposFromStorage]);
+
+  useEffect(() => {
+    if (!githubConnected) {
+      setReposLoading(false);
+      return;
+    }
+    chrome.storage.local.get(['repoList', 'githubPat', 'githubToken'], result => {
+      const list = (result.repoList as string[]) ?? [];
+      if (list.length > 0) {
+        setAllRepos(list);
+        setReposLoading(false);
+        return;
+      }
+      const token = (result.githubPat ?? result.githubToken) as string | undefined;
+      if (!token) {
+        setReposLoading(false);
+        return;
+      }
+      setReposLoading(true);
+      fetch('https://api.github.com/user/repos?per_page=100&sort=updated', {
+        headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
+      })
+        .then(res => (res.ok ? res.json() : []))
+        .then((data: Array<{ full_name: string }>) => {
+          const names = data.map(r => r.full_name);
+          setAllRepos(names);
+          chrome.storage.local.set({ repoList: names });
+          setReposLoading(false);
+        })
+        .catch(() => setReposLoading(false));
+    });
+  }, [githubConnected]);
+
+  const handleReposChange = useCallback((repos: string[]) => {
+    setSelectedRepos(repos);
+    chrome.storage.local.set({ selectedRepos: repos, selectedRepo: repos[0] ?? '' });
   }, []);
 
   // Check workflow/secret status per selected repo when auto-fix key is valid
@@ -560,9 +650,22 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
             )}
           </div>
 
-          {/* RIGHT: Repository setup */}
+          {/* RIGHT: Repositories + workflow setup */}
           <div className="border-border flex flex-col border-l">
             <div className="p-[var(--nope-card-padding)]">
+              {githubConnected && (
+                <div className="border-border mb-[var(--nope-space-md)] border-b pb-[var(--nope-space-md)]">
+                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Repositories</span>
+                  <MultiPicker
+                    items={allRepos}
+                    selected={selectedRepos}
+                    onChange={handleReposChange}
+                    loading={reposLoading}
+                    placeholder="Search repositories..."
+                  />
+                </div>
+              )}
+
               <div className="mb-[var(--nope-space-md)]">
                 <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
                 <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
@@ -570,11 +673,12 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ selectedRepos, 
                 </span>
               </div>
 
-              {(!isConnected || selectedRepos.length === 0) && (
+              {(!isConnected || !githubConnected || selectedRepos.length === 0) && (
                 <div className="space-y-[var(--nope-space-xs)]">
                   {[
                     { done: isConnected, label: 'Anthropic API key' },
-                    { done: selectedRepos.length > 0, label: 'GitHub connector & repositories' },
+                    { done: githubConnected, label: 'GitHub connected (token above)' },
+                    { done: selectedRepos.length > 0, label: 'Select one or more repositories' },
                   ]
                     .filter(item => !item.done)
                     .map(item => (

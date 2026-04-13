@@ -48,6 +48,10 @@ export interface OverlayTheme {
   textSecondary: string;
   border: string;
   drawDefault?: string;
+  /** Muted controls (e.g. stroke-size dots) — matches side panel tertiary text */
+  textTertiary?: string;
+  /** Toolbar control hover — matches side panel interactive lift surface */
+  interactionHover?: string;
 }
 
 export interface ShowScreenshotMessage {

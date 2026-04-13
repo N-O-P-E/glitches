@@ -10,6 +10,8 @@ interface ConnectorRowProps {
   dotTone: ConnectorDotTone;
   statusTone: ConnectorStatusTone;
   chevronDirection: ConnectorChevronDirection;
+  /** When false, omits the trailing chevron (e.g. static header rows that are not expandable). */
+  showChevron?: boolean;
   borderTop?: boolean;
   borderBottom?: boolean;
   interactive?: boolean;
@@ -22,6 +24,7 @@ const ConnectorRow = ({
   dotTone,
   statusTone,
   chevronDirection,
+  showChevron = true,
   borderTop = false,
   borderBottom = false,
   interactive = true,
@@ -42,15 +45,17 @@ const ConnectorRow = ({
     <span className={`sidepanel-connector-dot sidepanel-connector-dot--${dotTone}`} />
     <span className="sidepanel-connector-name">{name}</span>
     <span className={`sidepanel-connector-status sidepanel-connector-status--${statusTone}`}>{status}</span>
-    <Icon
-      name="chevron-down"
-      size="xs"
-      className={
-        chevronDirection === 'down'
-          ? 'sidepanel-connector-chevron'
-          : 'sidepanel-connector-chevron sidepanel-connector-chevron--collapsed'
-      }
-    />
+    {showChevron ? (
+      <Icon
+        name="chevron-down"
+        size="xs"
+        className={
+          chevronDirection === 'down'
+            ? 'sidepanel-connector-chevron'
+            : 'sidepanel-connector-chevron sidepanel-connector-chevron--collapsed'
+        }
+      />
+    ) : null}
   </button>
 );
 

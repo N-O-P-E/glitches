@@ -1,14 +1,9 @@
-import { MultiPicker } from '../components/MultiPicker';
 import { AccordionRow, FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
 
-interface GitHubCardProps {
-  onReposChange: (repos: string[]) => void;
-}
-
-const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, ref) => {
+const GitHubCard = forwardRef<HTMLElement>((_props, ref) => {
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubUsername, setGithubUsername] = useState('');
   const [githubMaskedToken, setGithubMaskedToken] = useState('');
@@ -17,70 +12,45 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
   const [githubTokenInput, setGithubTokenInput] = useState('');
   const [githubTokenError, setGithubTokenError] = useState('');
   const [githubTokenValidating, setGithubTokenValidating] = useState(false);
-  const [allRepos, setAllRepos] = useState<string[]>([]);
-  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
-  const [reposLoading, setReposLoading] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   // Load from storage
   useEffect(() => {
-    chrome.storage.local.get(
-      ['githubToken', 'githubPat', 'githubPatUser', 'repoList', 'selectedRepos', 'selectedRepo'],
-      result => {
-        const ghToken = (result.githubToken ?? result.githubPat) as string | undefined;
-        if (ghToken) {
-          if (!result.githubToken || !result.githubPat) {
-            chrome.storage.local.set({ githubToken: ghToken, githubPat: ghToken });
-          }
-          setGithubConnected(true);
-          setGithubMaskedToken(`${ghToken.slice(0, 4)}····${ghToken.slice(-4)}`);
-          fetch('https://api.github.com/user', {
-            headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' },
+    chrome.storage.local.get(['githubToken', 'githubPat', 'githubPatUser'], result => {
+      const ghToken = (result.githubToken ?? result.githubPat) as string | undefined;
+      if (ghToken) {
+        if (!result.githubToken || !result.githubPat) {
+          chrome.storage.local.set({ githubToken: ghToken, githubPat: ghToken });
+        }
+        setGithubConnected(true);
+        setGithubMaskedToken(`${ghToken.slice(0, 4)}····${ghToken.slice(-4)}`);
+        fetch('https://api.github.com/user', {
+          headers: { Authorization: `Bearer ${ghToken}`, Accept: 'application/vnd.github+json' },
+        })
+          .then(res => (res.ok ? res.json() : null))
+          .then(user => {
+            if (user) setGithubUsername(user.login);
           })
-            .then(res => (res.ok ? res.json() : null))
-            .then(user => {
-              if (user) setGithubUsername(user.login);
-            })
-            .catch(() => {});
-        }
+          .catch(() => {});
+      }
+    });
+  }, []);
 
-        const repoList = (result.repoList as string[]) ?? [];
-        if (repoList.length) setAllRepos(repoList);
-
-        const multiRepos = result.selectedRepos as string[] | undefined;
-        const singleRepo = result.selectedRepo as string | undefined;
-        if (multiRepos && multiRepos.length > 0) {
-          setSelectedRepos(multiRepos);
-          onReposChange(multiRepos);
-        } else if (singleRepo) {
-          setSelectedRepos([singleRepo]);
-          onReposChange([singleRepo]);
-        }
-      },
-    );
-  }, [onReposChange]);
-
-  // Fetch repos when connected
+  // Fetch repos when connected (feeds repoList in storage for Auto-fix card MultiPicker)
   useEffect(() => {
     if (!githubConnected) return;
-    setReposLoading(true);
     chrome.storage.local.get(['githubToken', 'githubPat'], result => {
       const token = (result.githubToken ?? result.githubPat) as string;
-      if (!token) {
-        setReposLoading(false);
-        return;
-      }
+      if (!token) return;
       fetch('https://api.github.com/user/repos?per_page=100&sort=updated', {
         headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json' },
       })
         .then(res => (res.ok ? res.json() : []))
         .then((data: Array<{ full_name: string }>) => {
           const names = data.map(r => r.full_name);
-          setAllRepos(names);
           chrome.storage.local.set({ repoList: names });
-          setReposLoading(false);
         })
-        .catch(() => setReposLoading(false));
+        .catch(() => {});
     });
   }, [githubConnected]);
 
@@ -120,17 +90,8 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
     setGithubConnected(false);
     setGithubUsername('');
     setGithubMaskedToken('');
-    setAllRepos([]);
-    setSelectedRepos([]);
     setGithubKey(k => k + 1);
-    onReposChange([]);
     chrome.runtime.sendMessage({ type: 'TOKEN_REVOKED' }).catch(() => {});
-  };
-
-  const handleReposChange = (repos: string[]) => {
-    setSelectedRepos(repos);
-    onReposChange(repos);
-    chrome.storage.local.set({ selectedRepos: repos, selectedRepo: repos[0] ?? '' });
   };
 
   return (
@@ -286,20 +247,6 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
             </ol>
           </AccordionRow>
         )}
-
-        {/* Repositories */}
-        {githubConnected && (
-          <div className="card-section card-section--divided">
-            <span className="text-text-primary mb-0.5 block text-xs font-medium">Repositories</span>
-            <MultiPicker
-              items={allRepos}
-              selected={selectedRepos}
-              onChange={handleReposChange}
-              loading={reposLoading}
-              placeholder="Search repositories..."
-            />
-          </div>
-        )}
       </SettingsCard>
     </section>
   );
@@ -307,5 +254,4 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ onReposChange }, 
 
 GitHubCard.displayName = 'GitHubCard';
 
-export type { GitHubCardProps };
 export { GitHubCard };

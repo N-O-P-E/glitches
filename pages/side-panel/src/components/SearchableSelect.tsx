@@ -1,4 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import type { ReactNode } from 'react';
 
 interface SearchableSelectOption {
@@ -23,6 +24,8 @@ interface SearchableSelectProps {
   renderValue?: (selectedOptions: SearchableSelectOption[]) => ReactNode;
 }
 
+const DROPDOWN_GAP_PX = 4;
+
 export default function SearchableSelect({
   value,
   onChange,
@@ -40,21 +43,60 @@ export default function SearchableSelect({
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const selectedValues = multiple ? (values ?? []) : value ? [value] : [];
 
-  // Close on click outside
+  const updateMenuPosition = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const top = r.bottom + DROPDOWN_GAP_PX;
+    const maxHeight = Math.max(80, Math.min(200, window.innerHeight - top - 8));
+    setMenuPos({ top, left: r.left, width: r.width, maxHeight });
+  }, []);
+
+  // Close on click outside (include portaled menu)
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setSearch('');
-      }
+      const t = e.target as Node;
+      if (containerRef.current?.contains(t)) return;
+      if (dropdownRef.current?.contains(t)) return;
+      setOpen(false);
+      setSearch('');
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPosition();
+    const ro = new ResizeObserver(updateMenuPosition);
+    if (containerRef.current) {
+      ro.observe(containerRef.current);
+    }
+
+    const scrollables: Element[] = [];
+    let p: Element | null = containerRef.current;
+    while (p) {
+      scrollables.push(p);
+      p = p.parentElement;
+    }
+    scrollables.forEach(el => el.addEventListener('scroll', updateMenuPosition, { passive: true }));
+    window.addEventListener('resize', updateMenuPosition);
+
+    return () => {
+      ro.disconnect();
+      scrollables.forEach(el => el.removeEventListener('scroll', updateMenuPosition));
+      window.removeEventListener('resize', updateMenuPosition);
+    };
+  }, [open, updateMenuPosition]);
 
   // Focus input when opening
   useEffect(() => {
@@ -92,11 +134,34 @@ export default function SearchableSelect({
           : `${selectedOptions.length} selected`
       : (selectedOptions[0]?.label ?? placeholder));
 
+  const dropdownBody =
+    filtered.length === 0 ? (
+      <div className="searchable-select-empty">{search ? 'No matches' : emptyMessage}</div>
+    ) : (
+      filtered.map(option => {
+        const isSelected = selectedValues.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => handleSelect(option.value)}
+            title={option.label}
+            className={`searchable-select-option ${isSelected ? 'searchable-select-option--selected' : ''}`}>
+            {renderOption ? (
+              renderOption(option)
+            ) : (
+              <span className="searchable-select-option-text">{option.label}</span>
+            )}
+            {isSelected && <span className="searchable-select-check">&#10003;</span>}
+          </button>
+        );
+      })
+    );
+
   return (
     <div ref={containerRef} className="searchable-select">
       {label && <span className="searchable-select-label">{label}</span>}
 
-      {/* Trigger button */}
       {!open ? (
         <button
           type="button"
@@ -128,33 +193,22 @@ export default function SearchableSelect({
         />
       )}
 
-      {/* Dropdown */}
-      {open && (
-        <div className="searchable-select-dropdown">
-          {filtered.length === 0 ? (
-            <div className="searchable-select-empty">{search ? 'No matches' : emptyMessage}</div>
-          ) : (
-            filtered.map(option => {
-              const isSelected = selectedValues.includes(option.value);
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => handleSelect(option.value)}
-                  title={option.label}
-                  className={`searchable-select-option ${isSelected ? 'searchable-select-option--selected' : ''}`}>
-                  {renderOption ? (
-                    renderOption(option)
-                  ) : (
-                    <span className="searchable-select-option-text">{option.label}</span>
-                  )}
-                  {isSelected && <span className="searchable-select-check">&#10003;</span>}
-                </button>
-              );
-            })
-          )}
-        </div>
-      )}
+      {open &&
+        menuPos &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            className="searchable-select-dropdown searchable-select-dropdown--portal"
+            style={{
+              top: menuPos.top,
+              left: menuPos.left,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+            }}>
+            {dropdownBody}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

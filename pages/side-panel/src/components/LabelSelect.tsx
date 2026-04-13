@@ -27,7 +27,9 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
       .sendMessage({ type: 'FETCH_LABELS', payload: { repo } })
       .then((response: { success: boolean; labels?: Label[] }) => {
         if (response?.success && response.labels) {
-          const sorted = [...response.labels].sort((a, b) => a.name.localeCompare(b.name));
+          const sorted = [...response.labels].sort((a, b) =>
+            a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
+          );
           setLabels(sorted);
           setLoading(false);
         } else {

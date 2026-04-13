@@ -5,11 +5,9 @@ import { JiraCard } from './cards/JiraCard';
 import { ThemeCard } from './cards/ThemeCard';
 import { WorkspaceCard } from './cards/WorkspaceCard';
 import { DotGridBackground } from './components/DotGridBackground';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 
 export default function OptionsApp() {
-  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
-
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
   const appearanceRef = useRef<HTMLElement>(null);
@@ -23,7 +21,7 @@ export default function OptionsApp() {
     const refs: Record<string, React.RefObject<HTMLElement | null>> = {
       github: githubRef,
       token: githubRef,
-      repos: githubRef,
+      repos: autofixRef,
       jira: jiraRef,
       theme: appearanceRef,
       appearance: appearanceRef,
@@ -67,15 +65,10 @@ export default function OptionsApp() {
         </div>
 
         <div className="fade-slide-in grid grid-cols-3 items-start gap-[var(--nope-space-xl)]">
-          <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
+          <GitHubCard ref={githubRef} />
           <JiraCard ref={jiraRef} />
           <ThemeCard ref={appearanceRef} />
-          <AutoFixCard
-            ref={autofixRef}
-            className="col-span-2"
-            style={{ gridColumn: 'span 2' }}
-            selectedRepos={selectedRepos}
-          />
+          <AutoFixCard ref={autofixRef} className="col-span-2" style={{ gridColumn: 'span 2' }} />
           <WorkspaceCard />
           <AboutCard ref={aboutRef} className="col-span-3" version={version} />
         </div>

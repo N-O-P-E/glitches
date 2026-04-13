@@ -5,7 +5,7 @@ import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
 import SearchableSelect from '../components/SearchableSelect';
 import { SettingsCard } from '@extension/ui';
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
 import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
@@ -39,17 +39,10 @@ interface CreateIssueViewProps {
 const BRANCH_PRIORITY = ['main', 'master'];
 const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
 
-interface UrlPresetSettings {
+/** Per-page URL: only repo + branch are remembered; labels/assignees always start empty. */
+interface UrlRepoBranchPreset {
   selectedRepo: string;
   selectedBranch: string;
-  selectedLabels: string[];
-  selectedAssignee: string;
-  autoFixChecked: boolean;
-  selectedJiraProject: string;
-  selectedIssueType: string;
-  selectedJiraEpic: string;
-  selectedJiraAssignee: string;
-  selectedJiraPriority: string;
 }
 
 const normalizePresetKey = (urlString: string): string => {
@@ -63,28 +56,16 @@ const normalizePresetKey = (urlString: string): string => {
   }
 };
 
-const normalizePresetSettings = (settings: UrlPresetSettings): UrlPresetSettings => ({
-  ...settings,
-  selectedLabels: [...settings.selectedLabels].sort((a, b) => a.localeCompare(b)),
-});
-
-const arePresetSettingsEqual = (a: UrlPresetSettings, b: UrlPresetSettings): boolean =>
-  JSON.stringify(normalizePresetSettings(a)) === JSON.stringify(normalizePresetSettings(b));
-
-const compareBranches = (a: string, b: string) => {
-  const normalizedA = a.toLowerCase();
-  const normalizedB = b.toLowerCase();
-  const priorityA = BRANCH_PRIORITY.indexOf(normalizedA);
-  const priorityB = BRANCH_PRIORITY.indexOf(normalizedB);
-
-  if (priorityA !== -1 || priorityB !== -1) {
-    if (priorityA === -1) return 1;
-    if (priorityB === -1) return -1;
-    return priorityA - priorityB;
-  }
-
-  return normalizedA.localeCompare(normalizedB);
+const pickRepoBranchFromStored = (raw: unknown): UrlRepoBranchPreset => {
+  if (!raw || typeof raw !== 'object') return { selectedRepo: '', selectedBranch: '' };
+  const o = raw as Record<string, unknown>;
+  return {
+    selectedRepo: typeof o.selectedRepo === 'string' ? o.selectedRepo : '',
+    selectedBranch: typeof o.selectedBranch === 'string' ? o.selectedBranch : '',
+  };
 };
+
+const localeSort = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 export default function CreateIssueView({
   captureData,
@@ -136,41 +117,12 @@ export default function CreateIssueView({
   const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
   const [autoFixError, setAutoFixError] = useState<string | null>(null);
   const [activeTabUrl, setActiveTabUrl] = useState('');
-  const [presetSaveState, setPresetSaveState] = useState<'idle' | 'saved' | 'forgotten'>('idle');
-  const [savedPreset, setSavedPreset] = useState<UrlPresetSettings | null>(null);
-  const presetAppliedRef = useRef(false);
+  /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
+  const [urlPresetReady, setUrlPresetReady] = useState(false);
   const githubSelected = !!githubConnected;
   const jiraSelected = !!jiraConnected;
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
-  const currentPresetDraft: UrlPresetSettings = useMemo(
-    () => ({
-      selectedRepo,
-      selectedBranch,
-      selectedLabels,
-      selectedAssignee,
-      autoFixChecked,
-      selectedJiraProject,
-      selectedIssueType,
-      selectedJiraEpic,
-      selectedJiraAssignee,
-      selectedJiraPriority,
-    }),
-    [
-      selectedRepo,
-      selectedBranch,
-      selectedLabels,
-      selectedAssignee,
-      autoFixChecked,
-      selectedJiraProject,
-      selectedIssueType,
-      selectedJiraEpic,
-      selectedJiraAssignee,
-      selectedJiraPriority,
-    ],
-  );
-  const hasPreset = !!savedPreset;
-  const isPresetDirty = !!savedPreset && !arePresetSettingsEqual(currentPresetDraft, savedPreset);
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -196,12 +148,7 @@ export default function CreateIssueView({
     chrome.storage.local.get('jiraDomain').then(result => {
       if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
     });
-    chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
-      // Avoid overriding URL preset values when a preset has been applied.
-      if (!presetAppliedRef.current) {
-        if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
-        if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
-      }
+    chrome.storage.local.get(['repoList']).then(result => {
       if (result.repoList && (result.repoList as string[]).length > 0) {
         setRepos(result.repoList as string[]);
       } else if (githubConnected) {
@@ -230,48 +177,49 @@ export default function CreateIssueView({
   // Load JIRA defaults on mount
   useEffect(() => {
     chrome.storage.local.get(['selectedJiraProject'], result => {
-      // Avoid overriding URL preset values when a preset has been applied.
-      if (!presetAppliedRef.current && result.selectedJiraProject) {
-        setSelectedJiraProject(result.selectedJiraProject as string);
-      }
+      if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
     });
   }, []);
 
+  // Per-URL repo/branch: new path → empty until saved; returning path → restore. Labels/assignee always cleared on URL change.
   useEffect(() => {
+    setSelectedLabels([]);
+    setSelectedAssignee('');
+
     if (!presetKey) {
-      presetAppliedRef.current = false;
-      setSavedPreset(null);
+      setSelectedRepo('');
+      setSelectedBranch('');
+      setUrlPresetReady(true);
       return;
     }
+
+    setUrlPresetReady(false);
     chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
-      const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
-      const preset = allPresets[presetKey];
-      if (!preset) {
-        presetAppliedRef.current = false;
-        setSavedPreset(null);
-        return;
-      }
-      presetAppliedRef.current = true;
-      setSavedPreset(preset);
-
-      setSelectedRepo(preset.selectedRepo || '');
-      setSelectedBranch(preset.selectedBranch || '');
-      setSelectedLabels(Array.isArray(preset.selectedLabels) ? preset.selectedLabels : []);
-      setSelectedAssignee(preset.selectedAssignee || '');
-      setAutoFixChecked(!!preset.autoFixChecked);
-      setSelectedJiraProject(preset.selectedJiraProject || '');
-      setSelectedIssueType(preset.selectedIssueType || '');
-      setSelectedJiraEpic(preset.selectedJiraEpic || '');
-      setSelectedJiraAssignee(preset.selectedJiraAssignee || '');
-      setSelectedJiraPriority(preset.selectedJiraPriority || '');
-
-      void chrome.storage.local.set({
-        selectedRepo: preset.selectedRepo || '',
-        selectedBranch: preset.selectedBranch || '',
-        selectedJiraProject: preset.selectedJiraProject || '',
-      });
+      const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, unknown> | undefined) ?? {};
+      const { selectedRepo: repo, selectedBranch: branch } = pickRepoBranchFromStored(allPresets[presetKey]);
+      setSelectedRepo(repo);
+      setSelectedBranch(branch);
+      void chrome.storage.local.set({ selectedRepo: repo, selectedBranch: branch });
+      setUrlPresetReady(true);
     });
   }, [presetKey]);
+
+  // Auto-save repo + branch for this URL (and global selected repo/branch for the rest of the extension).
+  useEffect(() => {
+    if (!presetKey || !urlPresetReady) return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
+        const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlRepoBranchPreset> | undefined) ?? {};
+        const entry: UrlRepoBranchPreset = { selectedRepo, selectedBranch };
+        void chrome.storage.local.set({
+          [URL_PRESETS_STORAGE_KEY]: { ...allPresets, [presetKey]: entry },
+          selectedRepo,
+          selectedBranch,
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [presetKey, selectedRepo, selectedBranch, urlPresetReady]);
 
   // Fetch JIRA issue types when project changes
   useEffect(() => {
@@ -361,7 +309,7 @@ export default function CreateIssueView({
       (response: { success: boolean; branches?: Array<{ name: string; default: boolean }> }) => {
         setBranchesLoading(false);
         if (response?.success && response.branches) {
-          const sortedBranches = [...response.branches].sort((a, b) => compareBranches(a.name, b.name));
+          const sortedBranches = [...response.branches].sort((a, b) => localeSort(a.name, b.name));
           setBranches(sortedBranches);
           chrome.storage.local.get('selectedBranch').then(result => {
             const saved = result.selectedBranch as string | undefined;
@@ -647,40 +595,6 @@ export default function CreateIssueView({
     liveBrowserMetadata,
   ]);
 
-  const handleSavePreset = useCallback(async () => {
-    if (!presetKey) return;
-    const preset: UrlPresetSettings = currentPresetDraft;
-
-    const current = await chrome.storage.local.get(URL_PRESETS_STORAGE_KEY);
-    const allPresets = (current[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
-    await chrome.storage.local.set({
-      [URL_PRESETS_STORAGE_KEY]: {
-        ...allPresets,
-        [presetKey]: preset,
-      },
-    });
-    setSavedPreset(preset);
-    setPresetSaveState('saved');
-  }, [presetKey, currentPresetDraft]);
-
-  const handleForgetPreset = useCallback(async () => {
-    if (!presetKey) return;
-    const current = await chrome.storage.local.get(URL_PRESETS_STORAGE_KEY);
-    const allPresets = (current[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
-    if (!(presetKey in allPresets)) return;
-    const rest = { ...allPresets };
-    delete rest[presetKey];
-    await chrome.storage.local.set({ [URL_PRESETS_STORAGE_KEY]: rest });
-    setSavedPreset(null);
-    setPresetSaveState('forgotten');
-  }, [presetKey]);
-
-  useEffect(() => {
-    if (presetSaveState === 'idle') return;
-    const timeout = setTimeout(() => setPresetSaveState('idle'), 1800);
-    return () => clearTimeout(timeout);
-  }, [presetSaveState]);
-
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -698,6 +612,14 @@ export default function CreateIssueView({
       payload: { section },
     });
   }, []);
+
+  const openAutofixOptions = useCallback(() => {
+    if (!selectedRepo) return;
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section: 'autofix', repo: selectedRepo },
+    });
+  }, [selectedRepo]);
 
   if (successUrl !== undefined && successUrl !== '') {
     return (
@@ -792,20 +714,6 @@ export default function CreateIssueView({
       : videoUploadStatus?.status === 'success'
         ? 'create-issue-video-status create-issue-video-status--success'
         : 'create-issue-video-status create-issue-video-status--error';
-
-  const presetButtonClass = [
-    'create-issue-preset-btn',
-    presetSaveState === 'saved'
-      ? 'create-issue-preset-btn--saved'
-      : presetSaveState === 'forgotten'
-        ? 'create-issue-preset-btn--forgotten'
-        : isPresetDirty
-          ? 'create-issue-preset-btn--dirty'
-          : '',
-    !presetKey || submitting ? 'create-issue-preset-btn--disabled' : '',
-  ]
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <main className="sidepanel-view">
@@ -919,10 +827,11 @@ export default function CreateIssueView({
             name="GitHub"
             dotTone={githubConnected ? 'green' : 'red'}
             statusTone={githubConnected ? 'secondary' : 'tertiary'}
-            chevronDirection={githubConnected ? 'down' : 'right'}
+            chevronDirection="right"
+            showChevron={!githubConnected}
             interactive={!githubConnected}
             borderBottom={githubConnected}
-            status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup in options'}
+            status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup'}
             onClick={() => {
               if (!githubConnected) openOptionsSection('github');
             }}
@@ -941,7 +850,11 @@ export default function CreateIssueView({
                       setBranches([]);
                       chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
                     }}
-                    options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r, searchText: r }))}
+                    options={[...repos].sort(localeSort).map(r => ({
+                      value: r,
+                      label: r.split('/')[1] ?? r,
+                      searchText: r,
+                    }))}
                     placeholder="Select repo..."
                   />
                 </div>
@@ -974,25 +887,44 @@ export default function CreateIssueView({
                 </div>
               )}
 
-              {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
-                <div
-                  className="card-section card-section--divided create-issue-autofix-switch"
-                  role="switch"
-                  aria-checked={autoFixChecked}
-                  tabIndex={0}
-                  onClick={() => setAutoFixChecked(v => !v)}
-                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
-                  <div className="create-issue-autofix-copy">
-                    <div className="create-issue-autofix-title">Auto-fix with Claude Code</div>
-                    <div className="create-issue-autofix-subtitle">
-                      Claude Code will analyze this issue and open a PR with a fix
+              {selectedRepo &&
+                (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
+                  <div
+                    className="card-section card-section--divided create-issue-autofix-switch"
+                    role="switch"
+                    aria-checked={autoFixChecked}
+                    tabIndex={0}
+                    onClick={() => setAutoFixChecked(v => !v)}
+                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+                    <div className="create-issue-autofix-copy">
+                      <div className="create-issue-autofix-title">Claude Code</div>
+                      <div className="create-issue-autofix-subtitle">
+                        Claude Code will analyze this issue and open a PR with a fix
+                      </div>
+                    </div>
+                    <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                      <div className="create-issue-toggle-knob" />
                     </div>
                   </div>
-                  <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
-                    <div className="create-issue-toggle-knob" />
-                  </div>
-                </div>
-              )}
+                ) : (
+                  <ConnectorRow
+                    name="Claude Code"
+                    dotTone={
+                      !autoFixAvailable || repoHasSecret === false || repoHasWorkflow === false ? 'red' : 'orange'
+                    }
+                    statusTone="tertiary"
+                    chevronDirection="right"
+                    borderTop
+                    status={
+                      !autoFixAvailable
+                        ? 'Setup'
+                        : repoHasSecret === null || repoHasWorkflow === null
+                          ? 'Checking…'
+                          : 'Setup'
+                    }
+                    onClick={openAutofixOptions}
+                  />
+                ))}
             </>
           )}
 
@@ -1001,11 +933,12 @@ export default function CreateIssueView({
             name="Jira"
             dotTone={jiraConnected ? 'green' : 'red'}
             statusTone={jiraConnected ? 'secondary' : 'tertiary'}
-            chevronDirection={jiraConnected ? 'down' : 'right'}
+            chevronDirection="right"
+            showChevron={!jiraConnected}
             interactive={!jiraConnected}
             borderTop
             borderBottom={jiraConnected}
-            status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup in options'}
+            status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup'}
             onClick={() => {
               if (!jiraConnected) openOptionsSection('jira');
             }}
@@ -1029,7 +962,12 @@ export default function CreateIssueView({
                     label="Type"
                     value={selectedIssueType}
                     onChange={setSelectedIssueType}
-                    options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
+                    options={[...jiraIssueTypes]
+                      .sort((a, b) => localeSort(a.name, b.name))
+                      .map(t => ({
+                        value: t.id,
+                        label: t.name,
+                      }))}
                     placeholder="Type"
                   />
                 </div>
@@ -1052,7 +990,9 @@ export default function CreateIssueView({
                       onChange={setSelectedJiraAssignee}
                       options={[
                         { value: '', label: 'Unassigned' },
-                        ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                        ...[...jiraAssignees]
+                          .sort((a, b) => localeSort(a.displayName, b.displayName))
+                          .map(a => ({ value: a.accountId, label: a.displayName })),
                       ]}
                       placeholder="Unassigned"
                     />
@@ -1062,7 +1002,12 @@ export default function CreateIssueView({
                       label="Priority"
                       value={selectedJiraPriority}
                       onChange={setSelectedJiraPriority}
-                      options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
+                      options={[...jiraPriorities]
+                        .sort((a, b) => localeSort(a.name, b.name))
+                        .map(p => ({
+                          value: p.id,
+                          label: p.name,
+                        }))}
                       placeholder="Default"
                     />
                   </div>
@@ -1109,92 +1054,6 @@ export default function CreateIssueView({
 
         <div className="create-issue-submit-row">
           <button
-            type="button"
-            onClick={() => void (hasPreset && !isPresetDirty ? handleForgetPreset() : handleSavePreset())}
-            disabled={!presetKey || submitting}
-            title={
-              !presetKey
-                ? 'No page URL found yet'
-                : hasPreset && !isPresetDirty
-                  ? `Forget preset for ${presetKey}`
-                  : hasPreset
-                    ? `Update preset for ${presetKey}`
-                    : `Save preset for ${presetKey}`
-            }
-            aria-label={
-              hasPreset && !isPresetDirty
-                ? 'Forget preset for this URL'
-                : hasPreset
-                  ? 'Update preset for this URL'
-                  : 'Save current settings as preset for this URL'
-            }
-            className={presetButtonClass}>
-            {hasPreset && !isPresetDirty ? (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M4.75 6.5L5.65512 19.3901C5.72868 20.4377 6.6 21.25 7.6502 21.25H16.3498C17.4 21.25 18.2713 20.4377 18.3449 19.3901L19.25 6.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M10 10.5V16.25"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M14 10.5V16.25"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M3.25 5.75H20.75"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M8.5246 5.58289C8.73079 3.84652 10.2081 2.5 12 2.5C13.7919 2.5 15.2692 3.84652 15.4754 5.58289"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : (
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M3.75 5.75C3.75 4.64543 4.64543 3.75 5.75 3.75H16.4216C16.952 3.75 17.4607 3.96071 17.8358 4.33579L19.6642 6.16421C20.0393 6.53929 20.25 7.04799 20.25 7.57843V18.25C20.25 19.3546 19.3546 20.25 18.25 20.25H5.75C4.64543 20.25 3.75 19.3546 3.75 18.25V5.75Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M7.75 19.25V13.75C7.75 13.1977 8.19772 12.75 8.75 12.75H15.25C15.8023 12.75 16.25 13.1977 16.25 13.75V19.25C16.25 19.8023 15.8023 20.25 15.25 20.25H8.75C8.19772 20.25 7.75 19.8023 7.75 19.25Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d="M7.75 3.75V7.25C7.75 7.80228 8.19772 8.25 8.75 8.25H15.25C15.8023 8.25 16.25 7.80228 16.25 7.25V3.75"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-          </button>
-
-          <button
             type="submit"
             disabled={isSubmitDisabled}
             className={`btn btn-primary btn-full create-issue-submit-btn ${isSubmitDisabled ? 'create-issue-submit-btn--disabled' : ''}`}>
@@ -1208,16 +1067,6 @@ export default function CreateIssueView({
             )}
           </button>
         </div>
-        {presetSaveState === 'saved' && (
-          <p className="create-issue-preset-feedback create-issue-preset-feedback--saved">
-            Preset saved for this page.
-          </p>
-        )}
-        {presetSaveState === 'forgotten' && (
-          <p className="create-issue-preset-feedback create-issue-preset-feedback--forgotten">
-            Preset removed for this page.
-          </p>
-        )}
       </form>
     </main>
   );

@@ -34,12 +34,9 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
       .sendMessage({ type: 'FETCH_ASSIGNEES', payload: { repo } })
       .then((response: { success: boolean; assignees?: Assignee[] }) => {
         if (response?.success && response.assignees) {
-          // Sort: token user first, then alphabetical
-          const sorted = [...response.assignees].sort((a, b) => {
-            if (a.login === tokenUser) return -1;
-            if (b.login === tokenUser) return 1;
-            return a.login.localeCompare(b.login);
-          });
+          const sorted = [...response.assignees].sort((a, b) =>
+            a.login.localeCompare(b.login, undefined, { sensitivity: 'base' }),
+          );
           setAssignees(sorted);
           setLoading(false);
           // Pre-select the token user if nothing selected yet
