@@ -16,10 +16,10 @@ export const SettingsCard = ({ title, status, statusLabel, headerRight, children
 
   return (
     <div
-      className={`w-full overflow-hidden border${className ? ` ${className}` : ''}`}
+      className={`w-full overflow-hidden${className ? ` ${className}` : ''}`}
       style={{
         background: 'var(--nope-bg-secondary)',
-        borderColor: 'var(--nope-border)',
+        border: '1px solid var(--nope-border)',
         borderRadius: 'var(--nope-card-radius)',
       }}>
       <div className="card-header" style={{ borderBottom: hasBody ? '1px solid var(--nope-border)' : 'none' }}>

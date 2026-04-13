@@ -138,6 +138,7 @@ export default function CreateIssueView({
   const [activeTabUrl, setActiveTabUrl] = useState('');
   const [presetSaveState, setPresetSaveState] = useState<'idle' | 'saved' | 'forgotten'>('idle');
   const [savedPreset, setSavedPreset] = useState<UrlPresetSettings | null>(null);
+  const presetAppliedRef = useRef(false);
   const githubSelected = !!githubConnected;
   const jiraSelected = !!jiraConnected;
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
@@ -196,8 +197,11 @@ export default function CreateIssueView({
       if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
     });
     chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
-      if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
-      if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
+      // Avoid overriding URL preset values when a preset has been applied.
+      if (!presetAppliedRef.current) {
+        if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
+        if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
+      }
       if (result.repoList && (result.repoList as string[]).length > 0) {
         setRepos(result.repoList as string[]);
       } else if (githubConnected) {
@@ -226,12 +230,16 @@ export default function CreateIssueView({
   // Load JIRA defaults on mount
   useEffect(() => {
     chrome.storage.local.get(['selectedJiraProject'], result => {
-      if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+      // Avoid overriding URL preset values when a preset has been applied.
+      if (!presetAppliedRef.current && result.selectedJiraProject) {
+        setSelectedJiraProject(result.selectedJiraProject as string);
+      }
     });
   }, []);
 
   useEffect(() => {
     if (!presetKey) {
+      presetAppliedRef.current = false;
       setSavedPreset(null);
       return;
     }
@@ -239,9 +247,11 @@ export default function CreateIssueView({
       const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlPresetSettings> | undefined) ?? {};
       const preset = allPresets[presetKey];
       if (!preset) {
+        presetAppliedRef.current = false;
         setSavedPreset(null);
         return;
       }
+      presetAppliedRef.current = true;
       setSavedPreset(preset);
 
       setSelectedRepo(preset.selectedRepo || '');
@@ -820,7 +830,7 @@ export default function CreateIssueView({
           e.preventDefault();
           void handleSubmit();
         }}>
-        <SettingsCard title="Issue summary">
+        <SettingsCard title="Issue details">
           <div className="card-section">
             {videoUploadStatus && (
               <div className={videoStatusClass}>
@@ -841,11 +851,11 @@ export default function CreateIssueView({
               </div>
             )}
             <label htmlFor="issue-description" className="create-issue-field-label">
-              Issue description
+              What happened?
             </label>
             <textarea
               id="issue-description"
-              placeholder="Describe the issue..."
+              placeholder="Describe what happened, what you expected, and how to reproduce it..."
               value={description}
               onChange={e => setDescription(e.target.value)}
               className="create-issue-description-input"
