@@ -17,7 +17,7 @@ const StatusDot = ({ status = 'green', size = 8, className }: StatusDotProps) =>
   return (
     <div
       className={`flex-none rounded-full${className ? ` ${className}` : ''}`}
-      style={{ width: size, height: size, backgroundColor: s.bg, boxShadow: s.shadow }}
+      style={{ width: size, height: size, backgroundColor: s.bg, boxShadow: s.shadow, borderRadius: '9999px' }}
     />
   );
 };

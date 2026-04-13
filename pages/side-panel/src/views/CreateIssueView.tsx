@@ -2,9 +2,8 @@ import AssigneeSelect from '../components/AssigneeSelect';
 import JiraEpicSelect from '../components/JiraEpicSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
-import PlatformTabs from '../components/PlatformTabs';
 import SearchableSelect from '../components/SearchableSelect';
-import { DotGridBackground } from '@extension/ui';
+import { DotGridBackground, SettingsCard } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
@@ -79,9 +78,6 @@ export default function CreateIssueView({
   const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
   const [branchesLoading, setBranchesLoading] = useState(false);
 
-  // Platform multi-select state (both can be active simultaneously)
-  const [githubSelected, setGithubSelected] = useState(!!githubConnected);
-  const [jiraSelected, setJiraSelected] = useState(!!jiraConnected);
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
@@ -90,6 +86,8 @@ export default function CreateIssueView({
   const [selectedJiraAssignee, setSelectedJiraAssignee] = useState('');
   const [jiraPriorities, setJiraPriorities] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedJiraPriority, setSelectedJiraPriority] = useState('');
+  const [githubUsername, setGithubUsername] = useState('');
+  const [jiraDomain, setJiraDomain] = useState('');
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
@@ -97,6 +95,8 @@ export default function CreateIssueView({
   const [successUrl, setSuccessUrl] = useState('');
   const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
   const [autoFixError, setAutoFixError] = useState<string | null>(null);
+  const githubSelected = !!githubConnected;
+  const jiraSelected = !!jiraConnected;
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -110,6 +110,12 @@ export default function CreateIssueView({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
+    chrome.storage.local.get('githubPatUser').then(result => {
+      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+    });
+    chrome.storage.local.get('jiraDomain').then(result => {
+      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+    });
     chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
       if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
       if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
@@ -525,6 +531,12 @@ export default function CreateIssueView({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
+  const openOptionsSection = useCallback((section: 'github' | 'jira') => {
+    void chrome.tabs.create({
+      url: chrome.runtime.getURL(`options/index.html?section=${section}`),
+    });
+  }, []);
+
   if (successUrl !== undefined && successUrl !== '') {
     return (
       <div
@@ -789,8 +801,6 @@ export default function CreateIssueView({
                 fontSize: 11,
                 fontWeight: 500,
                 color: 'var(--nope-text-tertiary)',
-                letterSpacing: '0.05em',
-                textTransform: 'uppercase',
                 marginBottom: 6,
                 display: 'block',
                 fontFamily: 'var(--nope-font-sans)',
@@ -904,262 +914,264 @@ export default function CreateIssueView({
           )}
         </div>
 
-        {(githubConnected || jiraConnected) && (
-          <PlatformTabs
-            githubSelected={githubSelected}
-            jiraSelected={jiraSelected}
-            onToggleGithub={() => {
-              if (githubSelected && !jiraSelected) return;
-              setGithubSelected(prev => !prev);
-            }}
-            onToggleJira={() => {
-              if (jiraSelected && !githubSelected) return;
-              setJiraSelected(prev => !prev);
-            }}
-            githubConnected={!!githubConnected}
-            jiraConnected={!!jiraConnected}
-          />
-        )}
-
-        {githubSelected && (
-          <div
-            style={{
-              background: 'var(--nope-bg-secondary)',
-              borderRadius: 'var(--nope-radius-2xl)',
-              border: '1px solid var(--nope-border)',
-              overflow: 'hidden',
-            }}>
-            <div
-              style={{
-                padding: '10px 16px',
-                borderBottom: '1px solid var(--nope-border)',
-                fontSize: 13,
-                fontWeight: 500,
-              }}>
-              GitHub
-            </div>
-            <div style={{ display: 'flex', gap: 8, padding: '12px 16px' }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <SearchableSelect
-                  label="Repository"
-                  value={selectedRepo}
-                  onChange={repo => {
-                    setSelectedRepo(repo);
-                    setSelectedBranch('');
-                    setBranches([]);
-                    chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-                  }}
-                  options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
-                  placeholder="Select repo..."
-                />
-              </div>
-              {selectedRepo && (branchesLoading || branches.length > 1) && (
-                <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
-                  <span
-                    style={{
-                      fontSize: 11,
-                      fontWeight: 500,
-                      color: 'var(--nope-text-tertiary)',
-                      letterSpacing: '0.05em',
-                      textTransform: 'uppercase',
-                      marginBottom: 6,
-                      display: 'block',
-                    }}>
-                    Branch
-                  </span>
-                  <select
-                    value={selectedBranch}
-                    disabled={branchesLoading}
-                    onChange={e => {
-                      const b = e.target.value;
-                      setSelectedBranch(b);
-                      chrome.storage.local.set({ selectedBranch: b });
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: 'var(--nope-input-bg)',
-                      border: '1px solid var(--nope-input-border)',
-                      borderRadius: 'var(--nope-radius-md)',
-                      padding: '8px 10px',
-                      color: 'var(--nope-text-primary)',
-                      fontSize: 13,
-                      outline: 'none',
-                    }}>
-                    {branches.map(b => (
-                      <option key={b.name} value={b.name}>
-                        {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {selectedRepo && (
-              <div
-                style={{ display: 'flex', gap: 10, padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
-                <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
-                <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
-              </div>
-            )}
-
-            {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 'var(--nope-space-md)',
-                  borderTop: '1px solid var(--nope-border)',
-                  padding: '12px 16px',
-                  cursor: 'pointer',
-                }}
-                role="switch"
-                aria-checked={autoFixChecked}
-                tabIndex={0}
-                onClick={() => setAutoFixChecked(v => !v)}
-                onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--nope-text-primary)' }}>
-                    Auto-fix with Claude Code
-                  </div>
-                  <div style={{ fontSize: 11, color: 'var(--nope-text-tertiary)', marginTop: 2, lineHeight: 1.4 }}>
-                    Claude Code will analyze this issue and open a PR with a fix
-                  </div>
-                </div>
-                <div
-                  style={{
-                    position: 'relative',
-                    width: 36,
-                    height: 20,
-                    borderRadius: 99,
-                    background: autoFixChecked ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
-                    transition: 'background 150ms var(--nope-ease-out-cubic)',
-                    flexShrink: 0,
-                  }}>
-                  <div
-                    style={{
-                      position: 'absolute',
-                      top: 2,
-                      left: autoFixChecked ? 18 : 2,
-                      width: 16,
-                      height: 16,
-                      borderRadius: '50%',
-                      background: '#ffffff',
-                      transition: 'left 150ms var(--nope-ease-out-cubic)',
-                      boxShadow: 'var(--nope-shadow-toggle)',
-                    }}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {jiraSelected && (
-          <div
-            style={{
-              background: 'var(--nope-bg-secondary)',
-              borderRadius: 'var(--nope-radius-2xl)',
-              border: '1px solid var(--nope-border)',
-              overflow: 'hidden',
-            }}>
-            <div
-              style={{
-                padding: '10px 16px',
-                borderBottom: '1px solid var(--nope-border)',
-                fontSize: 13,
-                fontWeight: 500,
-              }}>
-              Jira
-            </div>
-            <div style={{ display: 'flex', gap: 8, padding: '12px 16px', overflow: 'visible', position: 'relative' }}>
-              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-                <JiraProjectSelect
-                  selected={selectedJiraProject}
-                  onChange={key => {
-                    setSelectedJiraProject(key);
-                    setSelectedJiraEpic('');
-                    chrome.storage.local.set({ selectedJiraProject: key });
-                  }}
-                />
-              </div>
-              <div style={{ flex: '0 0 auto', minWidth: 100 }}>
-                <SearchableSelect
-                  label="Type"
-                  value={selectedIssueType}
-                  onChange={setSelectedIssueType}
-                  options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
-                  placeholder="Type"
-                />
-              </div>
-            </div>
-            {selectedJiraProject && (
-              <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
-                <JiraEpicSelect
-                  projectKey={selectedJiraProject}
-                  selected={selectedJiraEpic}
-                  onChange={setSelectedJiraEpic}
-                />
-              </div>
-            )}
-            {selectedJiraProject && (
-              <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)', display: 'flex', gap: 8 }}>
+        <SettingsCard
+          title="GitHub"
+          status={githubConnected ? 'green' : 'red'}
+          headerRight={
+            <span className="text-text-tertiary text-xs">
+              {githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Not connected'}
+            </span>
+          }>
+          {githubConnected ? (
+            <>
+              <div className="card-section" style={{ display: 'flex', gap: 8 }}>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <SearchableSelect
-                    label="Assignee"
-                    value={selectedJiraAssignee}
-                    onChange={setSelectedJiraAssignee}
-                    options={[
-                      { value: '', label: 'Unassigned' },
-                      ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
-                    ]}
-                    placeholder="Unassigned"
+                    label="Repository"
+                    value={selectedRepo}
+                    onChange={repo => {
+                      setSelectedRepo(repo);
+                      setSelectedBranch('');
+                      setBranches([]);
+                      chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
+                    }}
+                    options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
+                    placeholder="Select repo..."
+                  />
+                </div>
+                {selectedRepo && (branchesLoading || branches.length > 1) && (
+                  <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 500,
+                        color: 'var(--nope-text-tertiary)',
+                        marginBottom: 6,
+                        display: 'block',
+                      }}>
+                      Branch
+                    </span>
+                    <select
+                      value={selectedBranch}
+                      disabled={branchesLoading}
+                      onChange={e => {
+                        const b = e.target.value;
+                        setSelectedBranch(b);
+                        chrome.storage.local.set({ selectedBranch: b });
+                      }}
+                      style={{
+                        width: '100%',
+                        backgroundColor: 'var(--nope-input-bg)',
+                        border: '1px solid var(--nope-input-border)',
+                        borderRadius: 'var(--nope-radius-md)',
+                        padding: '8px 10px',
+                        color: 'var(--nope-text-primary)',
+                        fontSize: 13,
+                        outline: 'none',
+                      }}>
+                      {branches.map(b => (
+                        <option key={b.name} value={b.name}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              {selectedRepo && (
+                <div className="card-section card-section--divided" style={{ display: 'flex', gap: 10 }}>
+                  <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
+                  <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
+                </div>
+              )}
+
+              {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
+                <div
+                  className="card-section card-section--divided"
+                  style={{ display: 'flex', alignItems: 'center', gap: 'var(--nope-space-md)', cursor: 'pointer' }}
+                  role="switch"
+                  aria-checked={autoFixChecked}
+                  tabIndex={0}
+                  onClick={() => setAutoFixChecked(v => !v)}
+                  onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+                  <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: 13, fontWeight: 500, color: 'var(--nope-text-primary)' }}>
+                      Auto-fix with Claude Code
+                    </div>
+                    <div style={{ fontSize: 11, color: 'var(--nope-text-tertiary)', marginTop: 2, lineHeight: 1.4 }}>
+                      Claude Code will analyze this issue and open a PR with a fix
+                    </div>
+                  </div>
+                  <div
+                    style={{
+                      position: 'relative',
+                      width: 36,
+                      height: 20,
+                      borderRadius: 99,
+                      background: autoFixChecked ? 'var(--nope-accent)' : 'var(--nope-border-hover)',
+                      transition: 'background 150ms var(--nope-ease-out-cubic)',
+                      flexShrink: 0,
+                    }}>
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: 2,
+                        left: autoFixChecked ? 18 : 2,
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        background: '#ffffff',
+                        transition: 'left 150ms var(--nope-ease-out-cubic)',
+                        boxShadow: 'var(--nope-shadow-toggle)',
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="card-section">
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)', lineHeight: 1.5 }}>
+                Connect GitHub in Settings to create issues.
+              </p>
+              <button
+                onClick={() => openOptionsSection('github')}
+                style={{
+                  marginTop: 8,
+                  padding: '0',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--nope-accent)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}>
+                Open GitHub settings
+              </button>
+            </div>
+          )}
+        </SettingsCard>
+
+        <SettingsCard
+          title="Jira"
+          status={jiraConnected ? 'green' : 'red'}
+          headerRight={
+            <span className="text-text-tertiary text-xs">
+              {jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Not connected'}
+            </span>
+          }>
+          {jiraConnected ? (
+            <>
+              <div
+                className="card-section"
+                style={{ display: 'flex', gap: 8, overflow: 'visible', position: 'relative' }}>
+                <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
+                  <JiraProjectSelect
+                    selected={selectedJiraProject}
+                    onChange={key => {
+                      setSelectedJiraProject(key);
+                      setSelectedJiraEpic('');
+                      chrome.storage.local.set({ selectedJiraProject: key });
+                    }}
                   />
                 </div>
                 <div style={{ flex: '0 0 auto', minWidth: 100 }}>
                   <SearchableSelect
-                    label="Priority"
-                    value={selectedJiraPriority}
-                    onChange={setSelectedJiraPriority}
-                    options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
-                    placeholder="Default"
+                    label="Type"
+                    value={selectedIssueType}
+                    onChange={setSelectedIssueType}
+                    options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
+                    placeholder="Type"
                   />
                 </div>
               </div>
-            )}
-            <div style={{ padding: '12px 16px', borderTop: '1px solid var(--nope-border)' }}>
-              <span
+              {selectedJiraProject && (
+                <div className="card-section card-section--divided">
+                  <JiraEpicSelect
+                    projectKey={selectedJiraProject}
+                    selected={selectedJiraEpic}
+                    onChange={setSelectedJiraEpic}
+                  />
+                </div>
+              )}
+              {selectedJiraProject && (
+                <div className="card-section card-section--divided" style={{ display: 'flex', gap: 8 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <SearchableSelect
+                      label="Assignee"
+                      value={selectedJiraAssignee}
+                      onChange={setSelectedJiraAssignee}
+                      options={[
+                        { value: '', label: 'Unassigned' },
+                        ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                      ]}
+                      placeholder="Unassigned"
+                    />
+                  </div>
+                  <div style={{ flex: '0 0 auto', minWidth: 100 }}>
+                    <SearchableSelect
+                      label="Priority"
+                      value={selectedJiraPriority}
+                      onChange={setSelectedJiraPriority}
+                      options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
+                      placeholder="Default"
+                    />
+                  </div>
+                </div>
+              )}
+              <div className="card-section card-section--divided">
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'var(--nope-text-tertiary)',
+                    marginBottom: 6,
+                    display: 'block',
+                  }}>
+                  Jira title
+                </span>
+                <input
+                  type="text"
+                  placeholder="Issue title..."
+                  value={jiraTitle}
+                  onChange={e => setJiraTitle(e.target.value)}
+                  style={{
+                    width: '100%',
+                    background: 'var(--nope-input-bg)',
+                    border: '1px solid var(--nope-input-border)',
+                    borderRadius: 'var(--nope-radius-md)',
+                    padding: '12px 14px',
+                    color: 'var(--nope-text-primary)',
+                    fontSize: 14,
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <div className="card-section">
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--nope-text-tertiary)', lineHeight: 1.5 }}>
+                Connect Jira in Settings to create tickets.
+              </p>
+              <button
+                onClick={() => openOptionsSection('jira')}
                 style={{
-                  fontSize: 11,
-                  fontWeight: 500,
-                  color: 'var(--nope-text-tertiary)',
-                  letterSpacing: '0.05em',
-                  textTransform: 'uppercase',
-                  marginBottom: 6,
-                  display: 'block',
+                  marginTop: 8,
+                  padding: '0',
+                  border: 'none',
+                  background: 'transparent',
+                  color: 'var(--nope-accent)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
                 }}>
-                Jira title
-              </span>
-              <input
-                type="text"
-                placeholder="Issue title..."
-                value={jiraTitle}
-                onChange={e => setJiraTitle(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: 'var(--nope-input-bg)',
-                  border: '1px solid var(--nope-input-border)',
-                  borderRadius: 'var(--nope-radius-md)',
-                  padding: '12px 14px',
-                  color: 'var(--nope-text-primary)',
-                  fontSize: 14,
-                  outline: 'none',
-                  boxSizing: 'border-box',
-                }}
-              />
+                Open Jira settings
+              </button>
             </div>
-          </div>
-        )}
+          )}
+        </SettingsCard>
 
         {error && (
           <div
