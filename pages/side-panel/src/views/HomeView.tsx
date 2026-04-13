@@ -161,6 +161,7 @@ export default function HomeView({
   const [loading, setLoading] = useState(false);
   const [patConnected, setPatConnected] = useState(false);
   const [githubUsername, setGithubUsername] = useState('');
+  const [autoFixConfigured, setAutoFixConfigured] = useState(false);
 
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
@@ -198,18 +199,23 @@ export default function HomeView({
     chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
       setJiraConnected(!!response?.connected);
     });
-    chrome.storage.local.get(['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain'], result => {
-      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
-      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
-      if (result.selectedJiraProject) {
-        setSelectedJiraProject(result.selectedJiraProject as string);
-        const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
-        if (projects) {
-          const proj = projects.find(p => p.key === result.selectedJiraProject);
-          if (proj) setJiraProjectName(proj.name);
+    chrome.storage.local.get(
+      ['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain', 'autoFixSettings'],
+      result => {
+        if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+        if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+        const autoFix = result.autoFixSettings as { anthropicApiKey?: string } | undefined;
+        setAutoFixConfigured(!!autoFix?.anthropicApiKey);
+        if (result.selectedJiraProject) {
+          setSelectedJiraProject(result.selectedJiraProject as string);
+          const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
+          if (projects) {
+            const proj = projects.find(p => p.key === result.selectedJiraProject);
+            if (proj) setJiraProjectName(proj.name);
+          }
         }
-      }
-    });
+      },
+    );
   }, []);
 
   // Listen for tool switch messages from content-UI
@@ -934,6 +940,59 @@ export default function HomeView({
                     : jiraDomain
                   : selectedJiraProject || 'Connected'
                 : 'Not connected'}
+            </span>
+            <Icon
+              name="chevron-down"
+              size="xs"
+              style={{ transform: 'rotate(-90deg)', flexShrink: 0, color: 'var(--nope-text-tertiary)' }}
+            />
+          </button>
+
+          {/* Auto-fix row */}
+          <button
+            onClick={() => onOpenSettings?.('autofix')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 'var(--nope-space-md)',
+              padding: 'var(--nope-card-padding)',
+              width: '100%',
+              background: 'transparent',
+              border: 'none',
+              borderTop: '1px solid var(--nope-border)',
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'background 150ms var(--nope-ease-out-cubic)',
+            }}
+            onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.background = 'var(--nope-bg-tertiary)')}
+            onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.background = 'transparent')}>
+            <div
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                flexShrink: 0,
+                backgroundColor: autoFixConfigured ? 'var(--nope-dot-green-bg)' : 'var(--nope-dot-red-bg)',
+                boxShadow: autoFixConfigured ? 'var(--nope-dot-green-shadow)' : 'var(--nope-dot-red-shadow)',
+              }}
+            />
+            <span
+              style={{
+                fontSize: 13,
+                fontWeight: 500,
+                color: 'var(--nope-text-primary)',
+                fontFamily: 'var(--font-body)',
+              }}>
+              Auto-fix
+            </span>
+            <span
+              style={{
+                marginLeft: 'auto',
+                fontSize: 12,
+                color: autoFixConfigured ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
+                fontFamily: 'var(--font-body)',
+              }}>
+              {autoFixConfigured ? 'Configured' : 'Not configured'}
             </span>
             <Icon
               name="chevron-down"
