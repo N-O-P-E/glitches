@@ -239,9 +239,8 @@ export default function HomeView({
     };
   }, [recording]);
 
-  // Fetch issues when repo changes or on mount
+  // Fetch issues for the current page
   const fetchIssues = useCallback(async () => {
-    if (!selectedRepo) return;
     setLoading(true);
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -258,7 +257,7 @@ export default function HomeView({
     } finally {
       setLoading(false);
     }
-  }, [selectedRepo]);
+  }, []);
 
   useEffect(() => {
     void fetchIssues();
