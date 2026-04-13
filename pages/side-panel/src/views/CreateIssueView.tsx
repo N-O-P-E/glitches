@@ -4,6 +4,7 @@ import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
 import PlatformTabs from '../components/PlatformTabs';
 import SearchableSelect from '../components/SearchableSelect';
+import { ToggleField, DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
@@ -673,45 +674,58 @@ export default function CreateIssueView({
   }
 
   return (
-    <div
-      style={{
-        flex: 1,
-        background: colors.bgPrimary,
-        color: colors.textPrimary,
-        boxSizing: 'border-box',
-        minHeight: '100%',
-      }}>
+    <div className="bg-bg relative min-h-screen font-sans">
+      <DotGridBackground />
+
       {/* Header */}
-      <div style={{ padding: '28px 20px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
+      <div
+        className="relative z-[1]"
+        style={{ padding: '20px 20px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
         <button
           onClick={onBack}
+          className="icon-btn"
           style={{
-            background: 'none',
-            border: 'none',
-            color: colors.textPrimary,
+            width: 32,
+            height: 32,
+            borderRadius: 10,
+            border: '1px solid var(--nope-border)',
+            background: 'var(--nope-bg-secondary)',
             cursor: 'pointer',
-            fontSize: 20,
-            padding: '0 4px',
-            lineHeight: 1,
+            color: 'var(--nope-text-tertiary)',
             display: 'flex',
             alignItems: 'center',
-            transition: 'all 0.15s',
+            justifyContent: 'center',
+            flexShrink: 0,
+            padding: 0,
+            transition: 'all 150ms var(--nope-ease-out-cubic)',
           }}
           aria-label="Back">
-          &#8592;
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path
+              d="M19.25 12H4.75M11 5.75L4.75 12L11 18.25"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </button>
         <h1
           style={{
-            fontSize: 26,
             margin: 0,
-            color: colors.textPrimary,
-            lineHeight: 1.2,
+            fontSize: 20,
+            fontWeight: 600,
+            letterSpacing: '-0.03em',
+            lineHeight: 1.25,
+            color: 'var(--nope-text-primary)',
           }}>
           Create Issue
         </h1>
       </div>
 
-      <div style={{ padding: '12px 20px 20px' }}>
+      <div
+        className="relative z-[1]"
+        style={{ padding: '16px 20px 80px', display: 'flex', flexDirection: 'column', gap: 'var(--nope-space-lg)' }}>
         {/* Platform tabs */}
         {(githubConnected || jiraConnected) && (
           <div style={{ marginBottom: 14 }}>
@@ -884,7 +898,17 @@ export default function CreateIssueView({
             {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
             {selectedRepo && (branchesLoading || branches.length > 1) && (
               <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 500,
+                    color: 'var(--nope-text-tertiary)',
+                    letterSpacing: '0.05em',
+                    textTransform: 'uppercase' as const,
+                    marginBottom: 6,
+                    display: 'block',
+                    fontFamily: 'var(--nope-font-sans)',
+                  }}>
                   Branch
                 </span>
                 <div style={{ position: 'relative' }}>
@@ -898,11 +922,11 @@ export default function CreateIssueView({
                     }}
                     style={{
                       width: '100%',
-                      backgroundColor: branchesLoading ? 'transparent' : 'var(--bg-input)',
-                      border: `1px solid var(--border-default)`,
-                      borderRadius: 8,
+                      backgroundColor: branchesLoading ? 'transparent' : 'var(--nope-input-bg)',
+                      border: '1px solid var(--nope-input-border)',
+                      borderRadius: 'var(--nope-radius-md)',
                       padding: '8px 10px',
-                      color: branchesLoading ? 'transparent' : 'var(--text-primary)',
+                      color: branchesLoading ? 'transparent' : 'var(--nope-text-primary)',
                       fontSize: 13,
                       outline: 'none',
                       cursor: branchesLoading ? 'default' : 'pointer',
@@ -1051,7 +1075,17 @@ export default function CreateIssueView({
         {/* JIRA Title */}
         {jiraSelected && (
           <>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 500,
+                color: 'var(--nope-text-tertiary)',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase' as const,
+                marginBottom: 6,
+                display: 'block',
+                fontFamily: 'var(--nope-font-sans)',
+              }}>
               Title
             </span>
             <input
@@ -1061,11 +1095,11 @@ export default function CreateIssueView({
               onChange={e => setJiraTitle(e.target.value)}
               style={{
                 width: '100%',
-                background: colors.inputBg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 8,
+                background: 'var(--nope-input-bg)',
+                border: '1px solid var(--nope-input-border)',
+                borderRadius: 'var(--nope-radius-md)',
                 padding: '12px 14px',
-                color: colors.textPrimary,
+                color: 'var(--nope-text-primary)',
                 fontSize: 14,
                 outline: 'none',
                 boxSizing: 'border-box',
@@ -1077,7 +1111,17 @@ export default function CreateIssueView({
         )}
 
         {/* Description */}
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
+        <span
+          style={{
+            fontSize: 11,
+            fontWeight: 500,
+            color: 'var(--nope-text-tertiary)',
+            letterSpacing: '0.05em',
+            textTransform: 'uppercase' as const,
+            marginBottom: 6,
+            display: 'block',
+            fontFamily: 'var(--nope-font-sans)',
+          }}>
           Description
         </span>
         <textarea
@@ -1087,11 +1131,11 @@ export default function CreateIssueView({
           style={{
             width: '100%',
             minHeight: 100,
-            background: colors.inputBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
+            background: 'var(--nope-input-bg)',
+            border: '1px solid var(--nope-input-border)',
+            borderRadius: 'var(--nope-radius-md)',
             padding: '12px 14px',
-            color: colors.textPrimary,
+            color: 'var(--nope-text-primary)',
             fontSize: 14,
             outline: 'none',
             resize: 'vertical',
@@ -1150,36 +1194,60 @@ export default function CreateIssueView({
           <>
             <span
               style={{
-                fontSize: 12,
-                color: 'var(--text-secondary)',
+                fontSize: 11,
+                fontWeight: 500,
+                color: 'var(--nope-text-tertiary)',
+                letterSpacing: '0.05em',
+                textTransform: 'uppercase' as const,
                 marginTop: 14,
                 marginBottom: 6,
                 display: 'block',
+                fontFamily: 'var(--nope-font-sans)',
               }}>
               Environment
             </span>
             <div
               style={{
                 padding: '10px 12px',
-                background: 'var(--bg-input)',
-                border: `1px solid ${colors.border}`,
-                borderRadius: 8,
+                background: 'var(--nope-input-bg)',
+                border: '1px solid var(--nope-input-border)',
+                borderRadius: 'var(--nope-radius-md)',
                 fontSize: 11,
                 color: colors.textSecondary,
                 lineHeight: 1.7,
               }}>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                <span
+                  style={{
+                    background: 'var(--nope-border)',
+                    padding: '2px 6px',
+                    borderRadius: 'var(--nope-radius-sm)',
+                  }}>
                   {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
                 </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                <span
+                  style={{
+                    background: 'var(--nope-border)',
+                    padding: '2px 6px',
+                    borderRadius: 'var(--nope-radius-sm)',
+                  }}>
                   {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
                 </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                <span
+                  style={{
+                    background: 'var(--nope-border)',
+                    padding: '2px 6px',
+                    borderRadius: 'var(--nope-radius-sm)',
+                  }}>
                   {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
                   {liveBrowserMetadata.device.pixelRatio}x
                 </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                <span
+                  style={{
+                    background: 'var(--nope-border)',
+                    padding: '2px 6px',
+                    borderRadius: 'var(--nope-radius-sm)',
+                  }}>
                   {liveBrowserMetadata.device.colorScheme}
                 </span>
               </div>
@@ -1195,29 +1263,29 @@ export default function CreateIssueView({
                   }}>
                   <span
                     style={{
-                      background: 'var(--accent-10)',
-                      color: 'var(--accent-link)',
+                      background: 'var(--nope-accent-10)',
+                      color: 'var(--nope-accent)',
                       padding: '2px 6px',
-                      borderRadius: 4,
+                      borderRadius: 'var(--nope-radius-sm)',
                     }}>
                     {liveBrowserMetadata.shopify.storeName}
                   </span>
                   <span
                     style={{
-                      background: 'var(--accent-10)',
-                      color: 'var(--accent-link)',
+                      background: 'var(--nope-accent-10)',
+                      color: 'var(--nope-accent)',
                       padding: '2px 6px',
-                      borderRadius: 4,
+                      borderRadius: 'var(--nope-radius-sm)',
                     }}>
                     {liveBrowserMetadata.shopify.environment}
                   </span>
                   {liveBrowserMetadata.shopify.template && (
                     <span
                       style={{
-                        background: 'var(--accent-10)',
-                        color: 'var(--accent-link)',
+                        background: 'var(--nope-accent-10)',
+                        color: 'var(--nope-accent)',
                         padding: '2px 6px',
-                        borderRadius: 4,
+                        borderRadius: 'var(--nope-radius-sm)',
                       }}>
                       {liveBrowserMetadata.shopify.template}
                     </span>
@@ -1225,16 +1293,21 @@ export default function CreateIssueView({
                   {liveBrowserMetadata.shopify.themeName && (
                     <span
                       style={{
-                        background: 'var(--accent-10)',
-                        color: 'var(--accent-link)',
+                        background: 'var(--nope-accent-10)',
+                        color: 'var(--nope-accent)',
                         padding: '2px 6px',
-                        borderRadius: 4,
+                        borderRadius: 'var(--nope-radius-sm)',
                       }}>
                       {liveBrowserMetadata.shopify.themeName}
                     </span>
                   )}
                   {liveBrowserMetadata.shopify.themeId && (
-                    <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
+                    <span
+                      style={{
+                        background: 'var(--nope-border)',
+                        padding: '2px 6px',
+                        borderRadius: 'var(--nope-radius-sm)',
+                      }}>
                       Theme #{liveBrowserMetadata.shopify.themeId}
                     </span>
                   )}
@@ -1271,16 +1344,19 @@ export default function CreateIssueView({
               style={{
                 width: '100%',
                 marginTop: 16,
-                background: isDisabled ? 'var(--accent-gradient-disabled)' : 'var(--accent-gradient)',
+                background: isDisabled ? 'var(--nope-accent-25)' : 'var(--nope-accent)',
                 border: 'none',
-                borderRadius: 10,
-                padding: '13px',
-                color: 'var(--text-on-accent)',
-                fontSize: 15,
-                fontWeight: 500,
+                borderRadius: 'var(--nope-radius-lg)',
+                padding: '14px',
+                color: '#ffffff',
+                fontSize: 14,
+                fontWeight: 600,
+                letterSpacing: '-0.01em',
                 cursor: isDisabled ? 'not-allowed' : 'pointer',
                 textAlign: 'center' as const,
-                transition: 'all 0.15s',
+                fontFamily: 'var(--nope-font-sans)',
+                transition: 'opacity 150ms var(--nope-ease-out-cubic)',
+                opacity: isDisabled ? 0.4 : 1,
               }}>
               {submitting ? (
                 'Submitting...'
@@ -1307,57 +1383,12 @@ export default function CreateIssueView({
 
         {/* Auto-fix toggle — GitHub only, only show when repo has both secret AND workflow set up */}
         {githubSelected && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: 12,
-              cursor: 'pointer',
-              padding: '0 2px',
-              transition: 'opacity 0.15s',
-            }}>
-            <span
-              style={{
-                fontSize: 13,
-                color: autoFixChecked ? colors.textPrimary : colors.textSecondary,
-                transition: 'color 0.15s',
-              }}>
-              Auto-fix with Claude Code
-            </span>
-            {/* Toggle switch */}
-            <div
-              style={{
-                position: 'relative',
-                width: 36,
-                height: 20,
-                borderRadius: 10,
-                background: autoFixChecked ? 'var(--accent-hover)' : 'var(--border-default)',
-                transition: 'background 0.2s',
-                flexShrink: 0,
-              }}>
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 2,
-                  left: autoFixChecked ? 18 : 2,
-                  width: 16,
-                  height: 16,
-                  borderRadius: '50%',
-                  background: 'var(--text-on-accent)',
-                  transition: 'left 0.2s ease',
-                  boxShadow: '0 1px 3px var(--shadow-dropdown)',
-                }}
-              />
-            </div>
-            <input
-              type="checkbox"
-              checked={autoFixChecked}
-              onChange={e => setAutoFixChecked(e.target.checked)}
-              aria-label="Auto-fix with Claude Code"
-              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }}
-            />
-          </label>
+          <ToggleField
+            label="Auto-fix with Claude Code"
+            subtitle="Claude Code will analyze this issue and open a PR with a fix"
+            checked={autoFixChecked}
+            onChange={setAutoFixChecked}
+          />
         )}
       </div>
     </div>
