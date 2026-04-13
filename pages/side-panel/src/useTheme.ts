@@ -19,9 +19,15 @@ const DEFAULT_THEME: ThemeInfo = { id: 'default', label: 'Studio N.O.P.E.' };
 const STORAGE_KEY = 'extensionTheme';
 const UNLOCKED_KEY = 'unlockedThemes';
 
-const applyTheme = (theme: ThemeId) => {
+/** Apply a brand theme. When brand is 'default', respects the light/dark base setting. */
+const applyTheme = (theme: ThemeId, baseTheme?: string) => {
   if (theme === 'default') {
-    document.documentElement.removeAttribute('data-theme');
+    // Preserve light mode if set — don't blindly remove data-theme
+    if (baseTheme === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
   } else {
     document.documentElement.setAttribute('data-theme', theme);
   }
@@ -34,8 +40,9 @@ const useTheme = () => {
   const [unlockedThemes, setUnlockedThemes] = useState<ThemeInfo[]>([]);
 
   useEffect(() => {
-    chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY], result => {
+    chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
       const saved = result[STORAGE_KEY] as ThemeId | undefined;
+      const base = result['theme'] as string | undefined;
       const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
       setUnlockedThemes(unlocked);
       if (saved) {
@@ -43,13 +50,16 @@ const useTheme = () => {
         const isUnlocked = saved === 'default' || unlocked.some(t => t.id === saved);
         if (isUnlocked) {
           setTheme(saved);
-          applyTheme(saved);
+          applyTheme(saved, base);
         } else {
           // Theme was removed, reset to default
           setTheme('default');
-          applyTheme('default');
+          applyTheme('default', base);
           chrome.storage.local.set({ [STORAGE_KEY]: 'default' });
         }
+      } else {
+        // No brand theme saved — apply base light/dark
+        applyTheme('default', base);
       }
     });
   }, []);

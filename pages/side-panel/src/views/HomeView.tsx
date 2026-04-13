@@ -972,8 +972,8 @@ export default function HomeView({
                 height: 8,
                 borderRadius: '50%',
                 flexShrink: 0,
-                backgroundColor: autoFixConfigured ? 'var(--nope-dot-green-bg)' : 'var(--nope-dot-red-bg)',
-                boxShadow: autoFixConfigured ? 'var(--nope-dot-green-shadow)' : 'var(--nope-dot-red-shadow)',
+                backgroundColor: autoFixConfigured ? 'var(--nope-dot-orange-bg)' : 'var(--nope-dot-red-bg)',
+                boxShadow: autoFixConfigured ? 'var(--nope-dot-orange-shadow)' : 'var(--nope-dot-red-shadow)',
               }}
             />
             <span
@@ -983,7 +983,7 @@ export default function HomeView({
                 color: 'var(--nope-text-primary)',
                 fontFamily: 'var(--font-body)',
               }}>
-              Auto-fix
+              Claude Code
             </span>
             <span
               style={{
@@ -992,7 +992,7 @@ export default function HomeView({
                 color: autoFixConfigured ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
                 fontFamily: 'var(--font-body)',
               }}>
-              {autoFixConfigured ? 'Configured' : 'Not configured'}
+              {autoFixConfigured ? 'API key set' : 'Not configured'}
             </span>
             <Icon
               name="chevron-down"
