@@ -80,16 +80,22 @@ const useTheme = () => {
   return { theme, changeTheme, availableThemes, unlockedThemes, tryActivateCode };
 };
 
-/** Apply saved theme on load (call once at app startup) */
+/** Apply saved theme on load (call once at app startup).
+ *  Reads both extensionTheme (brand) and theme (light/dark) — same logic as options page. */
 const initTheme = () => {
-  chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY], result => {
+  chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
     const saved = result[STORAGE_KEY] as ThemeId | undefined;
+    const base = result['theme'] as string | undefined;
     const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
     if (saved && saved !== 'default') {
       const isUnlocked = unlocked.some(t => t.id === saved);
       if (isUnlocked) {
         document.documentElement.setAttribute('data-theme', saved);
+        return;
       }
+    }
+    if (base === 'light') {
+      document.documentElement.setAttribute('data-theme', 'light');
     }
   });
 };

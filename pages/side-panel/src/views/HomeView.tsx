@@ -160,11 +160,13 @@ export default function HomeView({
   const [issues, setIssues] = useState<PageIssue[]>([]);
   const [loading, setLoading] = useState(false);
   const [patConnected, setPatConnected] = useState(false);
+  const [githubUsername, setGithubUsername] = useState('');
 
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [jiraProjectName, setJiraProjectName] = useState('');
+  const [jiraDomain, setJiraDomain] = useState('');
 
   // Recording state
   const [recording, setRecording] = useState(false);
@@ -196,10 +198,11 @@ export default function HomeView({
     chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
       setJiraConnected(!!response?.connected);
     });
-    chrome.storage.local.get(['selectedJiraProject', 'jiraProjectList'], result => {
+    chrome.storage.local.get(['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain'], result => {
+      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
       if (result.selectedJiraProject) {
         setSelectedJiraProject(result.selectedJiraProject as string);
-        // Find project name from cached list
         const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
         if (projects) {
           const proj = projects.find(p => p.key === result.selectedJiraProject);
@@ -858,10 +861,10 @@ export default function HomeView({
               style={{
                 marginLeft: 'auto',
                 fontSize: 12,
-                color: patConnected ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
+                color: patConnected ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
                 fontFamily: 'var(--font-body)',
               }}>
-              {patConnected ? 'Connected' : 'Not connected'}
+              {patConnected ? (githubUsername ? `@${githubUsername} · repo scope` : 'Connected') : 'Not connected'}
             </span>
             <Icon
               name="chevron-down"
@@ -921,13 +924,15 @@ export default function HomeView({
               style={{
                 marginLeft: 'auto',
                 fontSize: 12,
-                color: jiraConnected && selectedJiraProject ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
+                color: jiraConnected ? 'var(--nope-text-secondary)' : 'var(--nope-text-tertiary)',
                 fontFamily: 'var(--font-body)',
               }}>
               {jiraConnected
-                ? jiraProjectName
-                  ? `${jiraProjectName} (${selectedJiraProject})`
-                  : selectedJiraProject || 'No project'
+                ? jiraDomain
+                  ? jiraProjectName
+                    ? `${jiraProjectName} · ${jiraDomain}`
+                    : jiraDomain
+                  : selectedJiraProject || 'Connected'
                 : 'Not connected'}
             </span>
             <Icon

@@ -49,6 +49,21 @@ export default function SidePanel() {
       if ('githubPat' in changes || 'jiraToken' in changes) {
         recheckConnections();
       }
+      // Re-apply theme when options page changes light/dark or brand theme
+      if ('theme' in changes || 'extensionTheme' in changes || 'unlockedThemes' in changes) {
+        chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
+          const brand = result.extensionTheme as string | undefined;
+          const base = result.theme as string | undefined;
+          const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
+          if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
+            document.documentElement.setAttribute('data-theme', brand);
+          } else if (base === 'light') {
+            document.documentElement.setAttribute('data-theme', 'light');
+          } else {
+            document.documentElement.removeAttribute('data-theme');
+          }
+        });
+      }
     };
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
