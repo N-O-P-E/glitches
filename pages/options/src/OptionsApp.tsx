@@ -2,6 +2,7 @@ import { AboutCard } from './cards/AboutCard';
 import { AutoFixCard } from './cards/AutoFixCard';
 import { GitHubCard } from './cards/GitHubCard';
 import { JiraCard } from './cards/JiraCard';
+import { ProductiveCard } from './cards/ProductiveCard';
 import { ThemeCard } from './cards/ThemeCard';
 import { WorkspaceCard } from './cards/WorkspaceCard';
 import { DotGridBackground } from './components/DotGridBackground';
@@ -10,6 +11,7 @@ import { useRef, useEffect } from 'react';
 export default function OptionsApp() {
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
+  const productiveRef = useRef<HTMLElement>(null);
   const appearanceRef = useRef<HTMLElement>(null);
   const autofixRef = useRef<HTMLElement>(null);
   const aboutRef = useRef<HTMLElement>(null);
@@ -23,6 +25,7 @@ export default function OptionsApp() {
       token: githubRef,
       repos: autofixRef,
       jira: jiraRef,
+      productive: productiveRef,
       theme: appearanceRef,
       appearance: appearanceRef,
       autofix: autofixRef,
@@ -67,6 +70,7 @@ export default function OptionsApp() {
         <div className="fade-slide-in grid grid-cols-3 items-start gap-[var(--nope-space-xl)]">
           <GitHubCard ref={githubRef} />
           <JiraCard ref={jiraRef} />
+          <ProductiveCard ref={productiveRef} />
           <ThemeCard ref={appearanceRef} />
           <AutoFixCard ref={autofixRef} className="col-span-2" style={{ gridColumn: 'span 2' }} />
           <WorkspaceCard />
