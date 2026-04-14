@@ -558,7 +558,7 @@ export default function HomeView({
             className="home-settings-btn icon-btn"
             onClick={onCycleBaseTheme}
             title={`Theme: ${baseTheme} (click to cycle)`}
-            style={{ marginRight: 4 }}>
+            style={{ marginRight: 4, color: 'var(--nope-accent)' }}>
             {baseTheme === 'dark' ? (
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
                 <path
