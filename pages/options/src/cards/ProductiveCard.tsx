@@ -81,12 +81,14 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
             label="Organization ID"
             htmlFor="productive-org-id"
             subtitle={
-              <>
-                Found in your URL:{' '}
-                <code>
-                  app.productive.io/<strong>{orgId || '12345'}</strong>/…
-                </code>
-              </>
+              !connected ? (
+                <>
+                  Found in your URL:{' '}
+                  <code>
+                    app.productive.io/<strong>12345</strong>/…
+                  </code>
+                </>
+              ) : undefined
             }>
             <input
               id="productive-org-id"
@@ -106,7 +108,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
 
         {/* API Token */}
         <div className="card-section">
-          <FormField label="API Token" htmlFor="productive-api-token">
+          <FormField label="Personal access token" htmlFor="productive-api-token">
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <input
                 id="productive-api-token"
@@ -223,67 +225,69 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
           </FormField>
         </div>
 
-        {/* Need help? — all instructions at the bottom */}
-        <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(v => !v)}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <div>
-              <p
-                className="text-text-tertiary"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  marginBottom: 6,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                }}>
-                Finding your Organization ID
-              </p>
-              <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
-                <li>
-                  Log in at <code>app.productive.io</code>
-                </li>
-                <li>
-                  The number in the URL is your Org ID — e.g.{' '}
-                  <code>
-                    app.productive.io/<strong>12345</strong>/…
-                  </code>
-                </li>
-              </ol>
+        {/* Need help? — only shown when not yet connected */}
+        {!connected && (
+          <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(v => !v)}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <div>
+                <p
+                  className="text-text-tertiary"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    marginBottom: 6,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                  }}>
+                  Finding your Organization ID
+                </p>
+                <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
+                  <li>
+                    Log in at <code>app.productive.io</code>
+                  </li>
+                  <li>
+                    The number in the URL is your Org ID — e.g.{' '}
+                    <code>
+                      app.productive.io/<strong>12345</strong>/…
+                    </code>
+                  </li>
+                </ol>
+              </div>
+              <div>
+                <p
+                  className="text-text-tertiary"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 600,
+                    marginBottom: 6,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                  }}>
+                  Generating an API token
+                </p>
+                <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
+                  <li>
+                    Go to{' '}
+                    <a
+                      href="https://app.productive.io/profile/api-integrations"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-text-primary underline underline-offset-2">
+                      app.productive.io/profile/api-integrations
+                    </a>
+                  </li>
+                  <li>
+                    Click <strong>Generate API token</strong>
+                  </li>
+                  <li>
+                    Give it a label like <code>Visual Issue Reporter</code>
+                  </li>
+                  <li>Copy the token and paste it above</li>
+                </ol>
+              </div>
             </div>
-            <div>
-              <p
-                className="text-text-tertiary"
-                style={{
-                  fontSize: 11,
-                  fontWeight: 600,
-                  marginBottom: 6,
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                }}>
-                Generating an API token
-              </p>
-              <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
-                <li>
-                  Go to{' '}
-                  <a
-                    href="https://app.productive.io/profile/api-integrations"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-text-primary underline underline-offset-2">
-                    app.productive.io/profile/api-integrations
-                  </a>
-                </li>
-                <li>
-                  Click <strong>Generate API token</strong>
-                </li>
-                <li>
-                  Give it a label like <code>Visual Issue Reporter</code>
-                </li>
-                <li>Copy the token and paste it above</li>
-              </ol>
-            </div>
-          </div>
-        </AccordionRow>
+          </AccordionRow>
+        )}
       </SettingsCard>
     </section>
   );
