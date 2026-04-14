@@ -110,7 +110,11 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                 placeholder="your-api-token"
                 disabled={connected && !editing}
                 className="input"
-                style={{ flex: 1, ...(error ? { borderColor: 'var(--nope-input-border-error)' } : undefined) }}
+                style={{
+                  flex: 1,
+                  ...(connected && !editing ? { opacity: 1 } : undefined),
+                  ...(error ? { borderColor: 'var(--nope-input-border-error)' } : undefined),
+                }}
               />
               {connected && !editing ? (
                 <>
@@ -205,11 +209,6 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
               )}
             </div>
             {error && <p style={{ fontSize: 11, color: 'var(--nope-accent-red)', margin: '6px 0 0' }}>{error}</p>}
-            {connected && !editing && displayName && (
-              <p className="text-text-tertiary" style={{ fontSize: 11, marginTop: 6 }}>
-                Connected as <strong style={{ color: 'var(--nope-text-secondary)' }}>{displayName}</strong>
-              </p>
-            )}
           </FormField>
         </div>
 
