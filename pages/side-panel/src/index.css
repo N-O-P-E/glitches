@@ -688,22 +688,6 @@ a {
   position: relative;
 }
 
-/* Accordion collapse wrapper.
-   max-height reliably collapses the full box including padding.
-   The grid 0fr trick fails when the child has vertical padding. */
-.connector-fields-wrap {
-  overflow: hidden;
-  max-height: 800px;
-  opacity: 1;
-  transition: max-height 280ms var(--nope-ease-out-cubic), opacity 180ms var(--nope-ease-out-cubic);
-}
-
-.connector-fields-wrap--collapsed {
-  max-height: 0 !important;
-  opacity: 0;
-  pointer-events: none;
-}
-
 /* Connector fields group */
 .connector-fields-group {
   padding: var(--nope-card-padding);

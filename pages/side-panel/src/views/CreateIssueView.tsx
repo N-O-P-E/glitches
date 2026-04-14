@@ -1,4 +1,5 @@
 import AssigneeSelect from '../components/AssigneeSelect';
+import ConnectorFieldsWrap from '../components/ConnectorFieldsWrap';
 import ConnectorRow from '../components/ConnectorRow';
 import JiraEpicSelect from '../components/JiraEpicSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
@@ -1023,7 +1024,7 @@ export default function CreateIssueView({
             chevronDirection="right"
             showChevron={!githubConnected}
             interactive={!githubConnected}
-            borderBottom={githubConnected}
+            borderBottom={githubConnected && (!multipleConnected || (githubEnabled ?? true))}
             status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup'}
             onClick={() => {
               if (!githubConnected) openOptionsSection('github');
@@ -1040,14 +1041,9 @@ export default function CreateIssueView({
           />
 
           {githubConnected && connectorPresetReady && (
-            <div
-              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
-              className={[
-                'connector-fields-wrap',
-                !githubEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}>
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (githubEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
               <div className="connector-fields-group">
                 {/* Repository + Branch */}
                 <div className="create-issue-row create-issue-row--two-col">
@@ -1142,7 +1138,7 @@ export default function CreateIssueView({
                     </p>
                   ))}
               </div>
-            </div>
+            </ConnectorFieldsWrap>
           )}
 
           {/* Jira row */}
@@ -1154,7 +1150,7 @@ export default function CreateIssueView({
             showChevron={!jiraConnected}
             interactive={!jiraConnected}
             borderTop
-            borderBottom={jiraConnected}
+            borderBottom={jiraConnected && (!multipleConnected || (jiraEnabled ?? true))}
             status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup'}
             onClick={() => {
               if (!jiraConnected) openOptionsSection('jira');
@@ -1171,14 +1167,9 @@ export default function CreateIssueView({
           />
 
           {jiraConnected && connectorPresetReady ? (
-            <div
-              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
-              className={[
-                'connector-fields-wrap',
-                !jiraEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}>
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (jiraEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
               <div className="connector-fields-group">
                 {/* Project + Type */}
                 <div className="create-issue-row create-issue-row--jira-top">
@@ -1251,7 +1242,7 @@ export default function CreateIssueView({
                   />
                 )}
               </div>
-            </div>
+            </ConnectorFieldsWrap>
           ) : null}
 
           {/* Productive row */}
@@ -1263,7 +1254,7 @@ export default function CreateIssueView({
             showChevron={!productiveConnected}
             interactive={!productiveConnected}
             borderTop
-            borderBottom={productiveConnected}
+            borderBottom={productiveConnected && (!multipleConnected || (productiveEnabled ?? true))}
             status={productiveConnected ? productiveDisplayName || 'Connected' : 'Setup'}
             onClick={() => {
               if (!productiveConnected) openOptionsSection('productive');
@@ -1280,14 +1271,9 @@ export default function CreateIssueView({
           />
 
           {productiveConnected && connectorPresetReady ? (
-            <div
-              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
-              className={[
-                'connector-fields-wrap',
-                !productiveEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}>
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (productiveEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
               <div className="connector-fields-group">
                 {/* Project + Task List */}
                 <div className="create-issue-row create-issue-row--two-col">
@@ -1328,7 +1314,7 @@ export default function CreateIssueView({
                   />
                 )}
               </div>
-            </div>
+            </ConnectorFieldsWrap>
           ) : null}
         </div>
 
