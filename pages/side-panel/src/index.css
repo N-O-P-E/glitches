@@ -849,6 +849,10 @@ a {
 
 .create-issue-submit-btn--disabled {
   box-shadow: none;
+  background: var(--nope-bg-tertiary) !important;
+  color: var(--nope-text-tertiary) !important;
+  opacity: 1 !important;
+  cursor: not-allowed;
 }
 
 .create-issue-submit-btn-content {
