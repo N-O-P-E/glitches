@@ -688,28 +688,28 @@ a {
   position: relative;
 }
 
-/* Accordion collapse wrapper — grid trick for smooth height animation.
-   overflow: hidden MUST be on the outer (grid container) to clip padding
-   of the inner element when collapsed to 0fr. */
+/* Accordion collapse wrapper.
+   max-height reliably collapses the full box including padding.
+   The grid 0fr trick fails when the child has vertical padding. */
 .connector-fields-wrap {
-  display: grid;
-  grid-template-rows: 1fr;
   overflow: hidden;
-  transition: grid-template-rows 250ms var(--nope-ease-out-cubic);
+  max-height: 800px;
+  opacity: 1;
+  transition: max-height 280ms var(--nope-ease-out-cubic), opacity 180ms var(--nope-ease-out-cubic);
 }
 
 .connector-fields-wrap--collapsed {
-  grid-template-rows: 0fr;
+  max-height: 0 !important;
+  opacity: 0;
+  pointer-events: none;
 }
 
-/* Connector fields group — the direct grid child.
-   min-height: 0 is required so the grid can squish it to 0 height. */
+/* Connector fields group */
 .connector-fields-group {
   padding: var(--nope-card-padding);
   display: flex;
   flex-direction: column;
   gap: var(--nope-space-md);
-  min-height: 0;
 }
 
 /* Simplified inline autofix row */
