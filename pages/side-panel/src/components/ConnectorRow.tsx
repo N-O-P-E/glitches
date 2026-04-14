@@ -69,7 +69,9 @@ const ConnectorRow = ({
             }
           }}
           style={{ marginLeft: 'auto', cursor: 'pointer' }}
-          className={`create-issue-toggle${isEnabled ? 'create-issue-toggle--checked' : ''}`}>
+          className={['create-issue-toggle', isEnabled ? 'create-issue-toggle--checked' : '']
+            .filter(Boolean)
+            .join(' ')}>
           <div className="create-issue-toggle-knob" />
         </div>
       ) : (
