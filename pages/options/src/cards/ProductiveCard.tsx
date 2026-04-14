@@ -77,19 +77,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
         }>
         {/* Organization ID — always first */}
         <div className="card-section">
-          <FormField
-            label="Organization ID"
-            htmlFor="productive-org-id"
-            subtitle={
-              !connected ? (
-                <>
-                  Found in your URL:{' '}
-                  <code>
-                    app.productive.io/<strong>12345</strong>/…
-                  </code>
-                </>
-              ) : undefined
-            }>
+          <FormField label="Organization ID" htmlFor="productive-org-id">
             <input
               id="productive-org-id"
               type="text"
