@@ -147,18 +147,20 @@ export default function CreateIssueView({
   /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
   const [urlPresetReady, setUrlPresetReady] = useState(false);
   const [jiraPresetReady, setJiraPresetReady] = useState(false);
-  // Per-domain connector enabled toggles (default: all enabled)
-  const [githubEnabled, setGithubEnabled] = useState(true);
-  const [jiraEnabled, setJiraEnabled] = useState(true);
-  const [productiveEnabled, setProductiveEnabled] = useState(true);
+  // Per-domain connector enabled toggles.
+  // null = preset not yet loaded; true/false = loaded value.
+  const [githubEnabled, setGithubEnabled] = useState<boolean | null>(null);
+  const [jiraEnabled, setJiraEnabled] = useState<boolean | null>(null);
+  const [productiveEnabled, setProductiveEnabled] = useState<boolean | null>(null);
   const [connectorPresetReady, setConnectorPresetReady] = useState(false);
-  // Suppress collapse transition on first load so panels open in their saved state without animation
+  // Only enable CSS transitions after the user has manually toggled (not on initial load)
   const [connectorTransitionsEnabled, setConnectorTransitionsEnabled] = useState(false);
   // Toggles only shown when ≥2 connectors are connected
   const multipleConnected = [githubConnected, jiraConnected, productiveConnected].filter(Boolean).length > 1;
-  const githubSelected = !!githubConnected && githubEnabled;
-  const jiraSelected = !!jiraConnected && jiraEnabled;
-  const productiveSelected = !!productiveConnected && productiveEnabled;
+  // Treat null (loading) as enabled so submit works while preset is loading
+  const githubSelected = !!githubConnected && (githubEnabled ?? true);
+  const jiraSelected = !!jiraConnected && (jiraEnabled ?? true);
+  const productiveSelected = !!productiveConnected && (productiveEnabled ?? true);
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
   const hostnameKey = normalizeHostnameKey(currentPageUrl);
@@ -305,33 +307,34 @@ export default function CreateIssueView({
   }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
 
   // Load per-domain connector enabled state.
-  // We suppress transitions during this load so the panel opens in the correct
-  // saved state without a visible collapse animation on every open.
+  // Content is only rendered AFTER this resolves (connectorPresetReady),
+  // so the panel always opens in the correct state with no visible animation.
   useEffect(() => {
     setConnectorPresetReady(false);
     setConnectorTransitionsEnabled(false);
-    if (!hostnameKey) {
-      setConnectorPresetReady(true);
-      requestAnimationFrame(() => setConnectorTransitionsEnabled(true));
-      return;
-    }
+    setGithubEnabled(null);
+    setJiraEnabled(null);
+    setProductiveEnabled(null);
     void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
       const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
-      const preset = all[hostnameKey];
-      if (preset) {
-        if (githubConnected) setGithubEnabled(preset.github ?? true);
-        if (jiraConnected) setJiraEnabled(preset.jira ?? true);
-        if (productiveConnected) setProductiveEnabled(preset.productive ?? true);
-      }
+      const preset = hostnameKey ? all[hostnameKey] : undefined;
+      setGithubEnabled(preset?.github ?? true);
+      setJiraEnabled(preset?.jira ?? true);
+      setProductiveEnabled(preset?.productive ?? true);
       setConnectorPresetReady(true);
-      // Enable transitions after the correct state is painted (next frame)
-      requestAnimationFrame(() => setConnectorTransitionsEnabled(true));
     });
   }, [hostnameKey, githubConnected, jiraConnected, productiveConnected]);
 
   // Auto-save connector enabled state per domain
   useEffect(() => {
-    if (!hostnameKey || !connectorPresetReady) return;
+    if (
+      !hostnameKey ||
+      !connectorPresetReady ||
+      githubEnabled === null ||
+      jiraEnabled === null ||
+      productiveEnabled === null
+    )
+      return;
     const t = window.setTimeout(() => {
       void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
         const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
@@ -1025,11 +1028,18 @@ export default function CreateIssueView({
             onClick={() => {
               if (!githubConnected) openOptionsSection('github');
             }}
-            isEnabled={githubConnected && multipleConnected ? githubEnabled : undefined}
-            onToggle={githubConnected && multipleConnected ? () => setGithubEnabled(v => !v) : undefined}
+            isEnabled={githubConnected && multipleConnected ? (githubEnabled ?? true) : undefined}
+            onToggle={
+              githubConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setGithubEnabled(v => !v);
+                  }
+                : undefined
+            }
           />
 
-          {githubConnected && (
+          {githubConnected && connectorPresetReady && (
             <div
               style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
@@ -1149,11 +1159,18 @@ export default function CreateIssueView({
             onClick={() => {
               if (!jiraConnected) openOptionsSection('jira');
             }}
-            isEnabled={jiraConnected && multipleConnected ? jiraEnabled : undefined}
-            onToggle={jiraConnected && multipleConnected ? () => setJiraEnabled(v => !v) : undefined}
+            isEnabled={jiraConnected && multipleConnected ? (jiraEnabled ?? true) : undefined}
+            onToggle={
+              jiraConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setJiraEnabled(v => !v);
+                  }
+                : undefined
+            }
           />
 
-          {jiraConnected ? (
+          {jiraConnected && connectorPresetReady ? (
             <div
               style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
@@ -1251,11 +1268,18 @@ export default function CreateIssueView({
             onClick={() => {
               if (!productiveConnected) openOptionsSection('productive');
             }}
-            isEnabled={productiveConnected && multipleConnected ? productiveEnabled : undefined}
-            onToggle={productiveConnected && multipleConnected ? () => setProductiveEnabled(v => !v) : undefined}
+            isEnabled={productiveConnected && multipleConnected ? (productiveEnabled ?? true) : undefined}
+            onToggle={
+              productiveConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setProductiveEnabled(v => !v);
+                  }
+                : undefined
+            }
           />
 
-          {productiveConnected ? (
+          {productiveConnected && connectorPresetReady ? (
             <div
               style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
