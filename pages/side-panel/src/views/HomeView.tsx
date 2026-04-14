@@ -166,7 +166,6 @@ export default function HomeView({
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
-  const [jiraProjectName, setJiraProjectName] = useState('');
   const [jiraDomain, setJiraDomain] = useState('');
 
   // Recording state
@@ -205,11 +204,6 @@ export default function HomeView({
       if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
       if (result.selectedJiraProject) {
         setSelectedJiraProject(result.selectedJiraProject as string);
-        const projects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
-        if (projects) {
-          const proj = projects.find(p => p.key === result.selectedJiraProject);
-          if (proj) setJiraProjectName(proj.name);
-        }
       }
     });
   }, []);
@@ -713,7 +707,7 @@ export default function HomeView({
             dotTone={patConnected ? 'green' : 'red'}
             statusTone={patConnected ? 'secondary' : 'tertiary'}
             chevronDirection="right"
-            status={patConnected ? (githubUsername ? `@${githubUsername} · repo scope` : 'Connected') : 'Not connected'}
+            status={patConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Not connected'}
             onClick={() => onOpenSettings?.('token')}
           />
 
@@ -723,15 +717,7 @@ export default function HomeView({
             statusTone={jiraConnected ? 'secondary' : 'tertiary'}
             chevronDirection="right"
             borderTop
-            status={
-              jiraConnected
-                ? jiraDomain
-                  ? jiraProjectName
-                    ? `${jiraProjectName} · ${jiraDomain}`
-                    : jiraDomain
-                  : selectedJiraProject || 'Connected'
-                : 'Not connected'
-            }
+            status={jiraConnected ? jiraDomain || 'Connected' : 'Not connected'}
             onClick={() => onOpenSettings?.('jira')}
           />
         </section>

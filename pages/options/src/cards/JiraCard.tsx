@@ -1,4 +1,3 @@
-import { MultiPicker } from '../components/MultiPicker';
 import { AccordionRow, FormField, FormSection, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
@@ -15,15 +14,12 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
   const [jiraTokenValidating, setJiraTokenValidating] = useState(false);
   const [jiraDomain, setJiraDomain] = useState('');
   const [jiraEmail, setJiraEmail] = useState('');
-  const [allJiraProjects, setAllJiraProjects] = useState<Array<{ key: string; name: string }>>([]);
-  const [selectedJiraProjects, setSelectedJiraProjects] = useState<string[]>([]);
-  const [jiraProjectsLoading, setJiraProjectsLoading] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
 
   // Load from storage
   useEffect(() => {
     chrome.storage.local.get(
-      ['jiraDomain', 'jiraEmail', 'jiraToken', 'selectedJiraProjects', 'selectedJiraProject', 'jiraProjectList'],
+      ['jiraDomain', 'jiraEmail', 'jiraToken', 'selectedJiraProject', 'jiraProjectList'],
       result => {
         const jd = result.jiraDomain as string | undefined;
         const je = result.jiraEmail as string | undefined;
@@ -42,34 +38,21 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             })
             .catch(() => {});
         }
-
-        const cachedProjects = result.jiraProjectList as Array<{ key: string; name: string }> | undefined;
-        if (cachedProjects) setAllJiraProjects(cachedProjects);
-        const multiProjects = result.selectedJiraProjects as string[] | undefined;
-        const singleProject = result.selectedJiraProject as string | undefined;
-        if (multiProjects && multiProjects.length > 0) {
-          setSelectedJiraProjects(multiProjects);
-        } else if (singleProject) {
-          setSelectedJiraProjects([singleProject]);
-        }
       },
     );
   }, []);
 
-  // Fetch projects when connected
+  // Fetch and cache projects when connected (used by CreateIssueView's JiraProjectSelect)
   useEffect(() => {
     if (!jiraConnected) return;
-    setJiraProjectsLoading(true);
     chrome.runtime
       .sendMessage({ type: 'FETCH_JIRA_PROJECTS' })
       .then((response: { success: boolean; projects?: Array<{ key: string; name: string }> }) => {
         if (response?.success && response.projects) {
-          setAllJiraProjects(response.projects);
           chrome.storage.local.set({ jiraProjectList: response.projects });
         }
-        setJiraProjectsLoading(false);
       })
-      .catch(() => setJiraProjectsLoading(false));
+      .catch(() => {});
   }, [jiraConnected]);
 
   const handleJiraConnect = useCallback(
@@ -122,20 +105,8 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     setJiraMaskedToken('');
     setJiraDomain('');
     setJiraEmail('');
-    setAllJiraProjects([]);
-    setSelectedJiraProjects([]);
     setJiraKey(k => k + 1);
     chrome.runtime.sendMessage({ type: 'TOKEN_REVOKED' }).catch(() => {});
-  };
-
-  const handleJiraProjectsChange = (projects: string[]) => {
-    setSelectedJiraProjects(projects);
-    chrome.storage.local.set({ selectedJiraProjects: projects, selectedJiraProject: projects[0] ?? '' });
-  };
-
-  const jiraProjectLabel = (key: string) => {
-    const p = allJiraProjects.find(proj => proj.key === key);
-    return p ? `${p.name} (${p.key})` : key;
   };
 
   return (
@@ -320,21 +291,6 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               <li>Copy the generated token</li>
             </ol>
           </AccordionRow>
-        )}
-
-        {/* Projects */}
-        {jiraConnected && (
-          <div className="card-section card-section--divided">
-            <span className="text-text-primary mb-0.5 block text-xs font-medium">Projects</span>
-            <MultiPicker
-              items={allJiraProjects.map(p => p.key)}
-              selected={selectedJiraProjects}
-              onChange={handleJiraProjectsChange}
-              loading={jiraProjectsLoading}
-              placeholder="Search projects..."
-              renderLabel={jiraProjectLabel}
-            />
-          </div>
         )}
       </SettingsCard>
     </section>

@@ -679,8 +679,9 @@ a {
 }
 
 .create-issue-col--fixed {
-  flex: 0 0 auto;
-  min-width: 100px;
+  flex: 0 0 112px;
+  width: 112px;
+  min-width: 0;
 }
 
 .create-issue-col--relative {
@@ -1557,8 +1558,24 @@ a {
 
 .sidepanel-shell-content {
   flex: 1;
+  transition: opacity 180ms var(--nope-ease-out-cubic), filter 180ms var(--nope-ease-out-cubic);
   position: relative;
   z-index: 2;
+}
+
+.sidepanel-shell-content--veil {
+  opacity: 0;
+  filter: blur(10px) saturate(0.4);
+  pointer-events: none;
+}
+
+.sidepanel-footer {
+  transition: opacity 180ms var(--nope-ease-out-cubic);
+}
+
+.sidepanel-footer--veil {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .sidepanel-empty-state {

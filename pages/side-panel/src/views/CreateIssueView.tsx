@@ -38,6 +38,15 @@ interface CreateIssueViewProps {
 
 const BRANCH_PRIORITY = ['main', 'master'];
 const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
+const JIRA_PROJECT_PRESETS_KEY = 'jiraProjectPresets';
+
+const normalizeHostnameKey = (urlString: string): string => {
+  try {
+    return new URL(urlString).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
 
 /** Per-page URL: only repo + branch are remembered; labels/assignees always start empty. */
 interface UrlRepoBranchPreset {
@@ -119,10 +128,12 @@ export default function CreateIssueView({
   const [activeTabUrl, setActiveTabUrl] = useState('');
   /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
   const [urlPresetReady, setUrlPresetReady] = useState(false);
+  const [jiraPresetReady, setJiraPresetReady] = useState(false);
   const githubSelected = !!githubConnected;
   const jiraSelected = !!jiraConnected;
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
+  const hostnameKey = normalizeHostnameKey(currentPageUrl);
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -174,12 +185,32 @@ export default function CreateIssueView({
     });
   }, []);
 
-  // Load JIRA defaults on mount
+  // Per-domain Jira project: restore saved project for this hostname, fallback to global.
   useEffect(() => {
-    chrome.storage.local.get(['selectedJiraProject'], result => {
-      if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+    setJiraPresetReady(false);
+    if (!hostnameKey) {
+      chrome.storage.local.get(['selectedJiraProject'], result => {
+        if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+        setJiraPresetReady(true);
+      });
+      return;
+    }
+    void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
+      const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
+      const saved = allPresets[hostnameKey];
+      if (saved) {
+        setSelectedJiraProject(saved);
+        setSelectedJiraEpic('');
+        setJiraPresetReady(true);
+      } else {
+        // No hostname preset yet — try global fallback
+        chrome.storage.local.get(['selectedJiraProject'], r => {
+          if (r.selectedJiraProject) setSelectedJiraProject(r.selectedJiraProject as string);
+          setJiraPresetReady(true);
+        });
+      }
     });
-  }, []);
+  }, [hostnameKey]);
 
   // Per-URL repo/branch: new path → empty until saved; returning path → restore. Labels/assignee always cleared on URL change.
   useEffect(() => {
@@ -220,6 +251,21 @@ export default function CreateIssueView({
     }, 300);
     return () => clearTimeout(t);
   }, [presetKey, selectedRepo, selectedBranch, urlPresetReady]);
+
+  // Auto-save Jira project per domain (and globally for compatibility)
+  useEffect(() => {
+    if (!hostnameKey || !jiraPresetReady || !selectedJiraProject) return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
+        const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
+        void chrome.storage.local.set({
+          [JIRA_PROJECT_PRESETS_KEY]: { ...allPresets, [hostnameKey]: selectedJiraProject },
+          selectedJiraProject,
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
 
   // Fetch JIRA issue types when project changes
   useEffect(() => {
@@ -757,6 +803,22 @@ export default function CreateIssueView({
                 )}
               </div>
             )}
+            {jiraSelected && (
+              <>
+                <label htmlFor="jira-title" className="create-issue-field-label">
+                  Title
+                </label>
+                <input
+                  id="jira-title"
+                  type="text"
+                  placeholder="Issue title..."
+                  value={jiraTitle}
+                  onChange={e => setJiraTitle(e.target.value)}
+                  className="create-issue-text-input"
+                  style={{ marginBottom: 'var(--nope-space-md)' }}
+                />
+              </>
+            )}
             <label htmlFor="issue-description" className="create-issue-field-label">
               What happened?
             </label>
@@ -991,15 +1053,6 @@ export default function CreateIssueView({
                 </div>
               </div>
               {selectedJiraProject && (
-                <div className="card-section card-section--divided">
-                  <JiraEpicSelect
-                    projectKey={selectedJiraProject}
-                    selected={selectedJiraEpic}
-                    onChange={setSelectedJiraEpic}
-                  />
-                </div>
-              )}
-              {selectedJiraProject && (
                 <div className="card-section card-section--divided create-issue-row create-issue-row--jira-secondary">
                   <div className="create-issue-col create-issue-col--grow">
                     <SearchableSelect
@@ -1031,19 +1084,15 @@ export default function CreateIssueView({
                   </div>
                 </div>
               )}
-              <div className="card-section card-section--divided">
-                <label htmlFor="jira-title" className="create-issue-field-label">
-                  Jira title
-                </label>
-                <input
-                  id="jira-title"
-                  type="text"
-                  placeholder="Issue title..."
-                  value={jiraTitle}
-                  onChange={e => setJiraTitle(e.target.value)}
-                  className="create-issue-text-input"
-                />
-              </div>
+              {selectedJiraProject && (
+                <div className="card-section card-section--divided">
+                  <JiraEpicSelect
+                    projectKey={selectedJiraProject}
+                    selected={selectedJiraEpic}
+                    onChange={setSelectedJiraEpic}
+                  />
+                </div>
+              )}
             </>
           ) : null}
         </div>

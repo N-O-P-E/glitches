@@ -239,6 +239,8 @@ const App = () => {
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [canvasSubTool, setCanvasSubTool] = useState<CanvasSubTool>('draw');
   const [overlayTheme, setOverlayTheme] = useState<OverlayTheme>(DEFAULT_OVERLAY_THEME);
+  const [pageBlurring, setPageBlurring] = useState(false);
+  const pageBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load theme from storage on mount so recording mode (and initial load) uses correct theme
   useEffect(() => {
@@ -385,6 +387,17 @@ const App = () => {
     ) => {
       if (message.type === 'UPDATE_OVERLAY_THEME') {
         setOverlayTheme(message.payload ? (message.payload as OverlayTheme) : DEFAULT_OVERLAY_THEME);
+        return;
+      }
+      if (message.type === 'THEME_TRANSITION') {
+        const phase = (message as { type: string; payload?: { phase: string } }).payload?.phase;
+        if (pageBlurTimerRef.current) clearTimeout(pageBlurTimerRef.current);
+        if (phase === 'out') {
+          setPageBlurring(true);
+        } else {
+          // Delay unmount until fade-out transition completes
+          pageBlurTimerRef.current = setTimeout(() => setPageBlurring(false), 220);
+        }
         return;
       }
       if (message.type === 'SHOW_SCREENSHOT') {
@@ -1403,6 +1416,22 @@ const App = () => {
 
   return (
     <>
+      {/* Theme-switch blur overlay — fades in/out when side panel theme changes */}
+      <div
+        data-vir-theme-blur
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 2147483644,
+          backdropFilter: 'blur(14px) saturate(0.6)',
+          WebkitBackdropFilter: 'blur(14px) saturate(0.6)',
+          backgroundColor: 'rgba(0,0,0,0.06)',
+          pointerEvents: 'none',
+          opacity: pageBlurring ? 1 : 0,
+          transition: 'opacity 180ms ease-in-out',
+        }}
+      />
+
       {/* Inspect mode: inject cursor style on the page */}
       {inspectActive && <style>{`* { cursor: ${CURSOR_SELECT.replace(/"/g, "'")} !important; }`}</style>}
 

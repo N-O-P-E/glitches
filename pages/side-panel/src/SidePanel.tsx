@@ -37,6 +37,24 @@ export default function SidePanel() {
   const [githubConnected, setGithubConnected] = useState(false);
   const [jiraConnected, setJiraConnected] = useState(false);
   const [connectionsReady, setConnectionsReady] = useState(false);
+  const [themeVeil, setThemeVeil] = useState(false);
+
+  /** Cross-fade the side panel + page when switching themes. applyFn runs at the midpoint. */
+  const transitionTheme = useCallback((applyFn: () => void) => {
+    setThemeVeil(true);
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.id)
+        chrome.tabs.sendMessage(tab.id, { type: 'THEME_TRANSITION', payload: { phase: 'out' } }).catch(() => {});
+    });
+    setTimeout(() => {
+      applyFn();
+      setThemeVeil(false);
+      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+        if (tab?.id)
+          chrome.tabs.sendMessage(tab.id, { type: 'THEME_TRANSITION', payload: { phase: 'in' } }).catch(() => {});
+      });
+    }, 180);
+  }, []);
 
   const openSettings = (section?: string) => {
     void chrome.runtime.sendMessage({
@@ -82,17 +100,19 @@ export default function SidePanel() {
           const brand = result.extensionTheme as string | undefined;
           const base = result.theme as BaseTheme | undefined;
           const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
-          if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
-            document.documentElement.setAttribute('data-theme', brand);
-          } else {
-            applyBaseTheme(base);
-          }
+          transitionTheme(() => {
+            if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
+              document.documentElement.setAttribute('data-theme', brand);
+            } else {
+              applyBaseTheme(base);
+            }
+          });
         });
       }
     };
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
-  }, [recheckConnections]);
+  }, [recheckConnections, transitionTheme]);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
@@ -201,7 +221,7 @@ export default function SidePanel() {
       <DotGridBackground />
       <div className="sidepanel-shell-gradient" />
       {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
-      <div className="sidepanel-shell-content">
+      <div className={`sidepanel-shell-content${themeVeil ? 'sidepanel-shell-content--veil' : ''}`}>
         {view === 'home' && !connectionsReady ? null : view === 'home' && !githubConnected && !jiraConnected ? (
           <section className="sidepanel-empty-state">
             <div className="sidepanel-empty-state-icon-wrap">
@@ -283,7 +303,7 @@ export default function SidePanel() {
         )}
       </div>
       {/* Footer */}
-      <footer className="sidepanel-footer">
+      <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
         {theme === 'default' ? (
           <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
             Built by <strong>Studio N.O.P.E.</strong>
