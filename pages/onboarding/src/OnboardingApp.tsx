@@ -6,6 +6,7 @@ import CompleteStep from './steps/CompleteStep';
 import GitHubSetupStep from './steps/GitHubSetupStep';
 import JiraSetupStep from './steps/JiraSetupStep';
 import PlatformStep from './steps/PlatformStep';
+import ProductiveSetupStep from './steps/ProductiveSetupStep';
 import WelcomeStep from './steps/WelcomeStep';
 import { useState, useCallback, useEffect } from 'react';
 
@@ -180,13 +181,11 @@ export default function OnboardingApp() {
             />
           )}
           {step === 'productive' && (
-            <div>
-              <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Connect Productive</h1>
-              <p className="text-text-secondary mt-2 text-sm">Productive setup step — coming soon.</p>
-              <button onClick={() => goNextFrom('productive')} className="text-accent mt-4 text-sm underline">
-                Next
-              </button>
-            </div>
+            <ProductiveSetupStep
+              onNext={() => goNextFrom('productive')}
+              onBack={() => goBackFrom('productive')}
+              onSkip={() => goNextFrom('productive')}
+            />
           )}
           {step === 'complete' && (
             <CompleteStep
