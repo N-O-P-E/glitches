@@ -936,7 +936,7 @@ export default function CreateIssueView({
                 )}
               </div>
             )}
-            {(jiraSelected || productiveSelected) && (
+            {(jiraConnected || productiveConnected) && (
               <>
                 <label htmlFor="jira-title" className="create-issue-field-label">
                   Title
