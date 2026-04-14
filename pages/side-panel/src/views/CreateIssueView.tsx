@@ -3,6 +3,8 @@ import ConnectorRow from '../components/ConnectorRow';
 import JiraEpicSelect from '../components/JiraEpicSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
+import ProductiveProjectSelect from '../components/ProductiveProjectSelect';
+import ProductiveTaskListSelect from '../components/ProductiveTaskListSelect';
 import SearchableSelect from '../components/SearchableSelect';
 import { SettingsCard } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -34,6 +36,7 @@ interface CreateIssueViewProps {
   onOpenWizard?: (chapter: 1 | 2) => void;
   githubConnected?: boolean;
   jiraConnected?: boolean;
+  productiveConnected?: boolean;
 }
 
 const BRANCH_PRIORITY = ['main', 'master'];
@@ -87,6 +90,7 @@ export default function CreateIssueView({
   onOpenWizard,
   githubConnected,
   jiraConnected,
+  productiveConnected,
 }: CreateIssueViewProps) {
   const [description, setDescription] = useState('');
   const [jiraTitle, setJiraTitle] = useState('');
@@ -119,6 +123,13 @@ export default function CreateIssueView({
   const [githubUsername, setGithubUsername] = useState('');
   const [jiraDomain, setJiraDomain] = useState('');
 
+  // Productive state
+  const [selectedProductiveProject, setSelectedProductiveProject] = useState('');
+  const [selectedProductiveTaskList, setSelectedProductiveTaskList] = useState('');
+  const [productivePeople, setProductivePeople] = useState<Array<{ id: string; displayName: string }>>([]);
+  const [selectedProductiveAssignee, setSelectedProductiveAssignee] = useState('');
+  const [productiveDisplayName, setProductiveDisplayName] = useState('');
+
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
   // Submit result state
@@ -131,6 +142,7 @@ export default function CreateIssueView({
   const [jiraPresetReady, setJiraPresetReady] = useState(false);
   const githubSelected = !!githubConnected;
   const jiraSelected = !!jiraConnected;
+  const productiveSelected = !!productiveConnected;
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
   const hostnameKey = normalizeHostnameKey(currentPageUrl);
@@ -182,6 +194,15 @@ export default function CreateIssueView({
         setAutoFixAvailable(available);
         if (settings.autoFixByDefault) setAutoFixChecked(true);
       }
+    });
+  }, []);
+
+  // Load Productive defaults on mount
+  useEffect(() => {
+    chrome.storage.local.get(['selectedProductiveProject', 'selectedProductiveTaskList', 'productiveUser'], result => {
+      if (result.selectedProductiveProject) setSelectedProductiveProject(result.selectedProductiveProject as string);
+      if (result.selectedProductiveTaskList) setSelectedProductiveTaskList(result.selectedProductiveTaskList as string);
+      if (result.productiveUser) setProductiveDisplayName(result.productiveUser as string);
     });
   }, []);
 
@@ -294,6 +315,17 @@ export default function CreateIssueView({
       },
     );
   }, [selectedJiraProject]);
+
+  // Fetch Productive people when project changes
+  useEffect(() => {
+    if (!selectedProductiveProject) return;
+    chrome.runtime.sendMessage(
+      { type: 'FETCH_PRODUCTIVE_PEOPLE', payload: { projectId: selectedProductiveProject } },
+      (res: { success?: boolean; people?: Array<{ id: string; displayName: string }> } | undefined) => {
+        if (res?.success && res.people) setProductivePeople(res.people);
+      },
+    );
+  }, [selectedProductiveProject]);
 
   // Fetch JIRA priorities on mount
   // Fetch project-specific priorities via createmeta v3 (needs project + issue type)
@@ -428,7 +460,8 @@ export default function CreateIssueView({
     if (submitting) return;
     if (githubSelected && !selectedRepo) return;
     if (jiraSelected && !selectedJiraProject) return;
-    if (!githubSelected && !jiraSelected) return;
+    if (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList)) return;
+    if (!githubSelected && !jiraSelected && !productiveSelected) return;
     setSubmitting(true);
     setError('');
 
@@ -482,7 +515,7 @@ export default function CreateIssueView({
 
       // Build promises for each selected platform
       const promises: Promise<{
-        platform: 'github' | 'jira';
+        platform: 'github' | 'jira' | 'productive';
         success: boolean;
         url?: string;
         error?: string;
@@ -578,6 +611,37 @@ export default function CreateIssueView({
         promises.push(jiraPromise);
       }
 
+      if (productiveSelected) {
+        const productivePromise = (async () => {
+          const response = (await chrome.runtime.sendMessage({
+            type: 'CREATE_PRODUCTIVE_TASK',
+            payload: {
+              projectId: selectedProductiveProject,
+              taskListId: selectedProductiveTaskList,
+              title: jiraTitle || description.slice(0, 80),
+              description,
+              assigneeId: selectedProductiveAssignee || undefined,
+              pageUrl: data.pageUrl,
+              viewportWidth: data.viewportWidth,
+              viewportHeight: data.viewportHeight,
+              region: data.region,
+              htmlSnippet: data.htmlSnippet,
+              browserMetadata: liveBrowserMetadata ?? undefined,
+              videoUrl: recordingData?.videoUrl,
+              videoDurationMs: recordingData?.durationMs,
+            },
+          })) as { success: boolean; taskUrl?: string; taskId?: string; error?: string };
+
+          return {
+            platform: 'productive' as const,
+            success: !!response?.success,
+            url: response?.taskUrl,
+            error: response?.error,
+          };
+        })();
+        promises.push(productivePromise);
+      }
+
       // Run all platform submissions in parallel
       const results = await Promise.allSettled(promises);
       const errors: string[] = [];
@@ -590,7 +654,9 @@ export default function CreateIssueView({
             // Prefer GitHub URL, but take whatever succeeds
             if (!finalUrl || r.platform === 'github') finalUrl = r.url;
           } else if (!r.success) {
-            errors.push(r.error || `Failed to create ${r.platform === 'jira' ? 'JIRA ticket' : 'GitHub issue'}`);
+            const platformLabel =
+              r.platform === 'jira' ? 'JIRA ticket' : r.platform === 'productive' ? 'Productive task' : 'GitHub issue';
+            errors.push(r.error || `Failed to create ${platformLabel}`);
           }
           // Handle auto-fix results from GitHub
           if (r.platform === 'github' && r.autoFixResult) {
@@ -639,6 +705,10 @@ export default function CreateIssueView({
     selectedJiraEpic,
     selectedJiraAssignee,
     liveBrowserMetadata,
+    productiveSelected,
+    selectedProductiveProject,
+    selectedProductiveTaskList,
+    selectedProductiveAssignee,
   ]);
 
   useEffect(() => {
@@ -652,7 +722,7 @@ export default function CreateIssueView({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
-  const openOptionsSection = useCallback((section: 'github' | 'jira') => {
+  const openOptionsSection = useCallback((section: 'github' | 'jira' | 'productive') => {
     void chrome.runtime.sendMessage({
       type: 'OPEN_OPTIONS_PAGE',
       payload: { section },
@@ -749,9 +819,10 @@ export default function CreateIssueView({
 
   const isSubmitDisabled =
     submitting ||
-    (!githubSelected && !jiraSelected) ||
+    (!githubSelected && !jiraSelected && !productiveSelected) ||
     (githubSelected && !selectedRepo) ||
-    (jiraSelected && !selectedJiraProject);
+    (jiraSelected && !selectedJiraProject) ||
+    (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList));
 
   const videoStatusClass =
     videoUploadStatus?.status === 'uploading'
@@ -899,8 +970,9 @@ export default function CreateIssueView({
           />
 
           {githubConnected && (
-            <>
-              <div className="card-section create-issue-row create-issue-row--two-col">
+            <div className="connector-fields-group">
+              {/* Repository + Branch */}
+              <div className="create-issue-row create-issue-row--two-col">
                 <div className="create-issue-col create-issue-col--grow">
                   <SearchableSelect
                     label="Repository"
@@ -941,71 +1013,51 @@ export default function CreateIssueView({
                 )}
               </div>
 
+              {/* Labels + Assignee */}
               {selectedRepo && (
-                <div className="card-section card-section--divided create-issue-row create-issue-row--two-col-wide">
+                <div className="create-issue-row create-issue-row--two-col-wide">
                   <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
                   <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
                 </div>
               )}
 
-              {/* Claude Code — always visible when GitHub is connected */}
-              <div
-                className={`card-section card-section--divided create-issue-autofix-switch${
-                  autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true
-                    ? ''
-                    : 'create-issue-autofix-switch--setup'
-                }`}
-                role={autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? 'switch' : 'button'}
-                aria-checked={
-                  autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? autoFixChecked : undefined
-                }
-                tabIndex={0}
-                onClick={() => {
-                  if (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true) {
-                    setAutoFixChecked(v => !v);
-                  } else {
-                    openAutofixOptions();
-                  }
-                }}
-                onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    if (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true) {
-                      setAutoFixChecked(v => !v);
-                    } else {
-                      openAutofixOptions();
-                    }
-                  }
-                }}>
-                <span
-                  className={`sidepanel-connector-dot sidepanel-connector-dot--${
-                    autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true
-                      ? 'green'
-                      : !autoFixAvailable || repoHasSecret === false || repoHasWorkflow === false
-                        ? 'red'
-                        : 'orange'
-                  }`}
-                />
-                <div className="create-issue-autofix-copy">
-                  <div className="create-issue-autofix-title">Claude Code</div>
-                  <div className="create-issue-autofix-subtitle">
-                    Claude Code will analyze this issue and open a PR with a fix
-                  </div>
-                </div>
-                {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
-                  <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
-                    <div className="create-issue-toggle-knob" />
+              {/* Claude Code — inline, no status dot */}
+              {selectedRepo &&
+                (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
+                  <div
+                    className="create-issue-autofix-inline"
+                    role="switch"
+                    aria-checked={autoFixChecked}
+                    tabIndex={0}
+                    onClick={() => setAutoFixChecked(v => !v)}
+                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+                    <span className="create-issue-autofix-inline-label">Auto-fix with Claude Code</span>
+                    <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                      <div className="create-issue-toggle-knob" />
+                    </div>
                   </div>
                 ) : (
-                  <span className="sidepanel-connector-status sidepanel-connector-status--tertiary">
-                    {!autoFixAvailable
-                      ? 'Setup'
-                      : repoHasSecret === null || repoHasWorkflow === null
-                        ? 'Checking…'
-                        : 'Setup'}
-                  </span>
-                )}
-              </div>
-            </>
+                  <p className="create-issue-autofix-nudge">
+                    {!autoFixAvailable ? (
+                      <>
+                        Claude Code not configured ·{' '}
+                        <button type="button" className="create-issue-autofix-nudge-link" onClick={openAutofixOptions}>
+                          Set up
+                        </button>
+                      </>
+                    ) : repoHasSecret === null || repoHasWorkflow === null ? (
+                      'Checking Claude Code…'
+                    ) : (
+                      <>
+                        Repo needs Claude Code config ·{' '}
+                        <button type="button" className="create-issue-autofix-nudge-link" onClick={openAutofixOptions}>
+                          Set up
+                        </button>
+                      </>
+                    )}
+                  </p>
+                ))}
+            </div>
           )}
 
           {/* Jira row */}
@@ -1025,8 +1077,9 @@ export default function CreateIssueView({
           />
 
           {jiraConnected ? (
-            <>
-              <div className="card-section create-issue-row create-issue-row--jira-top">
+            <div className="connector-fields-group">
+              {/* Project + Type */}
+              <div className="create-issue-row create-issue-row--jira-top">
                 <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
                   <JiraProjectSelect
                     selected={selectedJiraProject}
@@ -1052,8 +1105,10 @@ export default function CreateIssueView({
                   />
                 </div>
               </div>
+
+              {/* Assignee + Priority */}
               {selectedJiraProject && (
-                <div className="card-section card-section--divided create-issue-row create-issue-row--jira-secondary">
+                <div className="create-issue-row create-issue-row--jira-secondary">
                   <div className="create-issue-col create-issue-col--grow">
                     <SearchableSelect
                       label="Assignee"
@@ -1084,16 +1139,75 @@ export default function CreateIssueView({
                   </div>
                 </div>
               )}
+
+              {/* Epic */}
               {selectedJiraProject && (
-                <div className="card-section card-section--divided">
-                  <JiraEpicSelect
-                    projectKey={selectedJiraProject}
-                    selected={selectedJiraEpic}
-                    onChange={setSelectedJiraEpic}
+                <JiraEpicSelect
+                  projectKey={selectedJiraProject}
+                  selected={selectedJiraEpic}
+                  onChange={setSelectedJiraEpic}
+                />
+              )}
+            </div>
+          ) : null}
+
+          {/* Productive row */}
+          <ConnectorRow
+            name="Productive"
+            dotTone={productiveConnected ? 'green' : 'red'}
+            statusTone={productiveConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            showChevron={!productiveConnected}
+            interactive={!productiveConnected}
+            borderTop
+            borderBottom={productiveConnected}
+            status={productiveConnected ? productiveDisplayName || 'Connected' : 'Setup'}
+            onClick={() => {
+              if (!productiveConnected) openOptionsSection('productive');
+            }}
+          />
+
+          {productiveConnected ? (
+            <div className="connector-fields-group">
+              {/* Project + Task List */}
+              <div className="create-issue-row create-issue-row--two-col">
+                <div className="create-issue-col create-issue-col--grow">
+                  <ProductiveProjectSelect
+                    selected={selectedProductiveProject}
+                    onChange={id => {
+                      setSelectedProductiveProject(id);
+                      setSelectedProductiveTaskList('');
+                      setSelectedProductiveAssignee('');
+                      chrome.storage.local.set({ selectedProductiveProject: id });
+                    }}
                   />
                 </div>
+                <div className="create-issue-col create-issue-col--grow">
+                  <ProductiveTaskListSelect
+                    projectId={selectedProductiveProject}
+                    selected={selectedProductiveTaskList}
+                    onChange={id => {
+                      setSelectedProductiveTaskList(id);
+                      chrome.storage.local.set({ selectedProductiveTaskList: id });
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Assignee (only when people loaded) */}
+              {productivePeople.length > 0 && (
+                <SearchableSelect
+                  label="Assignee"
+                  value={selectedProductiveAssignee}
+                  onChange={setSelectedProductiveAssignee}
+                  options={[
+                    { value: '', label: 'No assignee' },
+                    ...productivePeople.map(p => ({ value: p.id, label: p.displayName })),
+                  ]}
+                  placeholder="Select assignee..."
+                />
               )}
-            </>
+            </div>
           ) : null}
         </div>
 
