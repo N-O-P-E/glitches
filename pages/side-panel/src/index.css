@@ -574,9 +574,16 @@ a {
   border-radius: var(--nope-input-radius);
   padding: var(--nope-space-md);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-base);
+  font-size: var(--nope-input-font-size);
   box-sizing: border-box;
   font-family: var(--nope-font-sans);
+  outline: none;
+  transition: border-color 150ms var(--nope-ease-out-cubic);
+}
+
+.create-issue-description-input:focus,
+.create-issue-text-input:focus {
+  border-color: var(--nope-input-border-focus);
 }
 
 .create-issue-description-input {
