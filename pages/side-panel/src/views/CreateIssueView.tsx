@@ -882,27 +882,27 @@ export default function CreateIssueView({
           <div className="create-issue-results">
             {submitResults.map(r => (
               <div key={r.platform} className="create-issue-result-row">
+                {/* dot */}
                 <span className={`sidepanel-connector-dot sidepanel-connector-dot--${r.success ? 'green' : 'red'}`} />
-                <div className="create-issue-result-body">
-                  <span className="create-issue-result-platform">{platformLabels[r.platform] ?? r.platform}</span>
-                  {!r.success && r.error && <span className="create-issue-result-error">{r.error}</span>}
-                  {r.success && r.url && (
-                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="create-issue-result-link">
-                      View {platformLabels[r.platform]}
-                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                        <path
-                          d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                        />
-                      </svg>
-                    </a>
-                  )}
-                  {r.platform === 'productive' && r.success && (
-                    <span className="create-issue-result-attached">Screenshot auto-attached</span>
-                  )}
-                </div>
+                {/* platform name — flex:1 pushes link to the right */}
+                <span className="create-issue-result-platform">{platformLabels[r.platform] ?? r.platform}</span>
+                {/* right side: view link or error */}
+                {r.success && r.url ? (
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="create-issue-result-link">
+                    View
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </a>
+                ) : (
+                  !r.success && <span className="create-issue-result-error">{r.error ?? 'Failed'}</span>
+                )}
               </div>
             ))}
           </div>
