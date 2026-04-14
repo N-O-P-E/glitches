@@ -213,7 +213,7 @@ export default function SidePanel() {
       }
     };
     const onUpdated = (_tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
-      if (changeInfo.url && view === 'create-issue' && !successUrlRef.current) {
+      if ((changeInfo.url || changeInfo.status === 'loading') && view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);
         setBrowserMetadata(null);
