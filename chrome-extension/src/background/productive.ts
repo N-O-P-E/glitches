@@ -117,11 +117,12 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
 const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.com';
 
 /**
- * Attach a media file (screenshot or video) to a Productive task.
- * Flow: create attachment (attachable_type: 'task') → S3 upload → PATCH temp_url → PATCH task relationships.
- * This puts the file in the task's Attachments tab (not the Feed).
+ * Upload a file to Productive's S3 storage (steps 1–3: create record → S3 → confirm).
+ * Returns the attachment ID on success, null on failure.
+ * Step 4 (linking to the task) must be done separately via linkAttachmentsToTask
+ * so multiple files can be linked in a single PATCH (JSON:API replaces the whole set).
  */
-const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, fileName: string): Promise<void> => {
+const uploadAttachmentFile = async (dataUrl: string, fileName: string): Promise<string | null> => {
   const [header, base64] = dataUrl.split(',');
   const contentType = header.split(':')[1]?.split(';')[0] ?? 'application/octet-stream';
   const binary = atob(base64);
@@ -129,7 +130,7 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const blob = new Blob([bytes], { type: contentType });
 
-  // Step 1: Create attachment record with attachable_type 'task'
+  // Step 1: Create attachment record (attachable_type: 'task' → Attachments tab)
   const createRes = await productiveFetch('/attachments', {
     method: 'POST',
     body: JSON.stringify({
@@ -139,19 +140,13 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
       },
     }),
   });
-  if (!createRes.ok) {
-    console.error('[VIR] Productive media attach step 1 failed', createRes.status);
-    return;
-  }
+  if (!createRes.ok) return null;
   const createData = (await createRes.json()) as {
     data?: { id: string; attributes?: { aws_policy?: Record<string, string> } };
   };
   const attachmentId = createData.data?.id;
   const awsPolicy = createData.data?.attributes?.aws_policy;
-  if (!attachmentId || !awsPolicy) {
-    console.error('[VIR] Productive media attach: no policy');
-    return;
-  }
+  if (!attachmentId || !awsPolicy) return null;
 
   // Step 2: Upload to S3
   const formData = new FormData();
@@ -160,10 +155,7 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
   });
   formData.append('file', blob, fileName);
   const s3Res = await fetch(S3_BUCKET, { method: 'POST', body: formData });
-  if (!s3Res.ok) {
-    console.error('[VIR] Productive media attach S3 failed', s3Res.status);
-    return;
-  }
+  if (!s3Res.ok) return null;
   const s3Location =
     s3Res.headers.get('Location') ?? `${S3_BUCKET}/${awsPolicy['key'] ?? ''}`.replace(/([^:])\/\/+/, '$1/');
 
@@ -172,19 +164,26 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
     method: 'PATCH',
     body: JSON.stringify({ data: { type: 'attachments', id: attachmentId, attributes: { temp_url: s3Location } } }),
   });
-  if (!patchRes.ok) {
-    console.error('[VIR] Productive media attach step 3 failed', patchRes.status);
-    return;
-  }
+  if (!patchRes.ok) return null;
 
-  // Step 4: Link attachment to task via task relationships — puts it in the Attachments tab
+  return attachmentId;
+};
+
+/**
+ * Link one or more attachments to a task in a single PATCH (avoids overwriting when
+ * attaching multiple files — JSON:API PATCH on relationships replaces the entire set).
+ */
+const linkAttachmentsToTask = async (taskId: string, attachmentIds: string[]): Promise<void> => {
+  if (attachmentIds.length === 0) return;
   await productiveFetch(`/tasks/${taskId}`, {
     method: 'PATCH',
     body: JSON.stringify({
       data: {
         type: 'tasks',
         id: taskId,
-        relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
+        relationships: {
+          attachments: { data: attachmentIds.map(id => ({ type: 'attachments', id })) },
+        },
       },
     }),
   });
@@ -377,29 +376,22 @@ export const handleCreateProductiveTask = async (
     const { productiveOrgId } = await chrome.storage.local.get('productiveOrgId');
     const taskUrl = `https://app.productive.io/${productiveOrgId as string}/tasks/${taskId}`;
 
-    // Auto-attach screenshot in the background — don't block task creation on this
-    if (taskId && screenshotDataUrl) {
+    // Auto-attach screenshot + video in the background — upload both in parallel, link in one PATCH
+    // (JSON:API PATCH replaces the whole relationship set, so a single call is required to avoid
+    //  the second attachment overwriting the first)
+    if (taskId && (screenshotDataUrl || message.payload.videoDataUrl)) {
       void (async () => {
         try {
-          await handleAttachScreenshotToProductiveTask(
-            { type: 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK', payload: { taskId, screenshotDataUrl } },
-            () => {},
-          );
+          const videoDataUrl = message.payload.videoDataUrl;
+          const ext = videoDataUrl ? (videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4') : 'mp4';
+          const [screenshotId, videoId] = await Promise.all([
+            screenshotDataUrl ? uploadAttachmentFile(screenshotDataUrl, 'screenshot.jpg') : null,
+            videoDataUrl ? uploadAttachmentFile(videoDataUrl, `recording.${ext}`) : null,
+          ]);
+          const ids = [screenshotId, videoId].filter((id): id is string => !!id);
+          await linkAttachmentsToTask(taskId, ids);
         } catch {
           // Attachment failure is non-fatal
-        }
-      })();
-    }
-
-    // Auto-attach video recording if available as data URL
-    if (taskId && message.payload.videoDataUrl) {
-      const videoDataUrl = message.payload.videoDataUrl;
-      const ext = videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4';
-      void (async () => {
-        try {
-          await attachMediaToProductiveTask(taskId, videoDataUrl, `recording.${ext}`);
-        } catch {
-          // Non-fatal
         }
       })();
     }
@@ -416,88 +408,15 @@ export const handleAttachScreenshotToProductiveTask = async (
 ): Promise<void> => {
   try {
     const { taskId, screenshotDataUrl } = message.payload;
-
-    // Decode data URL to blob
-    const [header, base64] = screenshotDataUrl.split(',');
-    const contentType = header.split(':')[1]?.split(';')[0] ?? 'image/jpeg';
+    const contentType = screenshotDataUrl.split(',')[0]?.split(':')[1]?.split(';')[0] ?? 'image/jpeg';
     const ext = contentType.split('/')[1] ?? 'jpg';
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    const blob = new Blob([bytes], { type: contentType });
-    const fileName = `screenshot.${ext}`;
 
-    // Step 1: Create attachment record (attachable_type: 'task' → ends up in Attachments tab)
-    const createRes = await productiveFetch('/attachments', {
-      method: 'POST',
-      body: JSON.stringify({
-        data: {
-          type: 'attachments',
-          attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'task' },
-        },
-      }),
-    });
-    if (!createRes.ok) {
-      console.error('[VIR] Productive attachment step 1 failed', createRes.status);
-      sendResponse({ success: false, error: `Create attachment failed (${createRes.status})` });
+    const attachmentId = await uploadAttachmentFile(screenshotDataUrl, `screenshot.${ext}`);
+    if (!attachmentId) {
+      sendResponse({ success: false, error: 'Upload failed' });
       return;
     }
-    const createData = (await createRes.json()) as {
-      data?: { id: string; attributes?: { aws_policy?: Record<string, string> } };
-    };
-    const attachmentId = createData.data?.id;
-    const awsPolicy = createData.data?.attributes?.aws_policy;
-    if (!attachmentId || !awsPolicy) {
-      console.error('[VIR] Productive attachment step 1: no policy');
-      sendResponse({ success: false, error: 'No S3 upload policy returned' });
-      return;
-    }
-
-    // Step 2: Upload to S3 — bucket URL is fixed, policy fields go directly in FormData
-    const formData = new FormData();
-    Object.entries(awsPolicy).forEach(([k, v]) => {
-      if (k !== 'file') formData.append(k, v);
-    });
-    formData.append('file', blob, fileName);
-    const s3Res = await fetch(S3_BUCKET, { method: 'POST', body: formData });
-    if (!s3Res.ok) {
-      console.error('[VIR] Productive attachment step 2 S3 failed', s3Res.status);
-      sendResponse({ success: false, error: `S3 upload failed (${s3Res.status})` });
-      return;
-    }
-    const s3Location =
-      s3Res.headers.get('Location') ?? `${S3_BUCKET}/${awsPolicy['key'] ?? ''}`.replace(/([^:])\/\/+/, '$1/');
-
-    // Step 3: Confirm S3 upload
-    const patchRes = await productiveFetch(`/attachments/${attachmentId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        data: { type: 'attachments', id: attachmentId, attributes: { temp_url: s3Location } },
-      }),
-    });
-    if (!patchRes.ok) {
-      console.error('[VIR] Productive attachment step 3 failed', patchRes.status);
-      sendResponse({ success: false, error: `Confirm upload failed (${patchRes.status})` });
-      return;
-    }
-
-    // Step 4: Link attachment to task via relationships — puts it in the Attachments tab
-    const linkRes = await productiveFetch(`/tasks/${taskId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        data: {
-          type: 'tasks',
-          id: taskId,
-          relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
-        },
-      }),
-    });
-    if (!linkRes.ok) {
-      console.error('[VIR] Productive attachment step 4 failed', linkRes.status);
-      sendResponse({ success: false, error: `Link attachment failed (${linkRes.status})` });
-      return;
-    }
-
+    await linkAttachmentsToTask(taskId, [attachmentId]);
     sendResponse({ success: true });
   } catch (err) {
     console.error('[VIR] Productive attachment error', err);
