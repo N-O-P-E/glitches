@@ -816,9 +816,9 @@ a {
 
 .create-issue-field-label {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-xxs);
+  font-size: var(--nope-text-sm);
   font-weight: var(--nope-font-medium);
 }
 
@@ -1146,9 +1146,9 @@ a {
 
 .searchable-select-label {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-xxs);
+  font-size: var(--nope-text-sm);
   font-weight: var(--nope-font-medium);
   font-family: var(--nope-font-sans);
 }
@@ -1431,9 +1431,9 @@ a {
 
 .jira-epic-select-label {
   display: block;
-  margin-bottom: 10px;
+  margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-xxs);
+  font-size: var(--nope-text-sm);
   font-weight: var(--nope-font-medium);
 }
 

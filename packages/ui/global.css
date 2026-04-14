@@ -158,7 +158,7 @@ code {
   font-size: var(--nope-text-sm);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: var(--nope-space-sm);
 }
 
 .field-group-subtitle {
@@ -234,7 +234,7 @@ code {
   font-size: var(--nope-text-sm);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
-  margin-bottom: 2px;
+  margin-bottom: var(--nope-space-sm);
   font-family: var(--nope-font-sans);
 }
 
