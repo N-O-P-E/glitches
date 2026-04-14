@@ -800,7 +800,7 @@ a {
 
 .create-issue-field-label {
   display: block;
-  margin-bottom: var(--nope-space-sm);
+  margin-bottom: 6px;
   color: var(--nope-text-primary);
   font-size: var(--nope-text-xxs);
   font-weight: var(--nope-font-medium);
@@ -1113,7 +1113,7 @@ a {
 
 .searchable-select-label {
   display: block;
-  margin-bottom: var(--nope-space-sm);
+  margin-bottom: 6px;
   color: var(--nope-text-primary);
   font-size: var(--nope-text-xxs);
   font-weight: var(--nope-font-medium);
@@ -1398,7 +1398,7 @@ a {
 
 .jira-epic-select-label {
   display: block;
-  margin-bottom: var(--nope-space-sm);
+  margin-bottom: 6px;
   color: var(--nope-text-primary);
   font-size: var(--nope-text-xxs);
   font-weight: var(--nope-font-medium);
