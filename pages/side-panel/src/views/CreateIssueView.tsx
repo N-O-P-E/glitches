@@ -95,7 +95,7 @@ export default function CreateIssueView({
   onBack,
   onSuccess,
   onDismissOverlay,
-  onOpenWizard,
+  // onOpenWizard removed (Complete Claude Code setup button no longer shown)
   githubConnected,
   jiraConnected,
   productiveConnected,
@@ -908,14 +908,14 @@ export default function CreateIssueView({
             ))}
           </div>
 
-          <button onClick={onSuccess} className="create-issue-success-secondary-btn">
-            Report another issue
-          </button>
-          {autoFixResult === 'no-workflow' && (
-            <button onClick={() => onOpenWizard?.(2)} className="create-issue-success-setup-btn">
-              Complete Claude Code setup
+          <div className="sidepanel-connectors-card" style={{ width: '100%' }}>
+            <button
+              onClick={onSuccess}
+              className="btn btn-primary btn-full"
+              style={{ borderRadius: 'var(--nope-card-radius)' }}>
+              Report another issue
             </button>
-          )}
+          </div>
         </section>
       </main>
     );
