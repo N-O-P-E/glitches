@@ -39,6 +39,15 @@ export default function SidePanel() {
   const [productiveConnected, setProductiveConnected] = useState(false);
   const [connectionsReady, setConnectionsReady] = useState(false);
   const [themeVeil, setThemeVeil] = useState(false);
+  const [baseTheme, setBaseTheme] = useState<'auto' | 'dark' | 'light'>('auto');
+
+  // Load base theme from storage on mount
+  useEffect(() => {
+    chrome.storage.local.get('theme', result => {
+      const saved = result.theme as 'auto' | 'dark' | 'light' | undefined;
+      if (saved) setBaseTheme(saved);
+    });
+  }, []);
 
   /** Cross-fade the side panel + page when switching themes. applyFn runs at the midpoint. */
   const transitionTheme = useCallback((applyFn: () => void) => {
@@ -56,6 +65,18 @@ export default function SidePanel() {
       });
     }, 180);
   }, []);
+
+  const cycleBaseTheme = useCallback(() => {
+    const order: Array<'auto' | 'dark' | 'light'> = ['auto', 'dark', 'light'];
+    const next = order[(order.indexOf(baseTheme) + 1) % order.length];
+    transitionTheme(() => {
+      setBaseTheme(next);
+      chrome.storage.local.set({ theme: next });
+      applyBaseTheme(next);
+      // Also notify background to update overlay theme
+      chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { theme } }).catch(() => {});
+    });
+  }, [baseTheme, transitionTheme, theme]);
 
   const openSettings = (section?: string) => {
     void chrome.runtime.sendMessage({
@@ -259,6 +280,8 @@ export default function SidePanel() {
             key={refreshKey}
             onOpenSettings={(section?: string) => openSettings(section)}
             themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
+            baseTheme={baseTheme}
+            onCycleBaseTheme={cycleBaseTheme}
             onMount={() => {
               // Dismiss any stale overlay when returning to home
               chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
