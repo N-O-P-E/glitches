@@ -331,9 +331,9 @@
      DOT GRID
      ═══════════════════════════════════════ */
 
-  --nope-grid-dot-color: rgba(255, 255, 255, 0.28);
-  --nope-grid-dot-highlight: rgba(255, 255, 255, 0.55);
+  --nope-grid-dot-color: rgba(255, 255, 255, 0.12);
+  --nope-grid-dot-highlight: rgba(255, 255, 255, 0.3);
   --nope-grid-dot-size: 1px;
   --nope-grid-gap: 16px;
-  --nope-grid-opacity: 0.8;
+  --nope-grid-opacity: 0.9;
 }

@@ -9,7 +9,7 @@ const DotGridBackground = () => {
     const mask = `radial-gradient(300px circle at ${e.clientX}px ${e.clientY}px, black 0%, transparent 100%)`;
     el.style.maskImage = mask;
     (el.style as unknown as Record<string, string>).WebkitMaskImage = mask;
-    el.style.opacity = '0.6';
+    el.style.opacity = '0.35';
   }, []);
 
   const handleMouseLeave = useCallback(() => {
