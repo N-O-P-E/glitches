@@ -36,6 +36,7 @@ export default function SidePanel() {
   const isRecordingRef = useRef(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [jiraConnected, setJiraConnected] = useState(false);
+  const [productiveConnected, setProductiveConnected] = useState(false);
   const [connectionsReady, setConnectionsReady] = useState(false);
   const [themeVeil, setThemeVeil] = useState(false);
 
@@ -76,9 +77,16 @@ export default function SidePanel() {
       });
     });
 
-    void Promise.all([githubPromise, jiraPromise]).then(([github, jira]) => {
+    const productivePromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_PRODUCTIVE_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
+    });
+
+    void Promise.all([githubPromise, jiraPromise, productivePromise]).then(([github, jira, productive]) => {
       setGithubConnected(github);
       setJiraConnected(jira);
+      setProductiveConnected(productive);
       setConnectionsReady(true);
     });
   }, []);
@@ -222,7 +230,10 @@ export default function SidePanel() {
       <div className="sidepanel-shell-gradient" />
       {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
       <div className={`sidepanel-shell-content${themeVeil ? 'sidepanel-shell-content--veil' : ''}`}>
-        {view === 'home' && !connectionsReady ? null : view === 'home' && !githubConnected && !jiraConnected ? (
+        {view === 'home' && !connectionsReady ? null : view === 'home' &&
+          !githubConnected &&
+          !jiraConnected &&
+          !productiveConnected ? (
           <section className="sidepanel-empty-state">
             <div className="sidepanel-empty-state-icon-wrap">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -270,6 +281,7 @@ export default function SidePanel() {
             onOpenWizard={() => openSettings()}
             githubConnected={githubConnected}
             jiraConnected={jiraConnected}
+            productiveConnected={productiveConnected}
             onBack={() => {
               setView('home');
               setCaptureData(null);
