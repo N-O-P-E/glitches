@@ -735,15 +735,16 @@ export default function CreateIssueView({
 
       if (finalUrl) {
         setSuccessUrl(finalUrl);
+        if (errors.length > 0) {
+          // Partial success — show which platforms failed below the success screen
+          setAutoFixError(errors.join(' · '));
+        }
         // Dismiss the overlay — pass URL so SidePanel knows success is showing (prevents tab-switch reset)
         onDismissOverlay?.(finalUrl);
       }
       if (errors.length > 0 && !finalUrl) {
         setError(errors.join('; '));
         setSubmitting(false);
-      } else if (errors.length > 0 && finalUrl) {
-        // Partial success — still show success but log the error
-        console.warn('[VIR] Partial submit errors:', errors);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create issue');
@@ -843,13 +844,24 @@ export default function CreateIssueView({
                   : 'Now use your favorite claw to fix this issue properly.'}
           </p>
 
+          {/* Partial failure notice — shown when some platforms failed but at least one succeeded */}
+          {!autoFixResult && autoFixError && (
+            <p className="create-issue-success-subtitle" style={{ color: 'var(--status-error)', marginTop: 0 }}>
+              ⚠ Also failed: {autoFixError}
+            </p>
+          )}
+
           <a
             href={successUrl}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => onSuccess()}
             className="create-issue-success-link">
-            {successUrl.includes('atlassian') ? 'View in Jira' : 'View on GitHub'}
+            {successUrl.includes('atlassian')
+              ? 'View in Jira'
+              : successUrl.includes('productive.io')
+                ? 'View in Productive'
+                : 'View on GitHub'}
             <svg
               width="14"
               height="14"
