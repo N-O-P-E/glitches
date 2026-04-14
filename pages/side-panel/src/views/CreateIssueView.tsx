@@ -42,6 +42,13 @@ interface CreateIssueViewProps {
 const BRANCH_PRIORITY = ['main', 'master'];
 const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
 const JIRA_PROJECT_PRESETS_KEY = 'jiraProjectPresets';
+const CONNECTOR_ENABLED_KEY = 'connectorEnabledPresets';
+
+interface ConnectorEnabledPreset {
+  github: boolean;
+  jira: boolean;
+  productive: boolean;
+}
 
 const normalizeHostnameKey = (urlString: string): string => {
   try {
@@ -140,9 +147,16 @@ export default function CreateIssueView({
   /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
   const [urlPresetReady, setUrlPresetReady] = useState(false);
   const [jiraPresetReady, setJiraPresetReady] = useState(false);
-  const githubSelected = !!githubConnected;
-  const jiraSelected = !!jiraConnected;
-  const productiveSelected = !!productiveConnected;
+  // Per-domain connector enabled toggles (default: all enabled)
+  const [githubEnabled, setGithubEnabled] = useState(true);
+  const [jiraEnabled, setJiraEnabled] = useState(true);
+  const [productiveEnabled, setProductiveEnabled] = useState(true);
+  const [connectorPresetReady, setConnectorPresetReady] = useState(false);
+  // Toggles only shown when ≥2 connectors are connected
+  const multipleConnected = [githubConnected, jiraConnected, productiveConnected].filter(Boolean).length > 1;
+  const githubSelected = !!githubConnected && githubEnabled;
+  const jiraSelected = !!jiraConnected && jiraEnabled;
+  const productiveSelected = !!productiveConnected && productiveEnabled;
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
   const hostnameKey = normalizeHostnameKey(currentPageUrl);
@@ -287,6 +301,42 @@ export default function CreateIssueView({
     }, 300);
     return () => clearTimeout(t);
   }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
+
+  // Load per-domain connector enabled state
+  useEffect(() => {
+    setConnectorPresetReady(false);
+    if (!hostnameKey) {
+      setConnectorPresetReady(true);
+      return;
+    }
+    void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
+      const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
+      const preset = all[hostnameKey];
+      if (preset) {
+        if (githubConnected) setGithubEnabled(preset.github ?? true);
+        if (jiraConnected) setJiraEnabled(preset.jira ?? true);
+        if (productiveConnected) setProductiveEnabled(preset.productive ?? true);
+      }
+      setConnectorPresetReady(true);
+    });
+  }, [hostnameKey, githubConnected, jiraConnected, productiveConnected]);
+
+  // Auto-save connector enabled state per domain
+  useEffect(() => {
+    if (!hostnameKey || !connectorPresetReady) return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
+        const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
+        void chrome.storage.local.set({
+          [CONNECTOR_ENABLED_KEY]: {
+            ...all,
+            [hostnameKey]: { github: githubEnabled, jira: jiraEnabled, productive: productiveEnabled },
+          },
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hostnameKey, githubEnabled, jiraEnabled, productiveEnabled, connectorPresetReady]);
 
   // Fetch JIRA issue types when project changes
   useEffect(() => {
@@ -967,96 +1017,107 @@ export default function CreateIssueView({
             onClick={() => {
               if (!githubConnected) openOptionsSection('github');
             }}
+            isEnabled={githubConnected && multipleConnected ? githubEnabled : undefined}
+            onToggle={githubConnected && multipleConnected ? () => setGithubEnabled(v => !v) : undefined}
           />
 
           {githubConnected && (
-            <div className="connector-fields-group">
-              {/* Repository + Branch */}
-              <div className="create-issue-row create-issue-row--two-col">
-                <div className="create-issue-col create-issue-col--grow">
-                  <SearchableSelect
-                    label="Repository"
-                    value={selectedRepo}
-                    onChange={repo => {
-                      setSelectedRepo(repo);
-                      setSelectedBranch('');
-                      setBranches([]);
-                      chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-                    }}
-                    options={[...repos].sort(localeSort).map(r => ({
-                      value: r,
-                      label: r.split('/')[1] ?? r,
-                      searchText: r,
-                    }))}
-                    placeholder="Select repo..."
-                  />
-                </div>
-                {selectedRepo && (
+            <div
+              className={`connector-fields-wrap${!githubEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              <div className="connector-fields-group">
+                {/* Repository + Branch */}
+                <div className="create-issue-row create-issue-row--two-col">
                   <div className="create-issue-col create-issue-col--grow">
                     <SearchableSelect
-                      label="Branch"
-                      value={selectedBranch}
-                      loading={branchesLoading}
-                      onChange={branch => {
-                        setSelectedBranch(branch);
-                        chrome.storage.local.set({ selectedBranch: branch });
+                      label="Repository"
+                      value={selectedRepo}
+                      onChange={repo => {
+                        setSelectedRepo(repo);
+                        setSelectedBranch('');
+                        setBranches([]);
+                        chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
                       }}
-                      options={branches.map(branch => ({
-                        value: branch.name,
-                        label: branch.name,
-                        searchText: branch.name,
+                      options={[...repos].sort(localeSort).map(r => ({
+                        value: r,
+                        label: r.split('/')[1] ?? r,
+                        searchText: r,
                       }))}
-                      placeholder={branchesLoading ? 'Loading branches...' : 'Select branch'}
-                      emptyMessage="No branches found"
+                      placeholder="Select repo..."
                     />
                   </div>
-                )}
-              </div>
-
-              {/* Labels + Assignee */}
-              {selectedRepo && (
-                <div className="create-issue-row create-issue-row--two-col-wide">
-                  <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
-                  <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
-                </div>
-              )}
-
-              {/* Claude Code — inline, no status dot */}
-              {selectedRepo &&
-                (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
-                  <div
-                    className="create-issue-autofix-inline"
-                    role="switch"
-                    aria-checked={autoFixChecked}
-                    tabIndex={0}
-                    onClick={() => setAutoFixChecked(v => !v)}
-                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
-                    <span className="create-issue-autofix-inline-label">Auto-fix with Claude Code</span>
-                    <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
-                      <div className="create-issue-toggle-knob" />
+                  {selectedRepo && (
+                    <div className="create-issue-col create-issue-col--grow">
+                      <SearchableSelect
+                        label="Branch"
+                        value={selectedBranch}
+                        loading={branchesLoading}
+                        onChange={branch => {
+                          setSelectedBranch(branch);
+                          chrome.storage.local.set({ selectedBranch: branch });
+                        }}
+                        options={branches.map(branch => ({
+                          value: branch.name,
+                          label: branch.name,
+                          searchText: branch.name,
+                        }))}
+                        placeholder={branchesLoading ? 'Loading branches...' : 'Select branch'}
+                        emptyMessage="No branches found"
+                      />
                     </div>
+                  )}
+                </div>
+
+                {/* Labels + Assignee */}
+                {selectedRepo && (
+                  <div className="create-issue-row create-issue-row--two-col-wide">
+                    <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
+                    <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
                   </div>
-                ) : (
-                  <p className="create-issue-autofix-nudge">
-                    {!autoFixAvailable ? (
-                      <>
-                        Claude Code not configured ·{' '}
-                        <button type="button" className="create-issue-autofix-nudge-link" onClick={openAutofixOptions}>
-                          Set up
-                        </button>
-                      </>
-                    ) : repoHasSecret === null || repoHasWorkflow === null ? (
-                      'Checking Claude Code…'
-                    ) : (
-                      <>
-                        Repo needs Claude Code config ·{' '}
-                        <button type="button" className="create-issue-autofix-nudge-link" onClick={openAutofixOptions}>
-                          Set up
-                        </button>
-                      </>
-                    )}
-                  </p>
-                ))}
+                )}
+
+                {/* Claude Code — inline, no status dot */}
+                {selectedRepo &&
+                  (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
+                    <div
+                      className="create-issue-autofix-inline"
+                      role="switch"
+                      aria-checked={autoFixChecked}
+                      tabIndex={0}
+                      onClick={() => setAutoFixChecked(v => !v)}
+                      onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+                      <span className="create-issue-autofix-inline-label">Auto-fix with Claude Code</span>
+                      <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                        <div className="create-issue-toggle-knob" />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="create-issue-autofix-nudge">
+                      {!autoFixAvailable ? (
+                        <>
+                          Claude Code not configured ·{' '}
+                          <button
+                            type="button"
+                            className="create-issue-autofix-nudge-link"
+                            onClick={openAutofixOptions}>
+                            Set up
+                          </button>
+                        </>
+                      ) : repoHasSecret === null || repoHasWorkflow === null ? (
+                        'Checking Claude Code…'
+                      ) : (
+                        <>
+                          Repo needs Claude Code config ·{' '}
+                          <button
+                            type="button"
+                            className="create-issue-autofix-nudge-link"
+                            onClick={openAutofixOptions}>
+                            Set up
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  ))}
+              </div>
             </div>
           )}
 
@@ -1074,80 +1135,85 @@ export default function CreateIssueView({
             onClick={() => {
               if (!jiraConnected) openOptionsSection('jira');
             }}
+            isEnabled={jiraConnected && multipleConnected ? jiraEnabled : undefined}
+            onToggle={jiraConnected && multipleConnected ? () => setJiraEnabled(v => !v) : undefined}
           />
 
           {jiraConnected ? (
-            <div className="connector-fields-group">
-              {/* Project + Type */}
-              <div className="create-issue-row create-issue-row--jira-top">
-                <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
-                  <JiraProjectSelect
-                    selected={selectedJiraProject}
-                    onChange={key => {
-                      setSelectedJiraProject(key);
-                      setSelectedJiraEpic('');
-                      chrome.storage.local.set({ selectedJiraProject: key });
-                    }}
-                  />
-                </div>
-                <div className="create-issue-col create-issue-col--fixed">
-                  <SearchableSelect
-                    label="Type"
-                    value={selectedIssueType}
-                    onChange={setSelectedIssueType}
-                    options={[...jiraIssueTypes]
-                      .sort((a, b) => localeSort(a.name, b.name))
-                      .map(t => ({
-                        value: t.id,
-                        label: t.name,
-                      }))}
-                    placeholder="Type"
-                  />
-                </div>
-              </div>
-
-              {/* Assignee + Priority */}
-              {selectedJiraProject && (
-                <div className="create-issue-row create-issue-row--jira-secondary">
-                  <div className="create-issue-col create-issue-col--grow">
-                    <SearchableSelect
-                      label="Assignee"
-                      value={selectedJiraAssignee}
-                      onChange={setSelectedJiraAssignee}
-                      options={[
-                        { value: '', label: 'Unassigned' },
-                        ...[...jiraAssignees]
-                          .sort((a, b) => localeSort(a.displayName, b.displayName))
-                          .map(a => ({ value: a.accountId, label: a.displayName })),
-                      ]}
-                      placeholder="Unassigned"
+            <div
+              className={`connector-fields-wrap${!jiraEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              <div className="connector-fields-group">
+                {/* Project + Type */}
+                <div className="create-issue-row create-issue-row--jira-top">
+                  <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
+                    <JiraProjectSelect
+                      selected={selectedJiraProject}
+                      onChange={key => {
+                        setSelectedJiraProject(key);
+                        setSelectedJiraEpic('');
+                        chrome.storage.local.set({ selectedJiraProject: key });
+                      }}
                     />
                   </div>
                   <div className="create-issue-col create-issue-col--fixed">
                     <SearchableSelect
-                      label="Priority"
-                      value={selectedJiraPriority}
-                      onChange={setSelectedJiraPriority}
-                      options={[...jiraPriorities]
+                      label="Type"
+                      value={selectedIssueType}
+                      onChange={setSelectedIssueType}
+                      options={[...jiraIssueTypes]
                         .sort((a, b) => localeSort(a.name, b.name))
-                        .map(p => ({
-                          value: p.id,
-                          label: p.name,
+                        .map(t => ({
+                          value: t.id,
+                          label: t.name,
                         }))}
-                      placeholder="Default"
+                      placeholder="Type"
                     />
                   </div>
                 </div>
-              )}
 
-              {/* Epic */}
-              {selectedJiraProject && (
-                <JiraEpicSelect
-                  projectKey={selectedJiraProject}
-                  selected={selectedJiraEpic}
-                  onChange={setSelectedJiraEpic}
-                />
-              )}
+                {/* Assignee + Priority */}
+                {selectedJiraProject && (
+                  <div className="create-issue-row create-issue-row--jira-secondary">
+                    <div className="create-issue-col create-issue-col--grow">
+                      <SearchableSelect
+                        label="Assignee"
+                        value={selectedJiraAssignee}
+                        onChange={setSelectedJiraAssignee}
+                        options={[
+                          { value: '', label: 'Unassigned' },
+                          ...[...jiraAssignees]
+                            .sort((a, b) => localeSort(a.displayName, b.displayName))
+                            .map(a => ({ value: a.accountId, label: a.displayName })),
+                        ]}
+                        placeholder="Unassigned"
+                      />
+                    </div>
+                    <div className="create-issue-col create-issue-col--fixed">
+                      <SearchableSelect
+                        label="Priority"
+                        value={selectedJiraPriority}
+                        onChange={setSelectedJiraPriority}
+                        options={[...jiraPriorities]
+                          .sort((a, b) => localeSort(a.name, b.name))
+                          .map(p => ({
+                            value: p.id,
+                            label: p.name,
+                          }))}
+                        placeholder="Default"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {/* Epic */}
+                {selectedJiraProject && (
+                  <JiraEpicSelect
+                    projectKey={selectedJiraProject}
+                    selected={selectedJiraEpic}
+                    onChange={setSelectedJiraEpic}
+                  />
+                )}
+              </div>
             </div>
           ) : null}
 
@@ -1165,48 +1231,53 @@ export default function CreateIssueView({
             onClick={() => {
               if (!productiveConnected) openOptionsSection('productive');
             }}
+            isEnabled={productiveConnected && multipleConnected ? productiveEnabled : undefined}
+            onToggle={productiveConnected && multipleConnected ? () => setProductiveEnabled(v => !v) : undefined}
           />
 
           {productiveConnected ? (
-            <div className="connector-fields-group">
-              {/* Project + Task List */}
-              <div className="create-issue-row create-issue-row--two-col">
-                <div className="create-issue-col create-issue-col--grow">
-                  <ProductiveProjectSelect
-                    selected={selectedProductiveProject}
-                    onChange={id => {
-                      setSelectedProductiveProject(id);
-                      setSelectedProductiveTaskList('');
-                      setSelectedProductiveAssignee('');
-                      chrome.storage.local.set({ selectedProductiveProject: id });
-                    }}
-                  />
+            <div
+              className={`connector-fields-wrap${!productiveEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              <div className="connector-fields-group">
+                {/* Project + Task List */}
+                <div className="create-issue-row create-issue-row--two-col">
+                  <div className="create-issue-col create-issue-col--grow">
+                    <ProductiveProjectSelect
+                      selected={selectedProductiveProject}
+                      onChange={id => {
+                        setSelectedProductiveProject(id);
+                        setSelectedProductiveTaskList('');
+                        setSelectedProductiveAssignee('');
+                        chrome.storage.local.set({ selectedProductiveProject: id });
+                      }}
+                    />
+                  </div>
+                  <div className="create-issue-col create-issue-col--grow">
+                    <ProductiveTaskListSelect
+                      projectId={selectedProductiveProject}
+                      selected={selectedProductiveTaskList}
+                      onChange={id => {
+                        setSelectedProductiveTaskList(id);
+                        chrome.storage.local.set({ selectedProductiveTaskList: id });
+                      }}
+                    />
+                  </div>
                 </div>
-                <div className="create-issue-col create-issue-col--grow">
-                  <ProductiveTaskListSelect
-                    projectId={selectedProductiveProject}
-                    selected={selectedProductiveTaskList}
-                    onChange={id => {
-                      setSelectedProductiveTaskList(id);
-                      chrome.storage.local.set({ selectedProductiveTaskList: id });
-                    }}
-                  />
-                </div>
-              </div>
 
-              {/* Assignee (only when people loaded) */}
-              {productivePeople.length > 0 && (
-                <SearchableSelect
-                  label="Assignee"
-                  value={selectedProductiveAssignee}
-                  onChange={setSelectedProductiveAssignee}
-                  options={[
-                    { value: '', label: 'No assignee' },
-                    ...productivePeople.map(p => ({ value: p.id, label: p.displayName })),
-                  ]}
-                  placeholder="Select assignee..."
-                />
-              )}
+                {/* Assignee (only when people loaded) */}
+                {productivePeople.length > 0 && (
+                  <SearchableSelect
+                    label="Assignee"
+                    value={selectedProductiveAssignee}
+                    onChange={setSelectedProductiveAssignee}
+                    options={[
+                      { value: '', label: 'No assignee' },
+                      ...productivePeople.map(p => ({ value: p.id, label: p.displayName })),
+                    ]}
+                    placeholder="Select assignee..."
+                  />
+                )}
+              </div>
             </div>
           ) : null}
         </div>

@@ -688,12 +688,25 @@ a {
   position: relative;
 }
 
+/* Accordion collapse wrapper — grid trick for smooth height animation */
+.connector-fields-wrap {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 250ms var(--nope-ease-out-cubic);
+}
+
+.connector-fields-wrap--collapsed {
+  grid-template-rows: 0fr;
+}
+
 /* Connector fields group — replaces stacked card-section--divided rows */
 .connector-fields-group {
   padding: var(--nope-card-padding);
   display: flex;
   flex-direction: column;
   gap: var(--nope-space-md);
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Simplified inline autofix row */
