@@ -859,13 +859,20 @@ a {
   border-radius: var(--nope-btn-radius);
   font-weight: var(--nope-font-semibold);
   letter-spacing: -0.01em;
-  box-shadow: 0 8px 18px rgba(91, 108, 247, 0.28);
+  transition: box-shadow 0.2s var(--nope-ease-out-quad);
+  box-shadow: 0 4px 20px rgba(91, 108, 247, 0.22);
 }
 
+.create-issue-submit-btn:not(.create-issue-submit-btn--disabled):hover {
+  box-shadow: 0 6px 28px rgba(91, 108, 247, 0.35);
+}
+
+/* Disabled: ghost/outline — visually connected to the active style, never jarring */
 .create-issue-submit-btn--disabled {
   box-shadow: none;
-  background: var(--nope-bg-tertiary) !important;
+  background: transparent !important;
   color: var(--nope-text-tertiary) !important;
+  border: 1px solid var(--nope-border) !important;
   opacity: 1 !important;
   cursor: not-allowed;
 }
@@ -877,15 +884,17 @@ a {
   gap: var(--nope-space-md);
 }
 
+/* Shortcut badges inherit button text color — dark on active (white bg), muted on disabled */
 .create-issue-submit-shortcut {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   font-size: 10px;
   font-family: var(--nope-font-mono, monospace);
   font-weight: var(--nope-font-normal);
   letter-spacing: 0;
-  color: var(--nope-accent);
+  color: currentColor;
+  opacity: 0.45;
 }
 
 .create-issue-submit-key {
@@ -895,7 +904,7 @@ a {
   padding: 1px 4px;
   min-width: 16px;
   border-radius: 3px;
-  border: 1px solid var(--nope-accent);
+  border: 1px solid currentColor;
   background: transparent;
   line-height: 1.5;
   font-style: normal;
