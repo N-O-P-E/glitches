@@ -879,14 +879,27 @@ a {
 }
 
 .create-issue-submit-shortcut {
-  font-size: var(--nope-text-xxs);
-  opacity: 0.9;
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.24);
-  border-radius: var(--nope-radius-sm);
-  padding: 2px var(--nope-space-sm);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  opacity: 0.5;
+  font-size: 10px;
+  font-family: var(--nope-font-mono, monospace);
   font-weight: var(--nope-font-normal);
-  letter-spacing: 0.02em;
+  letter-spacing: 0;
+}
+
+.create-issue-submit-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 4px;
+  min-width: 16px;
+  border-radius: 3px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.1);
+  line-height: 1.5;
+  font-style: normal;
 }
 
 .create-issue-success {

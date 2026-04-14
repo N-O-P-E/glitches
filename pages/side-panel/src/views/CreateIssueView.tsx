@@ -1314,7 +1314,10 @@ export default function CreateIssueView({
             ) : (
               <span className="create-issue-submit-btn-content">
                 Submit
-                <span className="create-issue-submit-shortcut">{'\u2318'} + Enter</span>
+                <span className="create-issue-submit-shortcut">
+                  <kbd className="create-issue-submit-key">⌘</kbd>
+                  <kbd className="create-issue-submit-key">↵</kbd>
+                </span>
               </span>
             )}
           </button>
