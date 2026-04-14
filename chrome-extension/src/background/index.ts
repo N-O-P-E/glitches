@@ -12,6 +12,15 @@ import {
   handleCreateJiraEpic,
   handleCreateJiraIssue,
 } from './jira.js';
+import {
+  handleValidateProductiveToken,
+  handleRemoveProductiveToken,
+  handleCheckProductiveStatus,
+  handleFetchProductiveProjects,
+  handleFetchProductiveTaskLists,
+  handleFetchProductivePeople,
+  handleCreateProductiveTask,
+} from './productive.js';
 import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
@@ -125,7 +134,7 @@ const DEFAULT_OVERLAY_THEME_DARK = {
   surface: '#0a0a0a',
   textPrimary: '#ededed',
   textSecondary: '#888888',
-  border: '#1a1a1a',
+  border: '#2c2c2c',
   drawDefault: '#000000',
   textTertiary: '#666666',
   interactionHover: 'rgba(255, 255, 255, 0.08)',
@@ -390,6 +399,44 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'CREATE_JIRA_ISSUE') {
       handleCreateJiraIssue(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'VALIDATE_PRODUCTIVE_TOKEN') {
+      void handleValidateProductiveToken(
+        message as { type: 'VALIDATE_PRODUCTIVE_TOKEN'; payload: { apiToken: string; orgId: string } },
+        sendResponse,
+      );
+      return true;
+    }
+    if (message.type === 'REMOVE_PRODUCTIVE_TOKEN') {
+      void handleRemoveProductiveToken(sendResponse);
+      return true;
+    }
+    if (message.type === 'CHECK_PRODUCTIVE_STATUS') {
+      void handleCheckProductiveStatus(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_PRODUCTIVE_PROJECTS') {
+      void handleFetchProductiveProjects(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_PRODUCTIVE_TASK_LISTS') {
+      void handleFetchProductiveTaskLists(
+        message as { type: 'FETCH_PRODUCTIVE_TASK_LISTS'; payload: { projectId: string } },
+        sendResponse,
+      );
+      return true;
+    }
+    if (message.type === 'FETCH_PRODUCTIVE_PEOPLE') {
+      void handleFetchProductivePeople(
+        message as { type: 'FETCH_PRODUCTIVE_PEOPLE'; payload: { projectId: string } },
+        sendResponse,
+      );
+      return true;
+    }
+    if (message.type === 'CREATE_PRODUCTIVE_TASK') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      void handleCreateProductiveTask(message as any, sendResponse);
       return true;
     }
     return false;
