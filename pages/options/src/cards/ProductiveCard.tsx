@@ -73,9 +73,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
         title="Productive"
         status={connected ? 'green' : 'red'}
         headerRight={
-          <span className="text-text-tertiary text-xs">
-            {connected ? (displayName ? `${displayName} · ${orgId}` : orgId) : 'Not connected'}
-          </span>
+          <span className="text-text-tertiary text-xs">{connected ? displayName || 'Connected' : 'Not connected'}</span>
         }>
         {/* Organization ID — always first */}
         <div className="card-section">
