@@ -165,6 +165,8 @@ export default function HomeView({
 
   // JIRA state
   const [jiraConnected, setJiraConnected] = useState(false);
+  const [productiveConnected, setProductiveConnected] = useState(false);
+  const [productiveUser, setProductiveUser] = useState('');
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [jiraDomain, setJiraDomain] = useState('');
 
@@ -199,13 +201,25 @@ export default function HomeView({
     chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
       setJiraConnected(!!response?.connected);
     });
-    chrome.storage.local.get(['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain'], result => {
-      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
-      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
-      if (result.selectedJiraProject) {
-        setSelectedJiraProject(result.selectedJiraProject as string);
-      }
-    });
+    // Load Productive status
+    chrome.runtime.sendMessage(
+      { type: 'CHECK_PRODUCTIVE_STATUS' },
+      (response: { connected: boolean; displayName?: string }) => {
+        setProductiveConnected(!!response?.connected);
+        if (response?.displayName) setProductiveUser(response.displayName);
+      },
+    );
+    chrome.storage.local.get(
+      ['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain', 'productiveUser'],
+      result => {
+        if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+        if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+        if (result.productiveUser) setProductiveUser(result.productiveUser as string);
+        if (result.selectedJiraProject) {
+          setSelectedJiraProject(result.selectedJiraProject as string);
+        }
+      },
+    );
   }, []);
 
   // Listen for tool switch messages from content-UI
@@ -719,6 +733,16 @@ export default function HomeView({
             borderTop
             status={jiraConnected ? jiraDomain || 'Connected' : 'Not connected'}
             onClick={() => onOpenSettings?.('jira')}
+          />
+
+          <ConnectorRow
+            name="Productive"
+            dotTone={productiveConnected ? 'green' : 'red'}
+            statusTone={productiveConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            borderTop
+            status={productiveConnected ? productiveUser || 'Connected' : 'Not connected'}
+            onClick={() => onOpenSettings?.('productive')}
           />
         </section>
       </div>
