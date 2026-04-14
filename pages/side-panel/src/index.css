@@ -999,6 +999,7 @@ a {
 
 .create-issue-result-platform {
   flex: 1;
+  text-align: left;
   font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
