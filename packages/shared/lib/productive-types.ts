@@ -114,4 +114,15 @@ export type ProductiveMessage =
   | FetchProductiveProjectsMessage
   | FetchProductiveTaskListsMessage
   | FetchProductivePeopleMessage
-  | CreateProductiveTaskMessage;
+  | CreateProductiveTaskMessage
+  | AttachScreenshotToProductiveTaskMessage;
+
+export interface AttachScreenshotToProductiveTaskMessage {
+  type: 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK';
+  payload: { taskId: string; screenshotDataUrl: string };
+}
+
+export interface AttachScreenshotToProductiveTaskResponse {
+  success: boolean;
+  error?: string;
+}

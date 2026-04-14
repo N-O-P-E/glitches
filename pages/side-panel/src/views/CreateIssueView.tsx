@@ -143,7 +143,19 @@ export default function CreateIssueView({
   // Submit result state
   const [successUrl, setSuccessUrl] = useState('');
   const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
-  const [autoFixError, setAutoFixError] = useState<string | null>(null);
+  const [, setAutoFixError] = useState<string | null>(null);
+  const [submitResults, setSubmitResults] = useState<
+    Array<{
+      platform: 'github' | 'jira' | 'productive';
+      success: boolean;
+      url?: string;
+      taskId?: string;
+      error?: string;
+    }>
+  >([]);
+  const [productiveTaskId, setProductiveTaskId] = useState('');
+  const [attachingScreenshot, setAttachingScreenshot] = useState(false);
+  const [screenshotAttached, setScreenshotAttached] = useState(false);
   const [activeTabUrl, setActiveTabUrl] = useState('');
   /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
   const [urlPresetReady, setUrlPresetReady] = useState(false);
@@ -698,6 +710,7 @@ export default function CreateIssueView({
             platform: 'productive' as const,
             success: !!response?.success,
             url: response?.taskUrl,
+            taskId: response?.taskId,
             error: response?.error,
           };
         })();
@@ -732,6 +745,24 @@ export default function CreateIssueView({
           errors.push(result.reason instanceof Error ? result.reason.message : 'Unknown error');
         }
       }
+
+      const collected: typeof submitResults = [];
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          const r = result.value;
+          collected.push({
+            platform: r.platform,
+            success: r.success,
+            url: r.url,
+            taskId: (r as { taskId?: string }).taskId,
+            error: r.error,
+          });
+          if (r.platform === 'productive' && r.success && (r as { taskId?: string }).taskId) {
+            setProductiveTaskId((r as { taskId?: string }).taskId ?? '');
+          }
+        }
+      }
+      setSubmitResults(collected);
 
       if (finalUrl) {
         setSuccessUrl(finalUrl);
@@ -800,6 +831,27 @@ export default function CreateIssueView({
   }, [selectedRepo]);
 
   if (successUrl !== undefined && successUrl !== '') {
+    const platformLabels: Record<string, string> = {
+      github: 'GitHub',
+      jira: 'Jira',
+      productive: 'Productive',
+    };
+
+    const handleAttachScreenshot = async () => {
+      if (!productiveTaskId || !captureData?.screenshotDataUrl) return;
+      setAttachingScreenshot(true);
+      try {
+        const res = (await chrome.runtime.sendMessage({
+          type: 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK',
+          payload: { taskId: productiveTaskId, screenshotDataUrl: captureData.screenshotDataUrl },
+        })) as { success: boolean; error?: string };
+        if (res?.success) setScreenshotAttached(true);
+      } catch {
+        // silent
+      }
+      setAttachingScreenshot(false);
+    };
+
     return (
       <main className="create-issue-success">
         <section className="create-issue-success-card" aria-live="polite">
@@ -834,49 +886,58 @@ export default function CreateIssueView({
 
           <h2 className="create-issue-success-title">Issue reported</h2>
 
-          <p className="create-issue-success-subtitle">
-            {autoFixResult === 'triggered'
-              ? 'Claude Code is analyzing the issue and will open a PR with the fix.'
-              : autoFixResult === 'no-workflow'
-                ? 'Issue labeled for auto-fix, but the workflow file is missing. Add it via Settings to enable Claude Code.'
-                : autoFixResult === 'failed'
-                  ? `Auto-fix setup failed${autoFixError ? `: ${autoFixError}` : '.'}`
-                  : 'Now use your favorite claw to fix this issue properly.'}
-          </p>
-
-          {/* Partial failure notice — shown when some platforms failed but at least one succeeded */}
-          {!autoFixResult && autoFixError && (
-            <p className="create-issue-success-subtitle" style={{ color: 'var(--status-error)', marginTop: 0 }}>
-              ⚠ Also failed: {autoFixError}
+          {autoFixResult === 'triggered' && (
+            <p className="create-issue-success-subtitle">
+              Claude Code is analyzing the issue and will open a PR with the fix.
+            </p>
+          )}
+          {autoFixResult === 'no-workflow' && (
+            <p className="create-issue-success-subtitle">
+              Issue labeled for auto-fix, but the workflow file is missing.
             </p>
           )}
 
-          <a
-            href={successUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => onSuccess()}
-            className="create-issue-success-link">
-            {successUrl.includes('atlassian')
-              ? 'View in Jira'
-              : successUrl.includes('productive.io')
-                ? 'View in Productive'
-                : 'View on GitHub'}
-            <svg
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              aria-hidden="true">
-              <path
-                d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
-                stroke="currentColor"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-            </svg>
-          </a>
+          {/* Per-platform result rows */}
+          <div className="create-issue-results">
+            {submitResults.map(r => (
+              <div key={r.platform} className="create-issue-result-row">
+                <span className={`sidepanel-connector-dot sidepanel-connector-dot--${r.success ? 'green' : 'red'}`} />
+                <div className="create-issue-result-body">
+                  <span className="create-issue-result-platform">{platformLabels[r.platform] ?? r.platform}</span>
+                  {!r.success && r.error && <span className="create-issue-result-error">{r.error}</span>}
+                  {r.success && r.url && (
+                    <a href={r.url} target="_blank" rel="noopener noreferrer" className="create-issue-result-link">
+                      View {platformLabels[r.platform]}
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                        <path
+                          d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
+                          stroke="currentColor"
+                          strokeWidth="1.5"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </a>
+                  )}
+                  {r.platform === 'productive' &&
+                    r.success &&
+                    productiveTaskId &&
+                    captureData?.screenshotDataUrl &&
+                    !screenshotAttached && (
+                      <button
+                        type="button"
+                        onClick={() => void handleAttachScreenshot()}
+                        disabled={attachingScreenshot}
+                        className="create-issue-result-attach-btn">
+                        {attachingScreenshot ? 'Attaching…' : 'Attach screenshot'}
+                      </button>
+                    )}
+                  {r.platform === 'productive' && screenshotAttached && (
+                    <span className="create-issue-result-attached">Screenshot attached</span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
 
           <button onClick={onSuccess} className="create-issue-success-secondary-btn">
             Report another issue

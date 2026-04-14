@@ -1,5 +1,7 @@
 // chrome-extension/src/background/productive.ts
 import type {
+  AttachScreenshotToProductiveTaskMessage,
+  AttachScreenshotToProductiveTaskResponse,
   CheckProductiveStatusResponse,
   CreateProductiveTaskMessage,
   CreateProductiveTaskResponse,
@@ -318,5 +320,94 @@ export const handleCreateProductiveTask = async (
     sendResponse({ success: true, taskUrl, taskId });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to create task.' });
+  }
+};
+
+export const handleAttachScreenshotToProductiveTask = async (
+  message: AttachScreenshotToProductiveTaskMessage,
+  sendResponse: (response: AttachScreenshotToProductiveTaskResponse) => void,
+): Promise<void> => {
+  try {
+    const { taskId, screenshotDataUrl } = message.payload;
+
+    // Decode data URL to blob
+    const [header, base64] = screenshotDataUrl.split(',');
+    const contentType = header.split(':')[1]?.split(';')[0] ?? 'image/jpeg';
+    const ext = contentType.split('/')[1] ?? 'jpg';
+    const binary = atob(base64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const blob = new Blob([bytes], { type: contentType });
+    const fileName = `screenshot.${ext}`;
+
+    // Step 1: Create attachment record
+    const createRes = await productiveFetch('/attachments', {
+      method: 'POST',
+      body: JSON.stringify({
+        data: {
+          type: 'attachments',
+          attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'task' },
+        },
+      }),
+    });
+    if (!createRes.ok) {
+      sendResponse({ success: false, error: `Create attachment failed (${createRes.status})` });
+      return;
+    }
+    const createData = (await createRes.json()) as {
+      data?: { id: string; attributes?: { aws_policy?: { url: string; fields: Record<string, string> } } };
+    };
+    const attachmentId = createData.data?.id;
+    const awsPolicy = createData.data?.attributes?.aws_policy;
+    if (!attachmentId || !awsPolicy) {
+      sendResponse({ success: false, error: 'No S3 upload policy returned' });
+      return;
+    }
+
+    // Step 2: Upload to S3
+    const formData = new FormData();
+    Object.entries(awsPolicy.fields).forEach(([k, v]) => formData.append(k, v));
+    formData.append('file', blob, fileName);
+    const s3Res = await fetch(awsPolicy.url, { method: 'POST', body: formData });
+    if (!s3Res.ok && s3Res.status !== 204) {
+      sendResponse({ success: false, error: `S3 upload failed (${s3Res.status})` });
+      return;
+    }
+    const s3Location = s3Res.headers.get('Location') ?? `${awsPolicy.url}/${awsPolicy.fields.key ?? ''}`;
+
+    // Step 3: Update attachment with S3 path
+    const patchRes = await productiveFetch(`/attachments/${attachmentId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        data: { type: 'attachments', id: attachmentId, attributes: { temp_url: s3Location } },
+      }),
+    });
+    if (!patchRes.ok) {
+      sendResponse({ success: false, error: `Confirm upload failed (${patchRes.status})` });
+      return;
+    }
+
+    // Step 4: Create comment on task linking the attachment
+    const commentRes = await productiveFetch('/comments', {
+      method: 'POST',
+      body: JSON.stringify({
+        data: {
+          type: 'comments',
+          attributes: { body: 'Screenshot from Visual Issue Reporter' },
+          relationships: {
+            subject: { data: { type: 'tasks', id: taskId } },
+            attachments: { data: [{ type: 'attachments', id: attachmentId }] },
+          },
+        },
+      }),
+    });
+    if (!commentRes.ok) {
+      sendResponse({ success: false, error: `Attach to task failed (${commentRes.status})` });
+      return;
+    }
+
+    sendResponse({ success: true });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Attachment failed.' });
   }
 };

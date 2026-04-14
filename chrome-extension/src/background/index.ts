@@ -20,6 +20,7 @@ import {
   handleFetchProductiveTaskLists,
   handleFetchProductivePeople,
   handleCreateProductiveTask,
+  handleAttachScreenshotToProductiveTask,
 } from './productive.js';
 import { Octokit } from '@octokit/rest';
 import type {
@@ -437,6 +438,11 @@ chrome.runtime.onMessage.addListener(
     if (message.type === 'CREATE_PRODUCTIVE_TASK') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       void handleCreateProductiveTask(message as any, sendResponse);
+      return true;
+    }
+    if (message.type === 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK') {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      void handleAttachScreenshotToProductiveTask(message as any, sendResponse);
       return true;
     }
     return false;
