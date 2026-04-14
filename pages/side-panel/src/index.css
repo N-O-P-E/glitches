@@ -1814,3 +1814,33 @@ a {
     background-position: 200% 0;
   }
 }
+
+/* ─── Home view entrance — staggered fade/slide/unblur ─── */
+@keyframes home-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.home-view > .sidepanel-view-content > * {
+  animation: home-enter 0.5s var(--nope-ease-out-quint) both;
+}
+
+.home-view > .sidepanel-view-content > *:nth-child(1) { animation-delay: 0ms; }
+.home-view > .sidepanel-view-content > *:nth-child(2) { animation-delay: 70ms; }
+.home-view > .sidepanel-view-content > *:nth-child(3) { animation-delay: 140ms; }
+.home-view > .sidepanel-view-content > *:nth-child(4) { animation-delay: 210ms; }
+.home-view > .sidepanel-view-content > *:nth-child(5) { animation-delay: 280ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home-view > .sidepanel-view-content > * {
+    animation: none;
+  }
+}

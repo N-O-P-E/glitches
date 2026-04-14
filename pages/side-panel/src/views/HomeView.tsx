@@ -547,7 +547,7 @@ export default function HomeView({
   };
 
   return (
-    <main className="sidepanel-view">
+    <main className="sidepanel-view home-view">
       <div className="sidepanel-view-content sidepanel-view-content--with-footer">
         <header className="home-header">
           <div>
