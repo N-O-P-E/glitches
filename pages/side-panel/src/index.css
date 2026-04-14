@@ -694,6 +694,14 @@ a {
   cursor: pointer;
 }
 
+.create-issue-autofix-switch--setup {
+  transition: background 150ms var(--nope-ease-out-cubic);
+}
+
+.create-issue-autofix-switch--setup:hover {
+  background: var(--nope-bg-tertiary);
+}
+
 .create-issue-autofix-copy {
   flex: 1;
 }

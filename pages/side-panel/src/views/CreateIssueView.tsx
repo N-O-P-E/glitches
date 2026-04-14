@@ -30,7 +30,7 @@ interface CreateIssueViewProps {
   videoUploadStatus?: VideoUploadStatus | null;
   onBack: () => void;
   onSuccess: () => void;
-  onDismissOverlay?: () => void;
+  onDismissOverlay?: (url?: string) => void;
   onOpenWizard?: (chapter: 1 | 2) => void;
   githubConnected?: boolean;
   jiraConnected?: boolean;
@@ -561,8 +561,8 @@ export default function CreateIssueView({
 
       if (finalUrl) {
         setSuccessUrl(finalUrl);
-        // Dismiss the overlay on the page — suppress the TOOL_SWITCHED reset in SidePanel
-        onDismissOverlay?.();
+        // Dismiss the overlay — pass URL so SidePanel knows success is showing (prevents tab-switch reset)
+        onDismissOverlay?.(finalUrl);
       }
       if (errors.length > 0 && !finalUrl) {
         setError(errors.join('; '));
@@ -614,7 +614,6 @@ export default function CreateIssueView({
   }, []);
 
   const openAutofixOptions = useCallback(() => {
-    if (!selectedRepo) return;
     void chrome.runtime.sendMessage({
       type: 'OPEN_OPTIONS_PAGE',
       payload: { section: 'autofix', repo: selectedRepo },
@@ -887,44 +886,63 @@ export default function CreateIssueView({
                 </div>
               )}
 
-              {selectedRepo &&
-                (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
-                  <div
-                    className="card-section card-section--divided create-issue-autofix-switch"
-                    role="switch"
-                    aria-checked={autoFixChecked}
-                    tabIndex={0}
-                    onClick={() => setAutoFixChecked(v => !v)}
-                    onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
-                    <div className="create-issue-autofix-copy">
-                      <div className="create-issue-autofix-title">Claude Code</div>
-                      <div className="create-issue-autofix-subtitle">
-                        Claude Code will analyze this issue and open a PR with a fix
-                      </div>
-                    </div>
-                    <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
-                      <div className="create-issue-toggle-knob" />
-                    </div>
+              {/* Claude Code — always visible when GitHub is connected */}
+              <div
+                className={`card-section card-section--divided create-issue-autofix-switch${
+                  autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true
+                    ? ''
+                    : 'create-issue-autofix-switch--setup'
+                }`}
+                role={autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? 'switch' : 'button'}
+                aria-checked={
+                  autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? autoFixChecked : undefined
+                }
+                tabIndex={0}
+                onClick={() => {
+                  if (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true) {
+                    setAutoFixChecked(v => !v);
+                  } else {
+                    openAutofixOptions();
+                  }
+                }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    if (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true) {
+                      setAutoFixChecked(v => !v);
+                    } else {
+                      openAutofixOptions();
+                    }
+                  }
+                }}>
+                <span
+                  className={`sidepanel-connector-dot sidepanel-connector-dot--${
+                    autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true
+                      ? 'green'
+                      : !autoFixAvailable || repoHasSecret === false || repoHasWorkflow === false
+                        ? 'red'
+                        : 'orange'
+                  }`}
+                />
+                <div className="create-issue-autofix-copy">
+                  <div className="create-issue-autofix-title">Claude Code</div>
+                  <div className="create-issue-autofix-subtitle">
+                    Claude Code will analyze this issue and open a PR with a fix
+                  </div>
+                </div>
+                {autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
+                  <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                    <div className="create-issue-toggle-knob" />
                   </div>
                 ) : (
-                  <ConnectorRow
-                    name="Claude Code"
-                    dotTone={
-                      !autoFixAvailable || repoHasSecret === false || repoHasWorkflow === false ? 'red' : 'orange'
-                    }
-                    statusTone="tertiary"
-                    chevronDirection="right"
-                    borderTop
-                    status={
-                      !autoFixAvailable
-                        ? 'Setup'
-                        : repoHasSecret === null || repoHasWorkflow === null
-                          ? 'Checking…'
-                          : 'Setup'
-                    }
-                    onClick={openAutofixOptions}
-                  />
-                ))}
+                  <span className="sidepanel-connector-status sidepanel-connector-status--tertiary">
+                    {!autoFixAvailable
+                      ? 'Setup'
+                      : repoHasSecret === null || repoHasWorkflow === null
+                        ? 'Checking…'
+                        : 'Setup'}
+                  </span>
+                )}
+              </div>
             </>
           )}
 

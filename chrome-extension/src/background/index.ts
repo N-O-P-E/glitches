@@ -133,7 +133,7 @@ const DEFAULT_OVERLAY_THEME_DARK = {
 
 const DEFAULT_OVERLAY_THEME_LIGHT = {
   accent: '#5b6cf7',
-  accentLight: 'rgba(91, 108, 247, 0.1)',
+  accentLight: 'rgba(0, 0, 0, 0.08)',
   surface: '#fafafa',
   textPrimary: '#171717',
   textSecondary: '#525252',
@@ -191,16 +191,22 @@ const openOrFocusOptionsPage = async (opts?: { section?: string; repo?: string }
     const targetTab = sameWindowTab ?? existingOptionsTabs[0];
 
     if (targetTab.id !== undefined) {
-      await chrome.tabs.update(targetTab.id, { url: targetUrl, active: false });
+      await chrome.tabs.update(targetTab.id, { url: targetUrl, active: true });
+      if (targetTab.windowId !== undefined) {
+        await chrome.windows.update(targetTab.windowId, { focused: true });
+      }
     }
     return;
   }
 
-  await chrome.tabs.create({
+  const newTab = await chrome.tabs.create({
     url: targetUrl,
-    active: false,
+    active: true,
     ...(currentWindowId !== undefined ? { windowId: currentWindowId } : {}),
   });
+  if (newTab.windowId !== undefined) {
+    await chrome.windows.update(newTab.windowId, { focused: true });
+  }
 };
 
 chrome.tabs.onActivated.addListener(async ({ tabId }) => {
@@ -780,11 +786,15 @@ const normalizePathname = (pathname: string): string => {
 };
 
 const extractIssuePageUrl = (body: string): string | null => {
-  // Current format: - **Page:** [https://example.com/path](https://example.com/path)
+  // Table format (current): | Page | [https://example.com](https://example.com) |
+  const tableLinkMatch = body.match(/\|\s*Page\s*\|\s*\[([^\]]+)\]\([^)]+\)/);
+  if (tableLinkMatch?.[1]) return tableLinkMatch[1];
+
+  // Markdown bold format: - **Page:** [https://example.com/path](https://example.com/path)
   const markdownLinkMatch = body.match(/\*\*Page:\*\*\s*\[([^\]]+)\]\([^)]+\)/);
   if (markdownLinkMatch?.[1]) return markdownLinkMatch[1];
 
-  // Legacy/plain format: - **Page:** https://example.com/path
+  // Legacy plain format: - **Page:** https://example.com/path
   const plainUrlMatch = body.match(/\*\*Page:\*\*\s*(https?:\/\/\S+)/);
   if (plainUrlMatch?.[1]) return plainUrlMatch[1];
 

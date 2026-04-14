@@ -23,6 +23,8 @@ export default function SidePanel() {
   };
 
   const suppressOverlayResetRef = useRef(false);
+  // Tracks whether a submitted issue URL is being shown — prevents tab-switch from clearing it
+  const successUrlRef = useRef('');
   const [view, setView] = useState<View>('home');
   const [captureData, setCaptureData] = useState<CaptureCompleteMessage['payload'] | null>(null);
   const [browserMetadata, setBrowserMetadata] = useState<BrowserMetadata | null>(null);
@@ -152,7 +154,8 @@ export default function SidePanel() {
   // Reset to home when switching tabs or navigating (overlay won't survive)
   useEffect(() => {
     const onActivated = () => {
-      if (view === 'create-issue') {
+      // Don't reset if the success screen is showing — user should still be able to see it
+      if (view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);
         setBrowserMetadata(null);
@@ -161,7 +164,7 @@ export default function SidePanel() {
       }
     };
     const onUpdated = (_tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
-      if (changeInfo.url && view === 'create-issue') {
+      if (changeInfo.url && view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);
         setBrowserMetadata(null);
@@ -257,14 +260,16 @@ export default function SidePanel() {
                 if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
               });
             }}
-            onDismissOverlay={() => {
-              // Dismiss overlay but suppress the TOOL_SWITCHED reset so success screen stays
+            onDismissOverlay={(url?: string) => {
+              // Suppress the TOOL_SWITCHED reset so success screen stays visible
               suppressOverlayResetRef.current = true;
+              if (url) successUrlRef.current = url;
               chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
                 if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
               });
             }}
             onSuccess={() => {
+              successUrlRef.current = '';
               setView('home');
               setCaptureData(null);
               setRecordingData(null);
