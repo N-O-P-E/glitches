@@ -157,7 +157,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
         {/* Token row */}
         <div className="card-section card-section--divided">
-          <FormField label="API Token" subtitle={<>Used to create and manage Jira tickets.</>}>
+          <FormField label="API Token">
             <div>
               <div className="flex gap-[var(--nope-space-sm)]">
                 <input

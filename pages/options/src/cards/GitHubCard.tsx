@@ -106,7 +106,7 @@ const GitHubCard = forwardRef<HTMLElement>((_props, ref) => {
         }>
         {/* Token row */}
         <div className="card-section">
-          <FormField label="Personal Access Token" subtitle={'Used to create issues and upload screenshots.'}>
+          <FormField label="Personal Access Token">
             <div>
               <div className="flex gap-[var(--nope-space-sm)]">
                 <input
