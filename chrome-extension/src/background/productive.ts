@@ -206,7 +206,8 @@ export const handleValidateProductiveToken = async (
       return;
     }
 
-    // Step 2: Get current user name from /people/me — falls back to company name or generic string.
+    // Step 2: Get current user email from /people/me (email is unambiguous; full name may belong
+    // to another org member if the token was created in a shared context).
     let displayName = 'Productive User';
     try {
       const meRes = await fetch('https://api.productive.io/api/v2/people/me', {
@@ -221,28 +222,15 @@ export const handleValidateProductiveToken = async (
           data?: { attributes?: { first_name?: string; last_name?: string; email?: string } };
         };
         const attrs = meData?.data?.attributes;
-        if (attrs?.first_name && attrs?.last_name) {
-          displayName = `${attrs.first_name} ${attrs.last_name}`;
-        } else if (attrs?.email) {
+        // Prefer email — it uniquely identifies the token owner; full name may mismatch
+        // if the API returns another person's record.
+        if (attrs?.email) {
           displayName = attrs.email;
-        }
-      } else {
-        // /people/me not available — try /companies for company name
-        const compRes = await fetch('https://api.productive.io/api/v2/companies?page[size]=1', {
-          headers: {
-            'X-Auth-Token': apiToken,
-            'X-Organization-Id': orgId,
-            Accept: 'application/vnd.api+json',
-          },
-        });
-        if (compRes.ok) {
-          const compData = (await compRes.json()) as {
-            data?: Array<{ attributes?: { name?: string } }>;
-          };
-          const name = compData?.data?.[0]?.attributes?.name;
-          if (name) displayName = name;
+        } else if (attrs?.first_name && attrs?.last_name) {
+          displayName = `${attrs.first_name} ${attrs.last_name}`;
         }
       }
+      // /people/me not available — keep 'Productive User' default
     } catch {
       // Display name is non-critical — proceed with generic fallback
     }
