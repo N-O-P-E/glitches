@@ -272,3 +272,40 @@ async function run() {
 }
 
 run().catch(err => { console.error('Fatal:', err); process.exit(1); });
+
+// STANDALONE TEST: Create plain comment, then PATCH with attachment
+async function testCommentFlow() {
+  console.log('\n=== COMMENT FLOW TEST ===');
+  const API_TOKEN = '7e86d4d3-0b76-45c2-addc-5dab34247d46';
+  const ORG_ID = '21562';
+  const h = { 'X-Auth-Token': API_TOKEN, 'X-Organization-Id': ORG_ID, Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' };
+  const r = async (method, path, body) => {
+    const res = await fetch(`https://api.productive.io/api/v2${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+    return { ok: res.ok, status: res.status, json: await res.json().catch(() => ({})) };
+  };
+
+  // Create a test task
+  const proj = await r('GET', '/projects?filter[status]=1&page[size]=1&sort=name');
+  const pid = proj.json?.data?.[0]?.id;
+  const lists = await r('GET', `/task_lists?filter[project_id]=${pid}&filter[status]=1&page[size]=1`);
+  const lid = lists.json?.data?.[0]?.id;
+  const task = await r('POST', '/tasks', { data: { type: 'tasks', attributes: { title: '[VIR Test] Comment attach test' }, relationships: { project: { data: { type: 'projects', id: pid } }, task_list: { data: { type: 'task_lists', id: lid } } } } });
+  const taskId = task.json?.data?.id;
+  console.log(`Task: ${taskId}`);
+
+  // Try creating a comment with different formats
+  for (const body of [
+    { data: { type: 'comments', attributes: { body: 'test', commentable_type: 'Task', commentable_id: parseInt(taskId) } } },
+    { data: { type: 'comments', attributes: { body: 'test' }, relationships: { commentable: { data: { type: 'Task', id: taskId } } } } },
+    { data: { type: 'comments', attributes: { body: 'test' }, relationships: { subject: { data: { type: 'Task', id: taskId } } } } },
+    { data: { type: 'comments', attributes: { body: 'test', subject_type: 'Task', subject_id: parseInt(taskId) } } },
+  ]) {
+    const c = await r('POST', '/comments', body);
+    const key = JSON.stringify(body).slice(0, 80);
+    console.log(`  ${key}: ${c.status} ${c.ok ? '✅ id=' + c.json?.data?.id : '❌ ' + JSON.stringify(c.json?.errors?.[0]?.code)}`);
+  }
+
+  console.log(`\n  Task: https://app.productive.io/${ORG_ID}/tasks/${taskId}`);
+}
+
+testCommentFlow().catch(console.error);
