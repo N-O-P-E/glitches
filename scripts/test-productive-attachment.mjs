@@ -276,8 +276,6 @@ run().catch(err => { console.error('Fatal:', err); process.exit(1); });
 // STANDALONE TEST: Create plain comment, then PATCH with attachment
 async function testCommentFlow() {
   console.log('\n=== COMMENT FLOW TEST ===');
-  const API_TOKEN = '7e86d4d3-0b76-45c2-addc-5dab34247d46';
-  const ORG_ID = '21562';
   const h = { 'X-Auth-Token': API_TOKEN, 'X-Organization-Id': ORG_ID, Accept: 'application/vnd.api+json', 'Content-Type': 'application/vnd.api+json' };
   const r = async (method, path, body) => {
     const res = await fetch(`https://api.productive.io/api/v2${path}`, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
