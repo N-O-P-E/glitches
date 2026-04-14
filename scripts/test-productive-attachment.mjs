@@ -83,8 +83,36 @@ async function run() {
   const taskId = task.json?.data?.id;
   console.log(`✅ Task created: ${taskId}\n`);
 
-  // 3. Test attachment — try different attachable_types
-  for (const attachableType of ['Comment', 'comment', 'Task', 'task']) {
+  // 3. Test clean 3-step flow: create with task_id → S3 upload → PATCH temp_url
+  console.log('\n=== CLEAN 3-STEP TEST (task_id at create) ===');
+  {
+    const blob2 = Buffer.from(TEST_IMAGE_BASE64, 'base64');
+    const c = await req('POST', '/attachments', {
+      data: { type: 'attachments', attributes: { name: 'screenshot-clean.jpg', content_type: 'image/jpeg', size: blob2.length, task_id: parseInt(taskId, 10) } },
+    });
+    console.log(`Create (task_id): ${c.status} id=${c.json?.data?.id}`);
+    if (c.ok) {
+      const aid = c.json?.data?.id;
+      const aws = c.json?.data?.attributes?.aws_policy;
+      if (aws) {
+        const fd = new FormData();
+        Object.entries(aws).forEach(([k, v]) => { if (k !== 'file') fd.append(k, String(v)); });
+        fd.append('file', new Blob([blob2], { type: 'image/jpeg' }), 'screenshot-clean.jpg');
+        const s3 = await fetch('https://productive-files-production.s3.eu-west-1.amazonaws.com', { method: 'POST', body: fd });
+        console.log(`S3 upload: ${s3.status}`);
+        const loc = s3.headers.get('Location') ?? `https://productive-files-production.s3.eu-west-1.amazonaws.com/${aws.key}`;
+        const p = await req('PATCH', `/attachments/${aid}`, {
+          data: { type: 'attachments', id: aid, attributes: { temp_url: loc } },
+        });
+        console.log(`PATCH temp_url: ${p.status}`);
+        console.log(`✅ Check task for attachment: https://app.productive.io/${ORG_ID}/tasks/${taskId}`);
+      }
+    }
+  }
+  console.log('');
+
+  // 4. Test attachment — try different attachable_types (old approach for comparison)
+  for (const attachableType of ['comment']) {
     console.log(`Step 3a: Create attachment record (attachable_type: '${attachableType}')...`);
     const blob = Buffer.from(TEST_IMAGE_BASE64, 'base64');
     const attCreate = await req('POST', '/attachments', {
@@ -138,6 +166,10 @@ async function run() {
     console.log(`  PATCH status: ${patch.status} ${patch.ok ? '✅' : '❌'}`);
     if (!patch.ok) console.log(`  Error: ${JSON.stringify(patch.json?.errors?.[0] ?? patch.json).slice(0, 200)}`);
 
+    // Check task attachments before
+    const taskBefore = await req('GET', `/tasks/${taskId}?include=attachments`);
+    console.log(`  Task attachments before: ${JSON.stringify(taskBefore.json?.included?.filter(i => i.type === 'attachments')?.map(a => a.id))}`);
+
     // Approach A: PATCH task directly with attachment relationship
     console.log('Step 3d-A: PATCH task directly with attachment...');
     const taskPatch = await req('PATCH', `/tasks/${taskId}`, {
@@ -149,6 +181,56 @@ async function run() {
     });
     console.log(`  PATCH task: ${taskPatch.status} ${taskPatch.ok ? '✅' : '❌'}`);
     if (!taskPatch.ok) console.log(`    ${JSON.stringify(taskPatch.json?.errors?.[0]).slice(0, 200)}`);
+
+    // Check task attachments after
+    const taskAfter = await req('GET', `/tasks/${taskId}?include=attachments`);
+    console.log(`  Task attachments after:  ${JSON.stringify(taskAfter.json?.included?.filter(i => i.type === 'attachments')?.map(a => ({ id: a.id, name: a.attributes?.name })))}`);
+
+    // Approach D-NEW: task_id attribute (from API docs!)
+    console.log('Step 3d-NEW: PATCH attachment with task_id attribute...');
+    const taskIdPatch = await req('PATCH', `/attachments/${attachmentId}`, {
+      data: { type: 'attachments', id: attachmentId, attributes: { task_id: parseInt(taskId, 10) } },
+    });
+    console.log(`  task_id patch: ${taskIdPatch.status} → task_id=${taskIdPatch.json?.data?.attributes?.task_id}, attachable_id=${taskIdPatch.json?.data?.attributes?.attachable_id}`);
+    if (!taskIdPatch.ok) console.log(`    ${JSON.stringify(taskIdPatch.json?.errors?.[0]).slice(0, 200)}`);
+
+    // Also try creating attachment WITH task_id from the start
+    console.log('Step 3e: Create attachment with task_id from the start...');
+    const att2 = await req('POST', '/attachments', {
+      data: {
+        type: 'attachments',
+        attributes: { name: 'screenshot2.jpg', content_type: 'image/jpeg', size: blob.length, task_id: parseInt(taskId, 10) },
+      },
+    });
+    console.log(`  Create with task_id: ${att2.status} → task_id=${att2.json?.data?.attributes?.task_id} attachable_id=${att2.json?.data?.attributes?.attachable_id} attachable_type=${att2.json?.data?.attributes?.attachable_type}`);
+
+    // Approach D: Different ways to set attachable_id
+    console.log('Step 3d-D: Set attachable to task via attributes...');
+    // Try string, int, relationship
+    for (const body of [
+      { data: { type: 'attachments', id: attachmentId, attributes: { attachable_type: 'task', attachable_id: taskId } } },
+      { data: { type: 'attachments', id: attachmentId, attributes: { attachable_type: 'task', attachable_id: parseInt(taskId, 10) } } },
+      { data: { type: 'attachments', id: attachmentId, relationships: { attachable: { data: { type: 'tasks', id: taskId } } } } },
+    ]) {
+      const ap = await req('PATCH', `/attachments/${attachmentId}`, body);
+      const attrs = ap.json?.data?.attributes;
+      console.log(`  body ${JSON.stringify(body).slice(0, 80)}: ${ap.status} → attachable_type=${attrs?.attachable_type} attachable_id=${attrs?.attachable_id}`);
+    }
+
+    // Check via multiple filter approaches
+    for (const url of [
+      `/attachments?filter[attachable_id]=${taskId}&filter[attachable_type]=task`,
+      `/attachments?filter[task_id]=${taskId}`,
+    ]) {
+      const r = await req('GET', url);
+      const items = r.json?.data;
+      console.log(`  GET ...${url.slice(-40)}: ${r.status} count=${Array.isArray(items) ? items.length : 'N/A'} items=${JSON.stringify(items?.map(a => a.id))}`);
+    }
+
+    // Check attachment state
+    const attState = await req('GET', `/attachments/${attachmentId}`);
+    console.log(`  Attachment final state: ${JSON.stringify({ temp_url: !!attState.json?.data?.attributes?.temp_url, attachable_type: attState.json?.data?.attributes?.attachable_type, attachable_id: attState.json?.data?.attributes?.attachable_id })}`);
+
 
     // Approach B: Comment with commentable_type + commentable_id in attributes
     console.log('Step 3d-B: Comment with commentable attrs...');

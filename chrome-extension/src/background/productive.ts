@@ -124,13 +124,13 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const blob = new Blob([bytes], { type: contentType });
 
-  // Step 1: Create attachment record (attachable_type 'comment' lowercase — confirmed via test script)
+  // Step 1: Create attachment record with task_id — confirmed correct via test script
   const createRes = await productiveFetch('/attachments', {
     method: 'POST',
     body: JSON.stringify({
       data: {
         type: 'attachments',
-        attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'comment' },
+        attributes: { name: fileName, content_type: contentType, size: blob.size, task_id: parseInt(taskId, 10) },
       },
     }),
   });
@@ -173,18 +173,7 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
     return;
   }
 
-  // Step 4: PATCH task to link attachment (comment endpoints all return 422 — confirmed via test script)
-  const taskPatch = await productiveFetch(`/tasks/${taskId}`, {
-    method: 'PATCH',
-    body: JSON.stringify({
-      data: {
-        type: 'tasks',
-        id: taskId,
-        relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
-      },
-    }),
-  });
-  if (!taskPatch.ok) console.error('[VIR] Productive media attach step 4 failed', taskPatch.status);
+  // Step 4 not needed — task_id at create time links the attachment directly.
 };
 
 export const handleValidateProductiveToken = async (
@@ -441,14 +430,14 @@ export const handleAttachScreenshotToProductiveTask = async (
     const blob = new Blob([bytes], { type: contentType });
     const fileName = `screenshot.${ext}`;
 
-    // Step 1: Create attachment record
-    // attachable_type must be 'comment' (lowercase) — confirmed via test script
+    // Step 1: Create attachment record with task_id — confirmed correct via test script.
+    // task_id is the direct attribute to link the attachment to a task.
     const createRes = await productiveFetch('/attachments', {
       method: 'POST',
       body: JSON.stringify({
         data: {
           type: 'attachments',
-          attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'comment' },
+          attributes: { name: fileName, content_type: contentType, size: blob.size, task_id: parseInt(taskId, 10) },
         },
       }),
     });
@@ -499,24 +488,7 @@ export const handleAttachScreenshotToProductiveTask = async (
       return;
     }
 
-    // Step 4: PATCH the task to link the attachment — confirmed working via test script
-    // (creating a comment with subject/commentable all return 422; direct task PATCH works)
-    const taskPatchRes = await productiveFetch(`/tasks/${taskId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        data: {
-          type: 'tasks',
-          id: taskId,
-          relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
-        },
-      }),
-    });
-    if (!taskPatchRes.ok) {
-      console.error('[VIR] Productive attachment step 4 failed', taskPatchRes.status);
-      sendResponse({ success: false, error: `Link attachment failed (${taskPatchRes.status})` });
-      return;
-    }
-
+    // Step 4 is NOT needed — task_id at create time links the attachment directly.
     sendResponse({ success: true });
   } catch (err) {
     console.error('[VIR] Productive attachment error', err);
