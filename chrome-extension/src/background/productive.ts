@@ -114,6 +114,61 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
   return parts.join('\n');
 };
 
+const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, fileName: string): Promise<void> => {
+  const [header, base64] = dataUrl.split(',');
+  const contentType = header.split(':')[1]?.split(';')[0] ?? 'application/octet-stream';
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  const blob = new Blob([bytes], { type: contentType });
+
+  const createRes = await productiveFetch('/attachments', {
+    method: 'POST',
+    body: JSON.stringify({
+      data: {
+        type: 'attachments',
+        attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'task' },
+      },
+    }),
+  });
+  if (!createRes.ok) return;
+  const createData = (await createRes.json()) as {
+    data?: { id: string; attributes?: { aws_policy?: { url: string; fields: Record<string, string> } } };
+  };
+  const attachmentId = createData.data?.id;
+  const awsPolicy = createData.data?.attributes?.aws_policy;
+  if (!attachmentId || !awsPolicy) return;
+
+  const formData = new FormData();
+  Object.entries(awsPolicy.fields).forEach(([k, v]) => formData.append(k, v));
+  formData.append('file', blob, fileName);
+  const s3Res = await fetch(awsPolicy.url, { method: 'POST', body: formData });
+  if (!s3Res.ok && s3Res.status !== 204) return;
+  const s3Location = s3Res.headers.get('Location') ?? `${awsPolicy.url}/${awsPolicy.fields.key ?? ''}`;
+
+  const patchRes = await productiveFetch(`/attachments/${attachmentId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({
+      data: { type: 'attachments', id: attachmentId, attributes: { temp_url: s3Location } },
+    }),
+  });
+  if (!patchRes.ok) return;
+
+  await productiveFetch('/comments', {
+    method: 'POST',
+    body: JSON.stringify({
+      data: {
+        type: 'comments',
+        attributes: { body: `${fileName} from Visual Issue Reporter` },
+        relationships: {
+          subject: { data: { type: 'tasks', id: taskId } },
+          attachments: { data: [{ type: 'attachments', id: attachmentId }] },
+        },
+      },
+    }),
+  });
+};
+
 export const handleValidateProductiveToken = async (
   message: ValidateProductiveTokenMessage,
   sendResponse: (response: ValidateProductiveTokenResponse) => void,
@@ -328,6 +383,19 @@ export const handleCreateProductiveTask = async (
           );
         } catch {
           // Attachment failure is non-fatal
+        }
+      })();
+    }
+
+    // Auto-attach video recording if available as data URL
+    if (taskId && message.payload.videoDataUrl) {
+      const videoDataUrl = message.payload.videoDataUrl;
+      const ext = videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4';
+      void (async () => {
+        try {
+          await attachMediaToProductiveTask(taskId, videoDataUrl, `recording.${ext}`);
+        } catch {
+          // Non-fatal
         }
       })();
     }

@@ -700,6 +700,7 @@ export default function CreateIssueView({
               browserMetadata: liveBrowserMetadata ?? undefined,
               videoUrl: recordingData?.videoUrl,
               videoDurationMs: recordingData?.durationMs,
+              videoDataUrl: recordingData?.videoDataUrl,
               // Auto-attach annotated screenshot — background handler runs this after task creation
               screenshotDataUrl: data.annotatedScreenshotDataUrl || data.screenshotDataUrl,
             },
