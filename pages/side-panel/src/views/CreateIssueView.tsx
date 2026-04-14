@@ -152,6 +152,8 @@ export default function CreateIssueView({
   const [jiraEnabled, setJiraEnabled] = useState(true);
   const [productiveEnabled, setProductiveEnabled] = useState(true);
   const [connectorPresetReady, setConnectorPresetReady] = useState(false);
+  // Suppress collapse transition on first load so panels open in their saved state without animation
+  const [connectorTransitionsEnabled, setConnectorTransitionsEnabled] = useState(false);
   // Toggles only shown when ≥2 connectors are connected
   const multipleConnected = [githubConnected, jiraConnected, productiveConnected].filter(Boolean).length > 1;
   const githubSelected = !!githubConnected && githubEnabled;
@@ -302,11 +304,15 @@ export default function CreateIssueView({
     return () => clearTimeout(t);
   }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
 
-  // Load per-domain connector enabled state
+  // Load per-domain connector enabled state.
+  // We suppress transitions during this load so the panel opens in the correct
+  // saved state without a visible collapse animation on every open.
   useEffect(() => {
     setConnectorPresetReady(false);
+    setConnectorTransitionsEnabled(false);
     if (!hostnameKey) {
       setConnectorPresetReady(true);
+      requestAnimationFrame(() => setConnectorTransitionsEnabled(true));
       return;
     }
     void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
@@ -318,6 +324,8 @@ export default function CreateIssueView({
         if (productiveConnected) setProductiveEnabled(preset.productive ?? true);
       }
       setConnectorPresetReady(true);
+      // Enable transitions after the correct state is painted (next frame)
+      requestAnimationFrame(() => setConnectorTransitionsEnabled(true));
     });
   }, [hostnameKey, githubConnected, jiraConnected, productiveConnected]);
 
@@ -1023,6 +1031,7 @@ export default function CreateIssueView({
 
           {githubConnected && (
             <div
+              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
                 'connector-fields-wrap',
                 !githubEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
@@ -1146,6 +1155,7 @@ export default function CreateIssueView({
 
           {jiraConnected ? (
             <div
+              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
                 'connector-fields-wrap',
                 !jiraEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
@@ -1247,6 +1257,7 @@ export default function CreateIssueView({
 
           {productiveConnected ? (
             <div
+              style={connectorTransitionsEnabled ? undefined : { transition: 'none' }}
               className={[
                 'connector-fields-wrap',
                 !productiveEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
