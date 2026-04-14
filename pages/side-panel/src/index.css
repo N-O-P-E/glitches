@@ -293,7 +293,7 @@ a {
 
 .sidepanel-connector-name {
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   font-family: var(--nope-font-sans);
 }
@@ -534,7 +534,7 @@ a {
   padding: var(--nope-space-md);
   margin-bottom: var(--nope-space-md);
   border-radius: var(--nope-input-radius);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   border: 1px solid var(--nope-border);
 }
@@ -709,7 +709,7 @@ a {
 
 .create-issue-autofix-inline-label {
   flex: 1;
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
   letter-spacing: var(--nope-tracking-tight);
@@ -757,7 +757,7 @@ a {
 
 .create-issue-autofix-title {
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
 }
 
@@ -802,7 +802,7 @@ a {
   display: block;
   margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
 }
 
@@ -929,7 +929,7 @@ a {
   margin: 0 0 var(--nope-space-xl);
   max-width: 280px;
   color: var(--text-secondary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   line-height: var(--nope-leading-normal);
 }
 
@@ -995,7 +995,7 @@ a {
 }
 
 .create-issue-result-platform {
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
 }
@@ -1214,7 +1214,7 @@ a {
   display: block;
   margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   font-family: var(--nope-font-sans);
 }
@@ -1499,7 +1499,7 @@ a {
   display: block;
   margin-bottom: var(--nope-space-sm);
   color: var(--nope-text-primary);
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
 }
 

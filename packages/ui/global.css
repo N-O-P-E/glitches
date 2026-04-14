@@ -155,7 +155,7 @@ code {
 }
 
 .field-group-label {
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
   margin-bottom: var(--nope-space-sm);
@@ -197,7 +197,7 @@ code {
 }
 
 .card-header-title {
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
 }
@@ -231,7 +231,7 @@ code {
 
 .field-group-label {
   display: block;
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
   margin-bottom: var(--nope-space-sm);
@@ -273,7 +273,7 @@ code {
 }
 
 .card-header-title {
-  font-size: var(--nope-text-sm);
+  font-size: var(--nope-label-size);
   font-weight: var(--nope-font-medium);
   color: var(--nope-text-primary);
   font-family: var(--nope-font-sans);
