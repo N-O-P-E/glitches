@@ -1,4 +1,4 @@
-import { AccordionRow, SettingsCard } from '@extension/ui';
+import { AccordionRow, Icon, SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
@@ -109,18 +109,23 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
             API Token
           </label>
 
-          {connected && !editing ? (
-            /* Connected state — masked token + edit + delete icon buttons */
-            <div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <input
-                  type="text"
-                  value={maskedToken}
-                  readOnly
-                  className="input"
-                  style={{ flex: 1, borderColor: 'var(--nope-input-border-success, var(--nope-accent-green))' }}
-                />
-                {/* Edit (pencil) */}
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <input
+              id="productive-api-token"
+              type={connected && !editing ? 'text' : 'password'}
+              value={connected && !editing ? maskedToken : apiTokenInput}
+              onChange={e => {
+                setApiTokenInput(e.target.value);
+                if (error) setError('');
+              }}
+              onKeyDown={e => e.key === 'Enter' && !connected && void handleConnect()}
+              placeholder="your-api-token"
+              disabled={connected && !editing}
+              className="input"
+              style={{ flex: 1, ...(error ? { borderColor: 'var(--nope-input-border-error)' } : undefined) }}
+            />
+            {connected && !editing ? (
+              <>
                 <button
                   type="button"
                   onClick={() => {
@@ -128,62 +133,57 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                     setOrgIdInput(orgId);
                   }}
                   title="Change credentials"
-                  className="btn btn-secondary"
-                  style={{ width: 36, height: 36, padding: 0, flexShrink: 0 }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M13.748 20.25H20.25M3.75 16.072l9.713-9.713a2.625 2.625 0 013.713 3.712L7.463 19.784a1 1 0 01-.513.275l-3.303.627.628-3.303a1 1 0 01.275-.512z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  className="btn btn-secondary flex items-center justify-center"
+                  style={{
+                    height: 32,
+                    width: 32,
+                    padding: 0,
+                    borderRadius: 'var(--nope-input-radius)',
+                    flexShrink: 0,
+                    background: 'var(--nope-input-bg)',
+                  }}>
+                  <Icon name="edit" size="sm" />
                 </button>
-                {/* Delete (trash) */}
                 <button
                   type="button"
                   onClick={handleDisconnect}
-                  title="Disconnect"
-                  className="btn btn-secondary"
-                  style={{ width: 36, height: 36, padding: 0, flexShrink: 0, color: 'var(--status-error)' }}>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                    <path
-                      d="M3.75 6.75h16.5M9.75 3.75h4.5M19.5 6.75l-.891 12.45a1.875 1.875 0 01-1.872 1.8H7.263a1.875 1.875 0 01-1.872-1.8L4.5 6.75"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
+                  title="Remove token"
+                  className="btn btn-secondary flex items-center justify-center"
+                  style={{
+                    height: 32,
+                    width: 32,
+                    padding: 0,
+                    borderRadius: 'var(--nope-input-radius)',
+                    flexShrink: 0,
+                    color: 'var(--nope-accent-red)',
+                  }}>
+                  <Icon name="trash" size="sm" />
                 </button>
-              </div>
-              {displayName && (
-                <p className="text-text-tertiary" style={{ fontSize: 11, marginTop: 6 }}>
-                  Connected as <strong style={{ color: 'var(--nope-text-secondary)' }}>{displayName}</strong>
-                </p>
-              )}
-            </div>
-          ) : (
-            /* Not connected / editing — password input + connect */
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  id="productive-api-token"
-                  type="password"
-                  value={apiTokenInput}
-                  onChange={e => setApiTokenInput(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && void handleConnect()}
-                  placeholder="your-api-token"
-                  className="input"
-                  style={{ flex: 1 }}
-                />
+              </>
+            ) : (
+              <>
                 <button
                   type="button"
                   onClick={() => void handleConnect()}
                   disabled={validating || !apiTokenInput.trim() || !orgIdInput.trim()}
-                  className="btn btn-primary">
-                  {validating ? 'Connecting…' : 'Connect'}
+                  title="Connect"
+                  className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
+                  style={{
+                    height: 32,
+                    width: 32,
+                    padding: 0,
+                    borderRadius: 'var(--nope-input-radius)',
+                    flexShrink: 0,
+                    background:
+                      apiTokenInput.trim() && orgIdInput.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
+                    border: apiTokenInput.trim() && orgIdInput.trim() ? 'none' : '1px solid var(--nope-input-border)',
+                    color: apiTokenInput.trim() && orgIdInput.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
+                  }}>
+                  {validating ? (
+                    <div className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent opacity-60" />
+                  ) : (
+                    <Icon name="check" size="sm" />
+                  )}
                 </button>
                 {editing && (
                   <button
@@ -194,13 +194,33 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                       setOrgIdInput('');
                       setError('');
                     }}
-                    className="btn btn-secondary">
-                    Cancel
+                    title="Cancel"
+                    className="btn btn-secondary flex items-center justify-center"
+                    style={{
+                      height: 32,
+                      width: 32,
+                      padding: 0,
+                      borderRadius: 'var(--nope-input-radius)',
+                      flexShrink: 0,
+                    }}>
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                      <path
+                        d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                      />
+                    </svg>
                   </button>
                 )}
-              </div>
-              {error && <p style={{ fontSize: 11, color: 'var(--status-error)', margin: 0 }}>{error}</p>}
-            </div>
+              </>
+            )}
+          </div>
+          {error && <p style={{ fontSize: 11, color: 'var(--nope-accent-red)', margin: '6px 0 0' }}>{error}</p>}
+          {connected && !editing && displayName && (
+            <p className="text-text-tertiary" style={{ fontSize: 11, marginTop: 6 }}>
+              Connected as <strong style={{ color: 'var(--nope-text-secondary)' }}>{displayName}</strong>
+            </p>
           )}
         </div>
 
