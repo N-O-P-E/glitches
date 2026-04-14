@@ -1815,8 +1815,8 @@ a {
   }
 }
 
-/* ─── Home view entrance — staggered fade/slide/unblur ─── */
-@keyframes home-enter {
+/* ─── View entrance — staggered fade/slide/unblur ─── */
+@keyframes view-enter {
   from {
     opacity: 0;
     transform: translateY(10px);
@@ -1829,18 +1829,32 @@ a {
   }
 }
 
+/* Home view — stagger each card */
 .home-view > .sidepanel-view-content > * {
-  animation: home-enter 0.5s var(--nope-ease-out-quint) both;
+  animation: view-enter 0.5s var(--nope-ease-out-quint) both;
 }
-
 .home-view > .sidepanel-view-content > *:nth-child(1) { animation-delay: 0ms; }
 .home-view > .sidepanel-view-content > *:nth-child(2) { animation-delay: 70ms; }
 .home-view > .sidepanel-view-content > *:nth-child(3) { animation-delay: 140ms; }
 .home-view > .sidepanel-view-content > *:nth-child(4) { animation-delay: 210ms; }
 .home-view > .sidepanel-view-content > *:nth-child(5) { animation-delay: 280ms; }
 
+/* Create issue view — header then form */
+.create-issue-view > * {
+  animation: view-enter 0.45s var(--nope-ease-out-quint) both;
+}
+.create-issue-view > *:nth-child(1) { animation-delay: 0ms; }
+.create-issue-view > *:nth-child(2) { animation-delay: 60ms; }
+
+/* Success screen — single card entrance */
+.create-issue-success > * {
+  animation: view-enter 0.5s var(--nope-ease-out-quint) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .home-view > .sidepanel-view-content > * {
+  .home-view > .sidepanel-view-content > *,
+  .create-issue-view > *,
+  .create-issue-success > * {
     animation: none;
   }
 }

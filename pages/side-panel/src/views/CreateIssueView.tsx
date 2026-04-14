@@ -936,7 +936,7 @@ export default function CreateIssueView({
         : 'create-issue-video-status create-issue-video-status--error';
 
   return (
-    <main className="sidepanel-view">
+    <main className="sidepanel-view create-issue-view">
       <header className="create-issue-header">
         <button onClick={onBack} className="icon-btn create-issue-back-btn" aria-label="Back">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
