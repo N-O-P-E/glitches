@@ -688,10 +688,13 @@ a {
   position: relative;
 }
 
-/* Accordion collapse wrapper — grid trick for smooth height animation */
+/* Accordion collapse wrapper — grid trick for smooth height animation.
+   overflow: hidden MUST be on the outer (grid container) to clip padding
+   of the inner element when collapsed to 0fr. */
 .connector-fields-wrap {
   display: grid;
   grid-template-rows: 1fr;
+  overflow: hidden;
   transition: grid-template-rows 250ms var(--nope-ease-out-cubic);
 }
 
@@ -699,14 +702,14 @@ a {
   grid-template-rows: 0fr;
 }
 
-/* Connector fields group — replaces stacked card-section--divided rows */
+/* Connector fields group — the direct grid child.
+   min-height: 0 is required so the grid can squish it to 0 height. */
 .connector-fields-group {
   padding: var(--nope-card-padding);
   display: flex;
   flex-direction: column;
   gap: var(--nope-space-md);
   min-height: 0;
-  overflow: hidden;
 }
 
 /* Simplified inline autofix row */
