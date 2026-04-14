@@ -117,7 +117,10 @@ export const handleValidateProductiveToken = async (
 ): Promise<void> => {
   try {
     const { apiToken, orgId } = message.payload;
-    const res = await fetch('https://api.productive.io/api/v2/people/me', {
+
+    // Use /people endpoint (list, page size 1) — more reliable than /people/me
+    // which can 404 depending on token scope or API version.
+    const res = await fetch('https://api.productive.io/api/v2/people?page[size]=1', {
       headers: {
         'X-Auth-Token': apiToken,
         'X-Organization-Id': orgId,
@@ -128,14 +131,16 @@ export const handleValidateProductiveToken = async (
       sendResponse({ success: false, error: `Invalid credentials (${res.status})` });
       return;
     }
+
+    // Try to get the current user's name from the response for display purposes
     const data = (await res.json()) as {
-      data?: { attributes?: { first_name?: string; last_name?: string; email?: string } };
+      data?: Array<{ attributes?: { first_name?: string; last_name?: string; email?: string } }>;
     };
-    const attrs = data?.data?.attributes;
+    const first = data?.data?.[0]?.attributes;
     const displayName =
-      attrs?.first_name && attrs?.last_name
-        ? `${attrs.first_name} ${attrs.last_name}`
-        : (attrs?.email ?? 'Productive User');
+      first?.first_name && first?.last_name
+        ? `${first.first_name} ${first.last_name}`
+        : (first?.email ?? 'Productive User');
 
     await chrome.storage.local.set({
       productiveApiToken: apiToken,
