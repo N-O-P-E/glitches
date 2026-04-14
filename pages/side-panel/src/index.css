@@ -688,6 +688,54 @@ a {
   position: relative;
 }
 
+/* Connector fields group — replaces stacked card-section--divided rows */
+.connector-fields-group {
+  padding: var(--nope-card-padding);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nope-space-md);
+}
+
+/* Simplified inline autofix row */
+.create-issue-autofix-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--nope-space-md);
+  cursor: pointer;
+  border-radius: var(--nope-radius-md);
+  transition: background 150ms var(--nope-ease-out-cubic);
+}
+
+.create-issue-autofix-inline-label {
+  flex: 1;
+  font-size: var(--nope-text-sm);
+  font-weight: var(--nope-font-medium);
+  color: var(--nope-text-primary);
+  letter-spacing: var(--nope-tracking-tight);
+}
+
+/* Muted text when Claude Code not configured */
+.create-issue-autofix-nudge {
+  font-size: var(--nope-text-xs);
+  color: var(--nope-text-tertiary);
+  margin: 0;
+  line-height: var(--nope-leading-normal);
+}
+
+.create-issue-autofix-nudge-link {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font-size: inherit;
+  font-family: inherit;
+  color: var(--accent-link);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  opacity: 0.8;
+}
+
 .create-issue-autofix-switch {
   display: flex;
   align-items: center;
@@ -753,7 +801,7 @@ a {
 .create-issue-field-label {
   display: block;
   margin-bottom: var(--nope-space-sm);
-  color: var(--nope-text-tertiary);
+  color: var(--nope-text-primary);
   font-size: var(--nope-text-xxs);
   font-weight: var(--nope-font-medium);
 }
@@ -1066,7 +1114,7 @@ a {
 .searchable-select-label {
   display: block;
   margin-bottom: var(--nope-space-sm);
-  color: var(--nope-text-tertiary);
+  color: var(--nope-text-primary);
   font-size: var(--nope-text-xxs);
   font-weight: var(--nope-font-medium);
   font-family: var(--nope-font-sans);
@@ -1350,9 +1398,10 @@ a {
 
 .jira-epic-select-label {
   display: block;
-  margin-bottom: 4px;
-  color: var(--text-secondary);
-  font-size: 12px;
+  margin-bottom: var(--nope-space-sm);
+  color: var(--nope-text-primary);
+  font-size: var(--nope-text-xxs);
+  font-weight: var(--nope-font-medium);
 }
 
 .jira-epic-select-row,
