@@ -654,8 +654,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
           <div className="border-border flex flex-col border-l">
             <div className="p-[var(--nope-card-padding)]">
               {githubConnected && (
-                <div className="border-border mb-[var(--nope-space-md)] border-b pb-[var(--nope-space-md)]">
-                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Repositories</span>
+                <div className="mb-[var(--nope-space-md)]">
+                  <span className="text-text-primary mb-2 block text-xs font-medium">Repositories</span>
                   <MultiPicker
                     items={allRepos}
                     selected={selectedRepos}
