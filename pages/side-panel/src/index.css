@@ -881,11 +881,11 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  opacity: 0.5;
   font-size: 10px;
   font-family: var(--nope-font-mono, monospace);
   font-weight: var(--nope-font-normal);
   letter-spacing: 0;
+  color: var(--nope-accent);
 }
 
 .create-issue-submit-key {
@@ -895,8 +895,8 @@ a {
   padding: 1px 4px;
   min-width: 16px;
   border-radius: 3px;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--nope-accent);
+  background: transparent;
   line-height: 1.5;
   font-style: normal;
 }
