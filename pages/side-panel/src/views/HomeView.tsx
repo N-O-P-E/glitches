@@ -554,44 +554,46 @@ export default function HomeView({
             <h1 className="home-title">Visual Issues</h1>
             <p className="home-subtitle">Capture and report visual bugs</p>
           </div>
-          <button
-            className="home-settings-btn icon-btn"
-            onClick={onCycleBaseTheme}
-            title={`Theme: ${baseTheme} (click to cycle)`}
-            style={{ marginRight: 4, color: 'var(--nope-accent)' }}>
-            {baseTheme === 'dark' ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M18.25 15.749C14.316 15.749 11.126 12.388 11.126 8.249C11.126 6.464 11.726 4.824 12.728 3.5C8.124 3.842 4.5 7.67 4.5 12.324C4.5 17.192 8.396 21.124 13.22 21.124C16.543 21.124 19.432 19.282 20.994 16.568C20.148 16.225 19.224 15.749 18.25 15.749Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            ) : baseTheme === 'light' ? (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="5.25" stroke="currentColor" strokeWidth="1.5" />
-                <path
-                  d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.5" />
-                <path
-                  d="M12 8C14.2091 8 16 9.79086 16 12C16 14.2091 14.2091 16 12 16V21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3V8ZM12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16V8Z"
-                  fill="currentColor"
-                />
-              </svg>
-            )}
-          </button>
-          <button className="home-settings-btn icon-btn" onClick={() => onOpenSettings()} title="Settings">
-            <Icon name="settings" size="sm" />
-          </button>
+          <div className="home-header-actions">
+            <button
+              className="home-settings-btn icon-btn"
+              onClick={onCycleBaseTheme}
+              title={`Theme: ${baseTheme} (click to cycle)`}
+              style={{ color: 'var(--nope-accent)' }}>
+              {baseTheme === 'dark' ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M18.25 15.749C14.316 15.749 11.126 12.388 11.126 8.249C11.126 6.464 11.726 4.824 12.728 3.5C8.124 3.842 4.5 7.67 4.5 12.324C4.5 17.192 8.396 21.124 13.22 21.124C16.543 21.124 19.432 19.282 20.994 16.568C20.148 16.225 19.224 15.749 18.25 15.749Z"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              ) : baseTheme === 'light' ? (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="5.25" stroke="currentColor" strokeWidth="1.5" />
+                  <path
+                    d="M12 1.75V2.775M12 21.225V22.25M4.752 4.752L5.477 5.477M18.523 18.523L19.248 19.248M1.75 12H2.775M21.225 12H22.25M19.248 4.752L18.523 5.477M5.477 18.523L4.752 19.248"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              ) : (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.5" />
+                  <path
+                    d="M12 8C14.2091 8 16 9.79086 16 12C16 14.2091 14.2091 16 12 16V21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3V8ZM12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16V8Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              )}
+            </button>
+            <button className="home-settings-btn icon-btn" onClick={() => onOpenSettings()} title="Settings">
+              <Icon name="settings" size="sm" />
+            </button>
+          </div>
         </header>
 
         <section className="sidepanel-card" aria-label="Actions">
