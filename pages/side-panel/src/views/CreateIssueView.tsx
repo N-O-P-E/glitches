@@ -153,9 +153,6 @@ export default function CreateIssueView({
       error?: string;
     }>
   >([]);
-  const [productiveTaskId, setProductiveTaskId] = useState('');
-  const [attachingScreenshot, setAttachingScreenshot] = useState(false);
-  const [screenshotAttached, setScreenshotAttached] = useState(false);
   const [activeTabUrl, setActiveTabUrl] = useState('');
   /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
   const [urlPresetReady, setUrlPresetReady] = useState(false);
@@ -703,6 +700,8 @@ export default function CreateIssueView({
               browserMetadata: liveBrowserMetadata ?? undefined,
               videoUrl: recordingData?.videoUrl,
               videoDurationMs: recordingData?.durationMs,
+              // Auto-attach annotated screenshot — background handler runs this after task creation
+              screenshotDataUrl: data.annotatedScreenshotDataUrl || data.screenshotDataUrl,
             },
           })) as { success: boolean; taskUrl?: string; taskId?: string; error?: string };
 
@@ -757,9 +756,6 @@ export default function CreateIssueView({
             taskId: (r as { taskId?: string }).taskId,
             error: r.error,
           });
-          if (r.platform === 'productive' && r.success && (r as { taskId?: string }).taskId) {
-            setProductiveTaskId((r as { taskId?: string }).taskId ?? '');
-          }
         }
       }
       setSubmitResults(collected);
@@ -837,21 +833,6 @@ export default function CreateIssueView({
       productive: 'Productive',
     };
 
-    const handleAttachScreenshot = async () => {
-      if (!productiveTaskId || !captureData?.screenshotDataUrl) return;
-      setAttachingScreenshot(true);
-      try {
-        const res = (await chrome.runtime.sendMessage({
-          type: 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK',
-          payload: { taskId: productiveTaskId, screenshotDataUrl: captureData.screenshotDataUrl },
-        })) as { success: boolean; error?: string };
-        if (res?.success) setScreenshotAttached(true);
-      } catch {
-        // silent
-      }
-      setAttachingScreenshot(false);
-    };
-
     return (
       <main className="create-issue-success">
         <section className="create-issue-success-card" aria-live="polite">
@@ -918,21 +899,8 @@ export default function CreateIssueView({
                       </svg>
                     </a>
                   )}
-                  {r.platform === 'productive' &&
-                    r.success &&
-                    productiveTaskId &&
-                    captureData?.screenshotDataUrl &&
-                    !screenshotAttached && (
-                      <button
-                        type="button"
-                        onClick={() => void handleAttachScreenshot()}
-                        disabled={attachingScreenshot}
-                        className="create-issue-result-attach-btn">
-                        {attachingScreenshot ? 'Attaching…' : 'Attach screenshot'}
-                      </button>
-                    )}
-                  {r.platform === 'productive' && screenshotAttached && (
-                    <span className="create-issue-result-attached">Screenshot attached</span>
+                  {r.platform === 'productive' && r.success && (
+                    <span className="create-issue-result-attached">Screenshot auto-attached</span>
                   )}
                 </div>
               </div>

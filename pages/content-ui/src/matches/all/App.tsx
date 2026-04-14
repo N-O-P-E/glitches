@@ -96,7 +96,7 @@ const DEFAULT_OVERLAY_THEME: OverlayTheme = {
   surface: '#0a0a0a',
   textPrimary: '#ededed',
   textSecondary: '#888888',
-  border: '#1a1a1a',
+  border: '#2c2c2c',
   drawDefault: '#000000',
   textTertiary: '#666666',
   interactionHover: 'rgba(255, 255, 255, 0.08)',
@@ -131,13 +131,26 @@ const renderPencilStrokes = (
   ctx.lineJoin = 'round';
 
   for (const stroke of strokesToDraw) {
-    if (stroke.points.length < 2) continue;
+    const pts = stroke.points;
+    if (pts.length < 2) continue;
     ctx.strokeStyle = stroke.color;
     ctx.lineWidth = stroke.width * Math.max(scaleX, scaleY);
     ctx.beginPath();
-    ctx.moveTo(stroke.points[0].x * scaleX, stroke.points[0].y * scaleY);
-    for (let i = 1; i < stroke.points.length; i++) {
-      ctx.lineTo(stroke.points[i].x * scaleX, stroke.points[i].y * scaleY);
+    ctx.moveTo(pts[0].x * scaleX, pts[0].y * scaleY);
+    if (pts.length === 2) {
+      // Single segment — straight line
+      ctx.lineTo(pts[1].x * scaleX, pts[1].y * scaleY);
+    } else {
+      // Quadratic Bézier through midpoints: raw input points act as control points,
+      // midpoints between consecutive inputs become the actual curve endpoints.
+      // This naturally smooths the path without distorting the overall shape.
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = ((pts[i].x + pts[i + 1].x) / 2) * scaleX;
+        const midY = ((pts[i].y + pts[i + 1].y) / 2) * scaleY;
+        ctx.quadraticCurveTo(pts[i].x * scaleX, pts[i].y * scaleY, midX, midY);
+      }
+      // Final segment to the last point
+      ctx.lineTo(pts[pts.length - 1].x * scaleX, pts[pts.length - 1].y * scaleY);
     }
     ctx.stroke();
   }
@@ -973,7 +986,11 @@ const App = () => {
           const snapped = snapToAxis(strokeOriginRef.current, { x, y });
           updated = { ...prev, points: [strokeOriginRef.current, snapped] };
         } else {
-          // Freehand mode
+          // Freehand mode — skip points too close to the last to reduce jitter
+          const last = prev.points[prev.points.length - 1];
+          const dx = x - last.x;
+          const dy = y - last.y;
+          if (dx * dx + dy * dy < 4) return prev; // < 2px distance
           updated = { ...prev, points: [...prev.points, { x, y }] };
         }
 

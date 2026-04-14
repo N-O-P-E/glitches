@@ -97,6 +97,8 @@ export interface CreateProductiveTaskMessage {
     browserMetadata?: BrowserMetadata;
     videoUrl?: string;
     videoDurationMs?: number;
+    /** Annotated screenshot data URL — auto-attached to the task after creation */
+    screenshotDataUrl?: string;
   };
 }
 

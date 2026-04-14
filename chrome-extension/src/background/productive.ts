@@ -34,6 +34,10 @@ const productiveFetch = async (path: string, options: RequestInit = {}): Promise
   return fetch(`https://api.productive.io/api/v2${path}`, { ...options, headers });
 };
 
+/** Escape HTML special chars in user-supplied strings */
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Build an HTML task description — Productive renders HTML in its rich text fields */
 const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payload']): string => {
   const {
     description,
@@ -47,70 +51,67 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
     videoDurationMs,
   } = payload;
 
-  const lines: string[] = [];
+  const parts: string[] = [];
 
   if (videoUrl) {
     const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
-    lines.push(`## Recording${durationSec ? ` (${durationSec}s)` : ''}`);
-    lines.push(`Watch recording: ${videoUrl}`);
-    lines.push('');
-  }
-
-  lines.push('## Description');
-  lines.push(description);
-  lines.push('');
-
-  lines.push('## Details');
-  lines.push(`| Page | [${pageUrl}](${pageUrl}) |`);
-  lines.push(`| Viewport | ${viewportWidth} × ${viewportHeight} |`);
-  if (region) {
-    lines.push(
-      `| Region | x:${Math.round(region.x)}, y:${Math.round(region.y)}, ${Math.round(region.width)}×${Math.round(region.height)} |`,
+    parts.push(
+      `<h3>Recording${durationSec ? ` (${durationSec}s)` : ''}</h3>` +
+        `<p><a href="${esc(videoUrl)}">Watch recording</a></p>`,
     );
   }
-  lines.push('');
+
+  parts.push(`<h3>Description</h3><p>${esc(description).replace(/\n/g, '<br>')}</p>`);
+
+  const detailRows: string[] = [
+    `<tr><td><strong>Page</strong></td><td><a href="${esc(pageUrl)}">${esc(pageUrl)}</a></td></tr>`,
+    `<tr><td><strong>Viewport</strong></td><td>${viewportWidth} × ${viewportHeight}</td></tr>`,
+  ];
+  if (region) {
+    detailRows.push(
+      `<tr><td><strong>Region</strong></td><td>x:${Math.round(region.x)}, y:${Math.round(region.y)}, ${Math.round(region.width)}×${Math.round(region.height)}</td></tr>`,
+    );
+  }
+  parts.push(`<h3>Details</h3><table>${detailRows.join('')}</table>`);
 
   if (browserMetadata) {
     const meta: BrowserMetadata = browserMetadata;
-    lines.push('## Environment');
-    lines.push(`| Browser | ${meta.browser.name} ${meta.browser.version} |`);
-    lines.push(`| OS | ${meta.os.name} ${meta.os.version} |`);
-    lines.push(`| Screen | ${meta.device.screenWidth}×${meta.device.screenHeight} @${meta.device.pixelRatio}x |`);
-    lines.push(`| Color Scheme | ${meta.device.colorScheme} |`);
-    lines.push('');
+    const envRows = [
+      `<tr><td><strong>Browser</strong></td><td>${esc(meta.browser.name)} ${esc(meta.browser.version)}</td></tr>`,
+      `<tr><td><strong>OS</strong></td><td>${esc(meta.os.name)} ${esc(meta.os.version)}</td></tr>`,
+      `<tr><td><strong>Screen</strong></td><td>${meta.device.screenWidth}×${meta.device.screenHeight} @${meta.device.pixelRatio}x</td></tr>`,
+      `<tr><td><strong>Color Scheme</strong></td><td>${esc(meta.device.colorScheme)}</td></tr>`,
+    ];
+    parts.push(`<h3>Environment</h3><table>${envRows.join('')}</table>`);
 
     if (meta.shopify) {
       const sh = meta.shopify;
-      lines.push('## Shopify Context');
-      lines.push(`| Store | ${sh.storeName} (${sh.storeHandle}) |`);
-      lines.push(`| Environment | ${sh.environment} |`);
-      if (sh.themeName) lines.push(`| Theme | ${sh.themeName} |`);
-      if (sh.template) lines.push(`| Template | ${sh.template} |`);
-      lines.push('');
+      const shopifyRows = [
+        `<tr><td><strong>Store</strong></td><td>${esc(sh.storeName)} (${esc(sh.storeHandle)})</td></tr>`,
+        `<tr><td><strong>Environment</strong></td><td>${esc(sh.environment)}</td></tr>`,
+        ...(sh.themeName ? [`<tr><td><strong>Theme</strong></td><td>${esc(sh.themeName)}</td></tr>`] : []),
+        ...(sh.template ? [`<tr><td><strong>Template</strong></td><td>${esc(sh.template)}</td></tr>`] : []),
+      ];
+      parts.push(`<h3>Shopify</h3><table>${shopifyRows.join('')}</table>`);
     }
 
     if (meta.consoleErrors && meta.consoleErrors.length > 0) {
-      lines.push('## Console Errors');
-      for (const e of meta.consoleErrors) {
-        const time = new Date(e.timestamp).toLocaleTimeString();
-        lines.push(`[${e.level}] ${time} — ${e.message}`);
-      }
-      lines.push('');
+      const errorItems = meta.consoleErrors
+        .map(e => `<li>[${esc(e.level)}] ${new Date(e.timestamp).toLocaleTimeString()} — ${esc(e.message)}</li>`)
+        .join('');
+      parts.push(`<h3>Console Errors</h3><ul>${errorItems}</ul>`);
     }
   }
 
   if (htmlSnippet) {
-    lines.push('## HTML Snippet');
-    lines.push('```html');
-    lines.push(htmlSnippet);
-    lines.push('```');
-    lines.push('');
+    parts.push(`<h3>HTML Snippet</h3><pre><code>${esc(htmlSnippet)}</code></pre>`);
   }
 
-  lines.push('---');
-  lines.push('*Reported via [Visual Issue Reporter](https://visual-issue-reporter.studionope.nl)*');
+  parts.push(
+    `<hr><p><em>Reported via <a href="https://visual-issue-reporter.studionope.nl">Visual Issue Reporter</a></em></p>`,
+  );
 
-  return lines.join('\n');
+  return parts.join('\n');
 };
 
 export const handleValidateProductiveToken = async (
@@ -287,7 +288,7 @@ export const handleCreateProductiveTask = async (
   sendResponse: (response: CreateProductiveTaskResponse) => void,
 ): Promise<void> => {
   try {
-    const { projectId, taskListId, title, assigneeId } = message.payload;
+    const { projectId, taskListId, title, assigneeId, screenshotDataUrl } = message.payload;
     const descriptionText = buildProductiveDescription(message.payload);
 
     const body: Record<string, unknown> = {
@@ -316,6 +317,20 @@ export const handleCreateProductiveTask = async (
     const taskId = created.data?.id;
     const { productiveOrgId } = await chrome.storage.local.get('productiveOrgId');
     const taskUrl = `https://app.productive.io/${productiveOrgId as string}/tasks/${taskId}`;
+
+    // Auto-attach screenshot in the background — don't block task creation on this
+    if (taskId && screenshotDataUrl) {
+      void (async () => {
+        try {
+          await handleAttachScreenshotToProductiveTask(
+            { type: 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK', payload: { taskId, screenshotDataUrl } },
+            () => {},
+          );
+        } catch {
+          // Attachment failure is non-fatal
+        }
+      })();
+    }
 
     sendResponse({ success: true, taskUrl, taskId });
   } catch (err) {
