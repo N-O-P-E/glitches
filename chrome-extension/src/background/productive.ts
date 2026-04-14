@@ -116,6 +116,11 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
 
 const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.com';
 
+/**
+ * Attach a media file (screenshot or video) to a Productive task.
+ * Flow: create attachment (attachable_type: 'task') → S3 upload → PATCH temp_url → PATCH task relationships.
+ * This puts the file in the task's Attachments tab (not the Feed).
+ */
 const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, fileName: string): Promise<void> => {
   const [header, base64] = dataUrl.split(',');
   const contentType = header.split(':')[1]?.split(';')[0] ?? 'application/octet-stream';
@@ -124,13 +129,13 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   const blob = new Blob([bytes], { type: contentType });
 
-  // Step 1: Create attachment (attachable_type: 'comment')
+  // Step 1: Create attachment record with attachable_type 'task'
   const createRes = await productiveFetch('/attachments', {
     method: 'POST',
     body: JSON.stringify({
       data: {
         type: 'attachments',
-        attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'comment' },
+        attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'task' },
       },
     }),
   });
@@ -142,7 +147,6 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
     data?: { id: string; attributes?: { aws_policy?: Record<string, string> } };
   };
   const attachmentId = createData.data?.id;
-  // aws_policy IS the fields — no nested .url or .fields property
   const awsPolicy = createData.data?.attributes?.aws_policy;
   if (!attachmentId || !awsPolicy) {
     console.error('[VIR] Productive media attach: no policy');
@@ -163,7 +167,7 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
   const s3Location =
     s3Res.headers.get('Location') ?? `${S3_BUCKET}/${awsPolicy['key'] ?? ''}`.replace(/([^:])\/\/+/, '$1/');
 
-  // Step 3: Confirm upload
+  // Step 3: Confirm S3 upload
   const patchRes = await productiveFetch(`/attachments/${attachmentId}`, {
     method: 'PATCH',
     body: JSON.stringify({ data: { type: 'attachments', id: attachmentId, attributes: { temp_url: s3Location } } }),
@@ -173,13 +177,13 @@ const attachMediaToProductiveTask = async (taskId: string, dataUrl: string, file
     return;
   }
 
-  // Step 4: Create comment on task with task_id (integer) + attachment relationship
-  await productiveFetch('/comments', {
-    method: 'POST',
+  // Step 4: Link attachment to task via task relationships — puts it in the Attachments tab
+  await productiveFetch(`/tasks/${taskId}`, {
+    method: 'PATCH',
     body: JSON.stringify({
       data: {
-        type: 'comments',
-        attributes: { body: '', task_id: parseInt(taskId, 10) },
+        type: 'tasks',
+        id: taskId,
         relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
       },
     }),
@@ -423,13 +427,13 @@ export const handleAttachScreenshotToProductiveTask = async (
     const blob = new Blob([bytes], { type: contentType });
     const fileName = `screenshot.${ext}`;
 
-    // Step 1: Create attachment record (attachable_type: 'comment' — required by Productive)
+    // Step 1: Create attachment record (attachable_type: 'task' → ends up in Attachments tab)
     const createRes = await productiveFetch('/attachments', {
       method: 'POST',
       body: JSON.stringify({
         data: {
           type: 'attachments',
-          attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'comment' },
+          attributes: { name: fileName, content_type: contentType, size: blob.size, attachable_type: 'task' },
         },
       }),
     });
@@ -442,7 +446,6 @@ export const handleAttachScreenshotToProductiveTask = async (
       data?: { id: string; attributes?: { aws_policy?: Record<string, string> } };
     };
     const attachmentId = createData.data?.id;
-    // aws_policy IS the fields object directly — no nested .url or .fields
     const awsPolicy = createData.data?.attributes?.aws_policy;
     if (!attachmentId || !awsPolicy) {
       console.error('[VIR] Productive attachment step 1: no policy');
@@ -451,14 +454,12 @@ export const handleAttachScreenshotToProductiveTask = async (
     }
 
     // Step 2: Upload to S3 — bucket URL is fixed, policy fields go directly in FormData
-    const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.com';
     const formData = new FormData();
     Object.entries(awsPolicy).forEach(([k, v]) => {
       if (k !== 'file') formData.append(k, v);
     });
     formData.append('file', blob, fileName);
     const s3Res = await fetch(S3_BUCKET, { method: 'POST', body: formData });
-    // success_action_status is '201' so S3 returns 201 Created with a Location header
     if (!s3Res.ok) {
       console.error('[VIR] Productive attachment step 2 S3 failed', s3Res.status);
       sendResponse({ success: false, error: `S3 upload failed (${s3Res.status})` });
@@ -467,7 +468,7 @@ export const handleAttachScreenshotToProductiveTask = async (
     const s3Location =
       s3Res.headers.get('Location') ?? `${S3_BUCKET}/${awsPolicy['key'] ?? ''}`.replace(/([^:])\/\/+/, '$1/');
 
-    // Step 3: Update attachment with S3 URL
+    // Step 3: Confirm S3 upload
     const patchRes = await productiveFetch(`/attachments/${attachmentId}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -480,21 +481,20 @@ export const handleAttachScreenshotToProductiveTask = async (
       return;
     }
 
-    // Step 4: Create a comment on the task with the attachment.
-    // Comment requires task_id (integer attr) — NOT commentable_type/commentable_id.
-    const commentRes = await productiveFetch('/comments', {
-      method: 'POST',
+    // Step 4: Link attachment to task via relationships — puts it in the Attachments tab
+    const linkRes = await productiveFetch(`/tasks/${taskId}`, {
+      method: 'PATCH',
       body: JSON.stringify({
         data: {
-          type: 'comments',
-          attributes: { body: '', task_id: parseInt(taskId, 10) },
+          type: 'tasks',
+          id: taskId,
           relationships: { attachments: { data: [{ type: 'attachments', id: attachmentId }] } },
         },
       }),
     });
-    if (!commentRes.ok) {
-      console.error('[VIR] Productive attachment step 4 failed', commentRes.status);
-      sendResponse({ success: false, error: `Link attachment failed (${commentRes.status})` });
+    if (!linkRes.ok) {
+      console.error('[VIR] Productive attachment step 4 failed', linkRes.status);
+      sendResponse({ success: false, error: `Link attachment failed (${linkRes.status})` });
       return;
     }
 
