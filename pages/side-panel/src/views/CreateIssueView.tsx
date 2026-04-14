@@ -1023,7 +1023,12 @@ export default function CreateIssueView({
 
           {githubConnected && (
             <div
-              className={`connector-fields-wrap${!githubEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              className={[
+                'connector-fields-wrap',
+                !githubEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}>
               <div className="connector-fields-group">
                 {/* Repository + Branch */}
                 <div className="create-issue-row create-issue-row--two-col">
@@ -1141,7 +1146,12 @@ export default function CreateIssueView({
 
           {jiraConnected ? (
             <div
-              className={`connector-fields-wrap${!jiraEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              className={[
+                'connector-fields-wrap',
+                !jiraEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}>
               <div className="connector-fields-group">
                 {/* Project + Type */}
                 <div className="create-issue-row create-issue-row--jira-top">
@@ -1237,7 +1247,12 @@ export default function CreateIssueView({
 
           {productiveConnected ? (
             <div
-              className={`connector-fields-wrap${!productiveEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : ''}`}>
+              className={[
+                'connector-fields-wrap',
+                !productiveEnabled && multipleConnected ? 'connector-fields-wrap--collapsed' : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}>
               <div className="connector-fields-group">
                 {/* Project + Task List */}
                 <div className="create-issue-row create-issue-row--two-col">
