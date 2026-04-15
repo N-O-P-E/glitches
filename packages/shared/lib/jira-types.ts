@@ -160,6 +160,59 @@ export interface CreateJiraIssueResponse {
   error?: string;
 }
 
+// --- Comment on existing issue ---
+
+export interface JiraIssueSummary {
+  key: string;
+  summary: string;
+  issueType?: string;
+}
+
+export interface FetchJiraProjectIssuesMessage {
+  type: 'FETCH_JIRA_PROJECT_ISSUES';
+  payload: { projectKey: string; query?: string };
+}
+
+export interface FetchJiraProjectIssuesResponse {
+  success: boolean;
+  issues?: JiraIssueSummary[];
+  error?: string;
+}
+
+export interface JiraMentionToken {
+  accountId: string;
+  displayName: string;
+}
+
+/** Segments that make up a comment body: plain text or a @mention token. */
+export type JiraCommentSegment =
+  | { type: 'text'; text: string }
+  | { type: 'mention'; accountId: string; displayName: string };
+
+export interface AddJiraCommentMessage {
+  type: 'ADD_JIRA_COMMENT';
+  payload: {
+    issueKey: string;
+    segments: JiraCommentSegment[];
+    screenshotDataUrl?: string;
+    annotatedScreenshotDataUrl?: string;
+    videoDataUrl?: string;
+    videoUrl?: string;
+    videoDurationMs?: number;
+    includeEnvironment?: boolean;
+    pageUrl?: string;
+    browserMetadata?: BrowserMetadata;
+  };
+}
+
+export interface AddJiraCommentResponse {
+  success: boolean;
+  issueUrl?: string;
+  commentUrl?: string;
+  commentId?: string;
+  error?: string;
+}
+
 export type JiraMessage =
   | ValidateJiraLicenseMessage
   | ValidateJiraTokenMessage
@@ -170,5 +223,7 @@ export type JiraMessage =
   | FetchJiraIssueTypesMessage
   | FetchJiraAssigneesMessage
   | FetchJiraPrioritiesMessage
+  | FetchJiraProjectIssuesMessage
   | CreateJiraEpicMessage
-  | CreateJiraIssueMessage;
+  | CreateJiraIssueMessage
+  | AddJiraCommentMessage;

@@ -11,6 +11,8 @@ import {
   handleFetchJiraPriorities,
   handleCreateJiraEpic,
   handleCreateJiraIssue,
+  handleFetchJiraProjectIssues,
+  handleAddJiraComment,
 } from './jira.js';
 import {
   handleValidateProductiveToken,
@@ -400,6 +402,14 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'CREATE_JIRA_ISSUE') {
       handleCreateJiraIssue(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_JIRA_PROJECT_ISSUES') {
+      handleFetchJiraProjectIssues(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'ADD_JIRA_COMMENT') {
+      handleAddJiraComment(message, sendResponse);
       return true;
     }
     if (message.type === 'VALIDATE_PRODUCTIVE_TOKEN') {

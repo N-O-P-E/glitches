@@ -1,21 +1,13 @@
 # Questions
 
-Questions collected during JIRA integration build. Will review together when done.
+Questions collected during the current build. Review tomorrow and clear when resolved.
 
 ---
 
-## SearchableSelect & JIRA UI updates
+## Jira comment mode (2026-04-15)
 
-- The `onOpenSettings('jira')` call in HomeView assumes the SetupView handles `openSection === 'jira'` to auto-expand the JIRA ConnectionCard. Currently the SetupView `openSection` logic only handles `'token'`, `'repos'`, `'autofix'`, and `'theme'`. If you want the "Change" link on the JIRA project row in HomeView to open Settings with JIRA expanded, you'll need to add handling for `openSection === 'jira'` in SetupView's initialization useEffect.
-
-- The SearchableSelect dropdown uses `position: absolute` with `z-index: 100`. If it appears inside a container with `overflow: hidden`, the dropdown could get clipped. The current usages all appear inside containers that use `overflow: visible` when expanded, so this should be fine.
-
-- Keyboard navigation (arrow keys to move through options) is not implemented in SearchableSelect. Currently only Escape (close), Enter (select single match), and typing to filter are supported. This could be a future enhancement.
-
-## Unified Form Redesign (2026-04-08)
-
-- **Success screen with both platforms**: When both GitHub and JIRA are submitted, the success screen currently shows only one "View" link (preferring GitHub). Should we show two separate links when both succeed?
-
-- **Partial failure UX**: If one platform succeeds and the other fails, we currently show the success screen (with the succeeded URL) and log a warning. Should we instead show an explicit partial-success state with a retry option for the failed platform?
-
-- **Branch selector still uses native `<select>`**: The branch selector was not converted to `SearchableSelect` because branches are typically fewer and the skeleton loading overlay covers it. Should this also be converted for consistency?
+- **Attachments required?** Currently comment submit is enabled when either comment text OR an attachment is present. Should comment-only (no screenshot/video) be allowed, or should we force at least one attachment (since the whole point of this tool is visual feedback)?
+- **Include environment in comment?** We hide the Environment section by default in comment mode. Should we offer an opt-in toggle ("Include environment details") in case someone wants to attach browser/device info to a comment?
+- **Mention scope** — currently `/rest/api/3/user/assignable/search?project=KEY` (only project-assignable users). Jira also has `/rest/api/3/user/search?query=` for all users. Broader scope needed?
+- **Pasted issue key validation** — if user pastes `PROJ-123` that doesn't belong to the selected project, we block submit. Alternatively we could auto-switch the project. OK as is?
+- **Post-success behavior** — after comment success we link to `.../browse/KEY?focusedCommentId=…`. Should the form clear like create mode, or stay on the same ticket for follow-up comments?

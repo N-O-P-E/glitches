@@ -2,8 +2,10 @@ import AssigneeSelect from '../components/AssigneeSelect';
 import ConnectorFieldsWrap from '../components/ConnectorFieldsWrap';
 import ConnectorRow from '../components/ConnectorRow';
 import JiraEpicSelect from '../components/JiraEpicSelect';
+import JiraIssueSelect from '../components/JiraIssueSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
+import MentionInput from '../components/MentionInput';
 import ProductiveProjectSelect from '../components/ProductiveProjectSelect';
 import ProductiveTaskListSelect from '../components/ProductiveTaskListSelect';
 import SearchableSelect from '../components/SearchableSelect';
@@ -11,7 +13,10 @@ import { SettingsCard } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
-import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
+import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage, JiraCommentSegment } from '@extension/shared';
+
+const segmentsToText = (segments: JiraCommentSegment[]): string =>
+  segments.map(s => (s.type === 'text' ? s.text : `@${s.displayName}`)).join('');
 
 interface CaptureData {
   screenshotDataUrl: string;
@@ -122,6 +127,9 @@ export default function CreateIssueView({
 
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
+  const [jiraMode, setJiraMode] = useState<'create' | 'comment'>('create');
+  const [selectedJiraIssue, setSelectedJiraIssue] = useState('');
+  const [commentSegments, setCommentSegments] = useState<JiraCommentSegment[]>([]);
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedIssueType, setSelectedIssueType] = useState('');
   const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
@@ -170,6 +178,8 @@ export default function CreateIssueView({
   // Treat null (loading) as enabled so submit works while preset is loading
   const githubSelected = !!githubConnected && (githubEnabled ?? true);
   const jiraSelected = !!jiraConnected && (jiraEnabled ?? true);
+  const jiraCommentMode = jiraSelected && jiraMode === 'comment';
+  const commentHasText = commentSegments.some(s => (s.type === 'text' ? s.text.trim().length > 0 : true));
   const productiveSelected = !!productiveConnected && (productiveEnabled ?? true);
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
@@ -531,6 +541,8 @@ export default function CreateIssueView({
     if (submitting) return;
     if (githubSelected && !selectedRepo) return;
     if (jiraSelected && !selectedJiraProject) return;
+    if (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) return;
+    if (jiraSelected && jiraMode === 'comment' && !commentHasText && !recordingData && !captureDataRef.current) return;
     if (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList)) return;
     if (!githubSelected && !jiraSelected && !productiveSelected) return;
     setSubmitting(true);
@@ -638,7 +650,7 @@ export default function CreateIssueView({
         promises.push(ghPromise);
       }
 
-      if (jiraSelected) {
+      if (jiraSelected && jiraMode === 'create') {
         const jiraPromise = new Promise<{
           platform: 'jira';
           success: boolean;
@@ -680,6 +692,42 @@ export default function CreateIssueView({
           );
         });
         promises.push(jiraPromise);
+      }
+
+      if (jiraSelected && jiraMode === 'comment') {
+        const commentPromise = new Promise<{
+          platform: 'jira';
+          success: boolean;
+          url?: string;
+          error?: string;
+        }>(resolve => {
+          chrome.runtime.sendMessage(
+            {
+              type: 'ADD_JIRA_COMMENT',
+              payload: {
+                issueKey: selectedJiraIssue,
+                segments: commentSegments,
+                annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+                screenshotDataUrl: data.screenshotDataUrl,
+                videoDataUrl: recordingData?.videoDataUrl,
+                videoUrl: recordingData?.videoUrl,
+                videoDurationMs: recordingData?.durationMs,
+                includeEnvironment: false,
+                pageUrl: data.pageUrl,
+                browserMetadata: liveBrowserMetadata ?? undefined,
+              },
+            },
+            (res: { success?: boolean; commentUrl?: string; issueUrl?: string; error?: string }) => {
+              resolve({
+                platform: 'jira',
+                success: !!res?.success,
+                url: res?.commentUrl ?? res?.issueUrl,
+                error: res?.error,
+              });
+            },
+          );
+        });
+        promises.push(commentPromise);
       }
 
       if (productiveSelected) {
@@ -795,6 +843,11 @@ export default function CreateIssueView({
     selectedIssueType,
     selectedJiraEpic,
     selectedJiraAssignee,
+    selectedJiraPriority,
+    jiraMode,
+    selectedJiraIssue,
+    commentSegments,
+    commentHasText,
     liveBrowserMetadata,
     productiveSelected,
     selectedProductiveProject,
@@ -926,6 +979,8 @@ export default function CreateIssueView({
     (!githubSelected && !jiraSelected && !productiveSelected) ||
     (githubSelected && !selectedRepo) ||
     (jiraSelected && !selectedJiraProject) ||
+    (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) ||
+    (jiraSelected && jiraMode === 'comment' && !commentHasText && !recordingData && !captureData) ||
     (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList));
 
   const videoStatusClass =
@@ -978,7 +1033,7 @@ export default function CreateIssueView({
                 )}
               </div>
             )}
-            {(jiraConnected || productiveConnected) && (
+            {(jiraConnected || productiveConnected) && !(jiraCommentMode && !productiveSelected) && (
               <>
                 <label htmlFor="jira-title" className="create-issue-field-label">
                   Title
@@ -995,18 +1050,30 @@ export default function CreateIssueView({
               </>
             )}
             <label htmlFor="issue-description" className="create-issue-field-label">
-              What happened?
+              {jiraCommentMode ? 'Comment' : 'What happened?'}
             </label>
-            <textarea
-              id="issue-description"
-              placeholder="Describe what happened, what you expected, and how to reproduce it..."
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              className="create-issue-description-input"
-            />
+            {jiraCommentMode ? (
+              <MentionInput
+                projectKey={selectedJiraProject}
+                segments={commentSegments}
+                onChange={segs => {
+                  setCommentSegments(segs);
+                  setDescription(segmentsToText(segs));
+                }}
+                placeholder="Write a comment… type @ to mention someone"
+              />
+            ) : (
+              <textarea
+                id="issue-description"
+                placeholder="Describe what happened, what you expected, and how to reproduce it..."
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                className="create-issue-description-input"
+              />
+            )}
           </div>
 
-          {liveBrowserMetadata && (
+          {liveBrowserMetadata && !(jiraCommentMode && !githubSelected && !productiveSelected) && (
             <section className="create-issue-environment">
               <button
                 type="button"
@@ -1213,7 +1280,7 @@ export default function CreateIssueView({
               open={!multipleConnected || (jiraEnabled ?? true)}
               animate={connectorTransitionsEnabled}>
               <div className="connector-fields-group">
-                {/* Project + Type */}
+                {/* Project */}
                 <div className="create-issue-row create-issue-row--jira-top">
                   <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
                     <JiraProjectSelect
@@ -1221,66 +1288,99 @@ export default function CreateIssueView({
                       onChange={key => {
                         setSelectedJiraProject(key);
                         setSelectedJiraEpic('');
+                        setSelectedJiraIssue('');
                         chrome.storage.local.set({ selectedJiraProject: key });
                       }}
                     />
                   </div>
-                  <div className="create-issue-col create-issue-col--fixed">
-                    <SearchableSelect
-                      label="Type"
-                      value={selectedIssueType}
-                      onChange={setSelectedIssueType}
-                      options={[...jiraIssueTypes]
-                        .sort((a, b) => localeSort(a.name, b.name))
-                        .map(t => ({
-                          value: t.id,
-                          label: t.name,
-                        }))}
-                      placeholder="Type"
-                    />
-                  </div>
-                </div>
-
-                {/* Assignee + Priority */}
-                {selectedJiraProject && (
-                  <div className="create-issue-row create-issue-row--jira-secondary">
-                    <div className="create-issue-col create-issue-col--grow">
-                      <SearchableSelect
-                        label="Assignee"
-                        value={selectedJiraAssignee}
-                        onChange={setSelectedJiraAssignee}
-                        options={[
-                          { value: '', label: 'Unassigned' },
-                          ...[...jiraAssignees]
-                            .sort((a, b) => localeSort(a.displayName, b.displayName))
-                            .map(a => ({ value: a.accountId, label: a.displayName })),
-                        ]}
-                        placeholder="Unassigned"
-                      />
-                    </div>
+                  {jiraMode === 'create' && (
                     <div className="create-issue-col create-issue-col--fixed">
                       <SearchableSelect
-                        label="Priority"
-                        value={selectedJiraPriority}
-                        onChange={setSelectedJiraPriority}
-                        options={[...jiraPriorities]
+                        label="Type"
+                        value={selectedIssueType}
+                        onChange={setSelectedIssueType}
+                        options={[...jiraIssueTypes]
                           .sort((a, b) => localeSort(a.name, b.name))
-                          .map(p => ({
-                            value: p.id,
-                            label: p.name,
+                          .map(t => ({
+                            value: t.id,
+                            label: t.name,
                           }))}
-                        placeholder="Default"
+                        placeholder="Type"
                       />
                     </div>
+                  )}
+                </div>
+
+                {/* Mode toggle (only when a project is picked) */}
+                {selectedJiraProject && (
+                  <div className="jira-mode-toggle" role="tablist" aria-label="Jira action">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={jiraMode === 'create'}
+                      className={`jira-mode-toggle-btn ${jiraMode === 'create' ? 'jira-mode-toggle-btn--active' : ''}`}
+                      onClick={() => setJiraMode('create')}>
+                      New issue
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={jiraMode === 'comment'}
+                      className={`jira-mode-toggle-btn ${jiraMode === 'comment' ? 'jira-mode-toggle-btn--active' : ''}`}
+                      onClick={() => setJiraMode('comment')}>
+                      Comment on existing
+                    </button>
                   </div>
                 )}
 
-                {/* Epic */}
-                {selectedJiraProject && (
-                  <JiraEpicSelect
+                {/* Create-mode extras */}
+                {jiraMode === 'create' && selectedJiraProject && (
+                  <>
+                    <div className="create-issue-row create-issue-row--jira-secondary">
+                      <div className="create-issue-col create-issue-col--grow">
+                        <SearchableSelect
+                          label="Assignee"
+                          value={selectedJiraAssignee}
+                          onChange={setSelectedJiraAssignee}
+                          options={[
+                            { value: '', label: 'Unassigned' },
+                            ...[...jiraAssignees]
+                              .sort((a, b) => localeSort(a.displayName, b.displayName))
+                              .map(a => ({ value: a.accountId, label: a.displayName })),
+                          ]}
+                          placeholder="Unassigned"
+                        />
+                      </div>
+                      <div className="create-issue-col create-issue-col--fixed">
+                        <SearchableSelect
+                          label="Priority"
+                          value={selectedJiraPriority}
+                          onChange={setSelectedJiraPriority}
+                          options={[...jiraPriorities]
+                            .sort((a, b) => localeSort(a.name, b.name))
+                            .map(p => ({
+                              value: p.id,
+                              label: p.name,
+                            }))}
+                          placeholder="Default"
+                        />
+                      </div>
+                    </div>
+
+                    <JiraEpicSelect
+                      projectKey={selectedJiraProject}
+                      selected={selectedJiraEpic}
+                      onChange={setSelectedJiraEpic}
+                    />
+                  </>
+                )}
+
+                {/* Comment-mode: pick an existing ticket */}
+                {jiraMode === 'comment' && selectedJiraProject && (
+                  <JiraIssueSelect
                     projectKey={selectedJiraProject}
-                    selected={selectedJiraEpic}
-                    onChange={setSelectedJiraEpic}
+                    selected={selectedJiraIssue}
+                    onChange={setSelectedJiraIssue}
                   />
                 )}
               </div>
@@ -1388,10 +1488,14 @@ export default function CreateIssueView({
             disabled={isSubmitDisabled}
             className={`btn btn-primary btn-full create-issue-submit-btn ${isSubmitDisabled ? 'create-issue-submit-btn--disabled' : ''}`}>
             {submitting ? (
-              'Submitting...'
+              jiraCommentMode && !githubSelected && !productiveSelected ? (
+                'Commenting...'
+              ) : (
+                'Submitting...'
+              )
             ) : (
               <span className="create-issue-submit-btn-content">
-                Submit
+                {jiraCommentMode && !githubSelected && !productiveSelected ? 'Add comment' : 'Submit'}
                 <span className="create-issue-submit-shortcut">
                   <kbd className="create-issue-submit-key">⌘</kbd>
                   <kbd className="create-issue-submit-key">↵</kbd>

@@ -1,4 +1,6 @@
 import type {
+  AddJiraCommentMessage,
+  AddJiraCommentResponse,
   CheckJiraStatusResponse,
   CreateJiraEpicMessage,
   CreateJiraEpicResponse,
@@ -12,6 +14,8 @@ import type {
   FetchJiraIssueTypesResponse,
   FetchJiraPrioritiesMessage,
   FetchJiraPrioritiesResponse,
+  FetchJiraProjectIssuesMessage,
+  FetchJiraProjectIssuesResponse,
   FetchJiraProjectsResponse,
   JiraEpic,
   JiraIssueType,
@@ -765,6 +769,207 @@ const handleCreateJiraIssue = async (
 };
 
 // ---------------------------------------------------------------------------
+// Comment mode handlers
+// ---------------------------------------------------------------------------
+
+/** Fetch issues in a project for the "comment on existing ticket" picker */
+const handleFetchJiraProjectIssues = async (
+  message: FetchJiraProjectIssuesMessage,
+  sendResponse: (response: FetchJiraProjectIssuesResponse) => void,
+): Promise<void> => {
+  try {
+    const { projectKey, query } = message.payload;
+    if (!projectKey) {
+      sendResponse({ success: false, error: 'Project key is required.' });
+      return;
+    }
+
+    // Escape project key (uppercase letters/digits/underscore, so just use as-is) and query text
+    const q = (query ?? '').trim();
+    const safeQuery = q.replace(/"/g, '\\"');
+    const jqlParts = [`project = ${projectKey}`];
+    if (safeQuery) {
+      // text ~ searches summary + description; also allow direct key match
+      const keyMatch = q.match(/^([A-Z][A-Z0-9]+-\d+)$/i);
+      if (keyMatch) {
+        jqlParts.push(`(issuekey = "${keyMatch[1].toUpperCase()}" OR text ~ "${safeQuery}*")`);
+      } else {
+        jqlParts.push(`text ~ "${safeQuery}*"`);
+      }
+    }
+    const jql = encodeURIComponent(`${jqlParts.join(' AND ')} ORDER BY updated DESC`);
+    const res = await jiraFetch(`/rest/api/3/search/jql?jql=${jql}&fields=summary,issuetype&maxResults=50`);
+    if (!res.ok) {
+      const text = await res.text();
+      sendResponse({ success: false, error: `Failed to fetch issues: ${res.status} ${text}` });
+      return;
+    }
+    const data = (await res.json()) as {
+      issues?: Array<{ key: string; fields: { summary: string; issuetype?: { name?: string } } }>;
+    };
+    const issues = (data.issues ?? []).map(i => ({
+      key: i.key,
+      summary: i.fields.summary,
+      issueType: i.fields.issuetype?.name,
+    }));
+    sendResponse({ success: true, issues });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch issues.' });
+  }
+};
+
+/** Build ADF for a comment body: mention-aware text + optional attachments/environment sections */
+const buildCommentAdf = (payload: AddJiraCommentMessage['payload']): AdfNode => {
+  const {
+    segments,
+    videoDataUrl,
+    videoUrl,
+    videoDurationMs,
+    annotatedScreenshotDataUrl,
+    includeEnvironment,
+    browserMetadata,
+    pageUrl,
+  } = payload;
+
+  const nodes: AdfNode[] = [];
+
+  // --- Comment body: mention-aware paragraph(s), preserve line breaks ---
+  const paragraphChildren: AdfNode[] = [];
+  let currentLineNodes: AdfNode[] = [];
+  const flushParagraph = () => {
+    nodes.push(adfParagraph(...(currentLineNodes.length > 0 ? currentLineNodes : [adfText('')])));
+    currentLineNodes = [];
+  };
+
+  for (const seg of segments) {
+    if (seg.type === 'mention') {
+      currentLineNodes.push({
+        type: 'mention',
+        attrs: { id: seg.accountId, text: `@${seg.displayName}` },
+      });
+    } else {
+      // Split text on newlines, flushing paragraphs at each newline
+      const parts = seg.text.split('\n');
+      parts.forEach((part, idx) => {
+        if (part.length > 0) currentLineNodes.push(adfText(part));
+        if (idx < parts.length - 1) flushParagraph();
+      });
+    }
+  }
+  // push final paragraph if there was any content (or if segments were empty, emit an empty paragraph to avoid 400)
+  if (currentLineNodes.length > 0 || nodes.length === 0) flushParagraph();
+  // silence ref to avoid unused warning (nodes already populated by flushParagraph)
+  void paragraphChildren;
+
+  // --- Recording ---
+  if (videoDataUrl || videoUrl) {
+    const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
+    nodes.push(adfHeading(`Recording${durationSec ? ` (${durationSec}s)` : ''}`, 3));
+    if (videoDataUrl) {
+      nodes.push(adfParagraph(adfText('See attached recording.')));
+    } else if (videoUrl) {
+      nodes.push(adfParagraph(adfLink(`Watch recording${durationSec ? ` (${durationSec}s)` : ''}`, videoUrl)));
+    }
+  }
+
+  // --- Screenshot ---
+  if (annotatedScreenshotDataUrl) {
+    nodes.push(adfHeading('Screenshot', 3));
+    nodes.push(adfParagraph(adfText('Screenshot in the attachments.')));
+  }
+
+  // --- Environment (opt-in) ---
+  if (includeEnvironment && browserMetadata) {
+    const meta: BrowserMetadata = browserMetadata;
+    nodes.push(adfHeading('Environment', 3));
+    const envItems: AdfNode[][] = [];
+    if (pageUrl) envItems.push([adfText('Page: '), adfLink(pageUrl, pageUrl)]);
+    envItems.push([adfText(`Browser: ${meta.browser.name} ${meta.browser.version} (${meta.browser.engine})`)]);
+    envItems.push([adfText(`OS: ${meta.os.name} ${meta.os.version}`)]);
+    envItems.push([
+      adfText(
+        `Device: ${meta.device.type} (${meta.device.screenWidth}x${meta.device.screenHeight} @${meta.device.pixelRatio}x)`,
+      ),
+    ]);
+    nodes.push(adfBulletList(envItems));
+  }
+
+  return adfDoc(nodes);
+};
+
+/** Add a comment to an existing JIRA issue, optionally with attachments */
+const handleAddJiraComment = async (
+  message: AddJiraCommentMessage,
+  sendResponse: (response: AddJiraCommentResponse) => void,
+): Promise<void> => {
+  try {
+    const { issueKey, annotatedScreenshotDataUrl, videoDataUrl } = message.payload;
+    if (!issueKey) {
+      sendResponse({ success: false, error: 'Issue key is required.' });
+      return;
+    }
+
+    const adfBody = buildCommentAdf(message.payload);
+
+    const res = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment`, {
+      method: 'POST',
+      body: JSON.stringify({ body: adfBody }),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      sendResponse({ success: false, error: `Failed to add comment: ${res.status} ${text}` });
+      return;
+    }
+    const created = (await res.json()) as { id: string };
+
+    const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
+      'jiraDomain',
+      'jiraEmail',
+      'jiraToken',
+    ]);
+    const issueUrl = `https://${jiraDomain as string}/browse/${issueKey}`;
+    const commentUrl = `${issueUrl}?focusedCommentId=${created.id}`;
+
+    // --- Attachments (attached to the issue itself; JIRA embeds them in-comment via thumbnails) ---
+    if (annotatedScreenshotDataUrl || videoDataUrl) {
+      const credentials = btoa(`${jiraEmail as string}:${jiraToken as string}`);
+      const attachmentUrl = `https://${jiraDomain as string}/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`;
+      const attachmentHeaders = {
+        Authorization: `Basic ${credentials}`,
+        Accept: 'application/json',
+        'X-Atlassian-Token': 'no-check',
+      };
+
+      if (annotatedScreenshotDataUrl) {
+        try {
+          const screenshotBlob = dataUrlToBlob(annotatedScreenshotDataUrl);
+          const formData = new FormData();
+          formData.append('file', screenshotBlob, `screenshot-${issueKey}-${Date.now()}.jpg`);
+          await fetch(attachmentUrl, { method: 'POST', headers: attachmentHeaders, body: formData });
+        } catch {
+          // non-fatal
+        }
+      }
+      if (videoDataUrl) {
+        try {
+          const videoBlob = dataUrlToBlob(videoDataUrl);
+          const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
+          const videoFormData = new FormData();
+          videoFormData.append('file', videoBlob, `recording-${issueKey}-${Date.now()}.${ext}`);
+          await fetch(attachmentUrl, { method: 'POST', headers: attachmentHeaders, body: videoFormData });
+        } catch {
+          // non-fatal
+        }
+      }
+    }
+
+    sendResponse({ success: true, issueUrl, commentUrl, commentId: created.id });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to add comment.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
 // Exports (grouped at end per import-x/exports-last rule)
 // ---------------------------------------------------------------------------
 
@@ -779,6 +984,8 @@ export {
   handleFetchJiraIssueTypes,
   handleFetchJiraAssignees,
   handleFetchJiraPriorities,
+  handleFetchJiraProjectIssues,
   handleCreateJiraEpic,
   handleCreateJiraIssue,
+  handleAddJiraComment,
 };
