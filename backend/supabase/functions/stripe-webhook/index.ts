@@ -37,10 +37,11 @@ Deno.serve(async req => {
     const customer = (await stripe.customers.retrieve(sub.customer as string)) as { email?: string };
     if (!customer.email) return new Response('no_email', { status: 200 });
 
-    await supa.from('accounts').upsert({ email: customer.email.toLowerCase() });
+    const ownerEmail = customer.email.toLowerCase();
+    await supa.from('accounts').upsert({ email: ownerEmail });
     await supa.from('subscriptions').upsert({
       stripe_subscription_id: sub.id,
-      account_email: customer.email.toLowerCase(),
+      account_email: ownerEmail,
       stripe_customer_id: sub.customer as string,
       status: sub.status,
       price_id: sub.items.data[0]?.price.id ?? '',
@@ -49,6 +50,27 @@ Deno.serve(async req => {
       cancel_at_period_end: sub.cancel_at_period_end,
       updated_at: new Date().toISOString(),
     });
+
+    // Propagate status to any workspace owned by this email.
+    // past_due_since is stamped only on the transition into past_due.
+    // NOTE: detecting "is this the agency plan?" by price_id is deferred — see QUESTIONS.md.
+    const { data: ownedWorkspace } = await supa
+      .from('workspaces')
+      .select('id, plan_status')
+      .eq('owner_email', ownerEmail)
+      .is('deleted_at', null)
+      .maybeSingle();
+
+    if (ownedWorkspace) {
+      const patch: Record<string, unknown> = { plan_status: sub.status };
+      if (sub.status === 'past_due' && ownedWorkspace.plan_status !== 'past_due') {
+        patch.past_due_since = new Date().toISOString();
+      }
+      if (sub.status !== 'past_due') {
+        patch.past_due_since = null;
+      }
+      await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
+    }
   }
 
   return new Response('ok', { status: 200 });

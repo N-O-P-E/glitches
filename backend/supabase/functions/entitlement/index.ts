@@ -3,6 +3,7 @@ import { preflight, corsHeaders } from '../_shared/cors.ts';
 import { verifyGoogleAccessToken } from '../_shared/google.ts';
 import { signEntitlement, type EntitlementClaims } from '../_shared/jwt.ts';
 import { serviceClient } from '../_shared/supabase.ts';
+import { getCallerMembership } from '../_shared/workspaces.ts';
 
 const TOKEN_TTL_SECONDS = 24 * 60 * 60;
 
@@ -68,14 +69,50 @@ Deno.serve(async req => {
     .limit(1)
     .maybeSingle();
 
-  const effectiveStatus = subStatus !== 'none' ? subStatus : redeemedKey ? 'active' : 'none';
-  const effectivePlan = effectiveStatus === 'none' ? null : subStatus !== 'none' ? 'personal' : 'key';
+  // B2B workspace context — if the user is a workspace member, they get access via the
+  // workspace's subscription regardless of personal subscription status.
+  const workspaceCtx = await getCallerMembership(supa, identity.email);
+
+  let workspaceIntegration: { cloud_id: string; site_name: string; site_url: string } | null = null;
+  if (workspaceCtx) {
+    const { data } = await supa
+      .from('workspace_integrations')
+      .select('cloud_id, site_name, site_url')
+      .eq('workspace_id', workspaceCtx.workspace.id)
+      .maybeSingle();
+    workspaceIntegration = data ?? null;
+  }
+
+  // Entitlement resolution: workspace membership overrides personal status for UX purposes,
+  // except when the workspace is canceled (then user falls back to their own subscription).
+  let effectiveStatus: EntitlementClaims['status'] = 'none';
+  let effectivePlan: EntitlementClaims['plan'] = null;
+
+  if (workspaceCtx && workspaceCtx.workspace.plan_status !== 'canceled') {
+    effectiveStatus = workspaceCtx.workspace.plan_status === 'past_due' ? 'active' : workspaceCtx.workspace.plan_status;
+    effectivePlan = 'agency';
+  } else if (subStatus !== 'none') {
+    effectiveStatus = subStatus;
+    effectivePlan = 'personal';
+  } else if (redeemedKey) {
+    effectiveStatus = 'active';
+    effectivePlan = 'key';
+  }
 
   const claims: EntitlementClaims = {
     email: identity.email,
     status: effectiveStatus,
     plan: effectivePlan,
     deviceId: body.deviceId,
+    workspace_id: workspaceCtx?.workspace.id ?? null,
+    workspace_role: workspaceCtx?.member.role ?? null,
+    workspace_plan_status: workspaceCtx?.workspace.plan_status ?? null,
+    workspace_cloud_id: workspaceIntegration?.cloud_id ?? null,
+    workspace_site_name: workspaceIntegration?.site_name ?? null,
+    workspace_site_url: workspaceIntegration?.site_url ?? null,
+    assigned_jira_project_key: workspaceCtx?.member.assigned_jira_project_key ?? null,
+    assigned_jira_project_name: workspaceCtx?.member.assigned_jira_project_name ?? null,
+    is_workspace_owner: workspaceCtx ? workspaceCtx.workspace.owner_email === identity.email : false,
   };
 
   const secret = Deno.env.get('ENTITLEMENT_JWT_SECRET');

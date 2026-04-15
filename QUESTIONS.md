@@ -63,3 +63,118 @@ Reason: devices was applied to remote before subscriptions existed, so renaming 
 3. Walk the Task 25 E2E checklist (in the plan).
 4. Decide timeline for flipping to live Stripe mode.
 5. Scope the Team plan spec.
+
+---
+
+# B2B Workspaces — open questions (2026-04-16)
+
+Questions that came up during the backend implementation on
+`feature/b2b-workspaces`. Not blockers — build continued with sensible
+defaults; flag these for product / infra decisions before shipping.
+
+## B2B-1. Agency plan — how do we detect it from a Stripe subscription?
+
+`subscriptions.price_id` is the only field distinguishing plans. Right now
+`create-workspace` accepts any trialing/active subscription as "agency", and
+`stripe-webhook` propagates status updates to any workspace owned by the same
+email regardless of which subscription changed.
+
+**Needed:**
+- Stripe: new Agency product + price (separate from personal plan price IDs).
+- Env var `STRIPE_AGENCY_PRICE_ID` in the Supabase functions env.
+- `create-workspace`: require `sub.price_id === STRIPE_AGENCY_PRICE_ID`.
+- `stripe-webhook`: only update `workspaces` when the subscription's price matches.
+
+**Also TBD:** actual price ($49/mo flat? seat-based?), bundled seat count
+(migration defaults `seat_limit=10`), trial length (same 7 days as personal?).
+
+## B2B-2. Seat-limit race in `accept-invite`
+
+Two concurrent accepts could both pass the count check and both insert,
+exceeding `seat_limit` by 1. Mitigations (pick one before real volume):
+- Postgres trigger to block insert atomically
+- Serializable transaction
+- Accept 1-off overshoot (chosen for now)
+
+## B2B-3. Extension ID conflict between branches
+
+- `feature/jira-integration` pinned key → ID `edkooloobgaelgndnlgmonhgpgpcfepa`
+- `feat/paywall` (this branch's base) pinned a different key → `ielbfjojgjecgfkhojnmlcmfgfldjaji`
+
+On merge, paywall's ID should win (it's the one Google OAuth/Stripe already
+know). **Action:** after merging, update Atlassian OAuth callback URL from
+`edkooloob...chromiumapp.org/` → `ielbfjojg...chromiumapp.org/`.
+
+## B2B-4. RLS vs Edge-Function-only auth
+
+Existing pattern uses service-role client + Edge Functions for all auth — no
+RLS. I matched that for new workspace tables. If the anon key is ever exposed
+to a non-extension client, there's no DB-level backstop. Consider adding RLS
+before such exposure.
+
+## B2B-5. Invite email normalization
+
+`normalizeEmails()` lowercases, trims, validates `@`. Does NOT handle IDN
+Unicode domains, Gmail `+` aliases, or dot quirks. `alice+test@gmail.com`
+redeeming an invite sent to `alice@gmail.com` will fail allowlist check.
+Strict exact-match after lowercase for now.
+
+## B2B-6. Hard-purge cron for soft-deleted workspaces
+
+Spec calls for 30-day hard purge via cron. Not built. Manual cleanup for now.
+
+## B2B-7. Multi-site Atlassian accounts
+
+When admin does OAuth, `accessible-resources` may return multiple sites.
+The existing jira-oauth helper auto-picks `resources[0]`. For workspace
+setup the admin should explicitly pick. Not handled in this branch.
+
+## B2B-8. Stripe checkout → extension handoff
+
+After Stripe Checkout success, there's no hard link guiding the admin back
+into the extension. Assumed flow: on next entitlement fetch after install,
+the extension detects `plan=agency` + no workspace and routes to first-run
+setup. Needs a matching "Install extension" CTA on the Stripe success page
+(marketing-site change, not in this branch).
+
+## B2B-9. Ownership transfer doesn't transfer billing
+
+Intentional per spec. But if the original owner cancels their Stripe
+subscription after transferring, the workspace becomes orphaned. Dashboard
+UX should warn about this. Comment added in `transfer-ownership/index.ts`.
+
+## B2B-10. Marketing `/invite` landing page
+
+Required per spec §8.5 but not built here. Needs work on the
+`marketing-site/` tree (originates on `feat/paywall`):
+- Static page at `/invite` that reads `?token=`
+- Uses `chrome.runtime.sendMessage` with `externally_connectable` to push
+  the token to the extension if installed
+- Chrome Web Store CTA if not installed (stash token in `localStorage`)
+
+## B2B-11. `externally_connectable` manifest entry
+
+Needs adding to `chrome-extension/manifest.ts`:
+
+```json
+"externally_connectable": {
+  "matches": ["https://visual-issue-reporter.studionope.nl/*"]
+}
+```
+
+Not added yet (no UI work on this branch).
+
+## B2B-12. Admin dashboard route (`pages/admin/`)
+
+Not built here. Requires new Vite page package mirroring `pages/options/`,
+workspace turbo wiring, and the five card sections defined in spec §8.1.
+
+## B2B-13. Side-panel role gating
+
+Not built here. Requires:
+- Reading `workspace_role` + `workspace_cloud_id` + `assigned_jira_project_*`
+  from cached entitlement JWT
+- Filtering Connectors to Jira-only for `role=client`
+- Hiding repo selector in create-issue form for `role=client`
+- Pre-filling cloudId for `role=employee` on first Jira OAuth
+- Invite activation handoff from marketing site
