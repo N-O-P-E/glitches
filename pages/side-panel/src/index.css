@@ -613,6 +613,33 @@ a {
   border-top: 1px solid var(--nope-border);
 }
 
+.create-issue-environment-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: var(--nope-card-padding);
+}
+
+.create-issue-environment-header .create-issue-environment-toggle {
+  flex: 1;
+}
+
+.create-issue-environment-opt-in {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+  font-size: var(--nope-text-xs);
+  user-select: none;
+  cursor: pointer;
+}
+
+.create-issue-environment-opt-in input[type='checkbox'] {
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent-link);
+}
+
 .create-issue-environment-toggle {
   width: 100%;
   display: flex;

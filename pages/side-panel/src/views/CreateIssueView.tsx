@@ -130,6 +130,7 @@ export default function CreateIssueView({
   const [jiraMode, setJiraMode] = useState<'create' | 'comment'>('create');
   const [selectedJiraIssue, setSelectedJiraIssue] = useState('');
   const [commentSegments, setCommentSegments] = useState<JiraCommentSegment[]>([]);
+  const [commentIncludeEnvironment, setCommentIncludeEnvironment] = useState(false);
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedIssueType, setSelectedIssueType] = useState('');
   const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
@@ -179,7 +180,6 @@ export default function CreateIssueView({
   const githubSelected = !!githubConnected && (githubEnabled ?? true);
   const jiraSelected = !!jiraConnected && (jiraEnabled ?? true);
   const jiraCommentMode = jiraSelected && jiraMode === 'comment';
-  const commentHasText = commentSegments.some(s => (s.type === 'text' ? s.text.trim().length > 0 : true));
   const productiveSelected = !!productiveConnected && (productiveEnabled ?? true);
   const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
   const presetKey = normalizePresetKey(currentPageUrl);
@@ -542,7 +542,7 @@ export default function CreateIssueView({
     if (githubSelected && !selectedRepo) return;
     if (jiraSelected && !selectedJiraProject) return;
     if (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) return;
-    if (jiraSelected && jiraMode === 'comment' && !commentHasText && !recordingData && !captureDataRef.current) return;
+    if (jiraSelected && jiraMode === 'comment' && !recordingData && !captureDataRef.current) return;
     if (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList)) return;
     if (!githubSelected && !jiraSelected && !productiveSelected) return;
     setSubmitting(true);
@@ -712,7 +712,7 @@ export default function CreateIssueView({
                 videoDataUrl: recordingData?.videoDataUrl,
                 videoUrl: recordingData?.videoUrl,
                 videoDurationMs: recordingData?.durationMs,
-                includeEnvironment: false,
+                includeEnvironment: commentIncludeEnvironment,
                 pageUrl: data.pageUrl,
                 browserMetadata: liveBrowserMetadata ?? undefined,
               },
@@ -847,7 +847,7 @@ export default function CreateIssueView({
     jiraMode,
     selectedJiraIssue,
     commentSegments,
-    commentHasText,
+    commentIncludeEnvironment,
     liveBrowserMetadata,
     productiveSelected,
     selectedProductiveProject,
@@ -980,7 +980,7 @@ export default function CreateIssueView({
     (githubSelected && !selectedRepo) ||
     (jiraSelected && !selectedJiraProject) ||
     (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) ||
-    (jiraSelected && jiraMode === 'comment' && !commentHasText && !recordingData && !captureData) ||
+    (jiraSelected && jiraMode === 'comment' && !recordingData && !captureData) ||
     (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList));
 
   const videoStatusClass =
@@ -1073,29 +1073,41 @@ export default function CreateIssueView({
             )}
           </div>
 
-          {liveBrowserMetadata && !(jiraCommentMode && !githubSelected && !productiveSelected) && (
+          {liveBrowserMetadata && (
             <section className="create-issue-environment">
-              <button
-                type="button"
-                onClick={() => setEnvironmentExpanded(prev => !prev)}
-                className="create-issue-environment-toggle"
-                aria-expanded={environmentExpanded}>
-                <span className="create-issue-environment-label">Environment</span>
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
-                  <path
-                    d="M6.75 9.75L12 15L17.25 9.75"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </button>
+              <div className="create-issue-environment-header">
+                <button
+                  type="button"
+                  onClick={() => setEnvironmentExpanded(prev => !prev)}
+                  className="create-issue-environment-toggle"
+                  aria-expanded={environmentExpanded}>
+                  <span className="create-issue-environment-label">Environment</span>
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
+                    <path
+                      d="M6.75 9.75L12 15L17.25 9.75"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                {jiraCommentMode && !githubSelected && !productiveSelected && (
+                  <label className="create-issue-environment-opt-in">
+                    <input
+                      type="checkbox"
+                      checked={commentIncludeEnvironment}
+                      onChange={e => setCommentIncludeEnvironment(e.target.checked)}
+                    />
+                    <span>Include in comment</span>
+                  </label>
+                )}
+              </div>
 
               {environmentExpanded && (
                 <div className="create-issue-environment-content">
