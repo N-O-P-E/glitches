@@ -33,7 +33,39 @@ export interface ValidateJiraLicenseResponse {
   error?: string;
 }
 
-// --- Authentication ---
+// --- OAuth 2.0 (3LO) ---
+//
+// The OAuth handshake happens entirely in the background (service worker)
+// because only that context can call `chrome.identity.launchWebAuthFlow`.
+// The UI sends START_JIRA_OAUTH, the background runs the full flow and
+// resolves when tokens are in storage — no intermediate code round-trip.
+
+export interface StartJiraOauthMessage {
+  type: 'START_JIRA_OAUTH';
+}
+
+export interface StartJiraOauthResponse {
+  success: boolean;
+  displayName?: string;
+  site?: { cloudId: string; name: string; url: string };
+  error?: string;
+}
+
+export interface CheckJiraOauthStatusMessage {
+  type: 'CHECK_JIRA_OAUTH_STATUS';
+}
+
+export interface CheckJiraOauthStatusResponse {
+  connected: boolean;
+  displayName?: string;
+  site?: { cloudId: string; name: string; url: string };
+}
+
+export interface DisconnectJiraOauthMessage {
+  type: 'DISCONNECT_JIRA_OAUTH';
+}
+
+// --- Legacy Authentication (API token — being phased out in favor of OAuth) ---
 
 export interface ValidateJiraTokenMessage {
   type: 'VALIDATE_JIRA_TOKEN';

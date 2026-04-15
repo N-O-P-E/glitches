@@ -1,4 +1,5 @@
 import 'webextension-polyfill';
+import { handleStartJiraOauth, handleCheckJiraOauthStatus, handleDisconnectJiraOauth } from './jira-oauth.js';
 import {
   handleValidateJiraLicense,
   handleValidateJiraToken,
@@ -358,6 +359,18 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'UPLOAD_VIDEO_ATTACHMENT') {
       handleUploadVideoAttachment(message as unknown as UploadVideoAttachmentMessage, sendResponse);
+      return true;
+    }
+    if (message.type === 'START_JIRA_OAUTH') {
+      void handleStartJiraOauth(sendResponse);
+      return true;
+    }
+    if (message.type === 'CHECK_JIRA_OAUTH_STATUS') {
+      void handleCheckJiraOauthStatus(sendResponse);
+      return true;
+    }
+    if (message.type === 'DISCONNECT_JIRA_OAUTH') {
+      void handleDisconnectJiraOauth(sendResponse);
       return true;
     }
     if (message.type === 'VALIDATE_JIRA_LICENSE') {
