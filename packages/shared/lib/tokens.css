@@ -10,8 +10,8 @@
   --nope-bg-tertiary: #111111;
 
   /* Borders */
-  --nope-border: #1a1a1a;
-  --nope-border-hover: #333333;
+  --nope-border: #2c2c2c;
+  --nope-border-hover: #424242;
 
   /* Text */
   --nope-text-primary: #ededed;
@@ -122,6 +122,8 @@
   /* Semantic shadows */
   --nope-shadow-toggle: 0 1px 3px rgba(0, 0, 0, 0.4);
   --nope-glow-card-overlay: rgba(91, 108, 247, 0.08);
+  --nope-interactive-hover-lift-translate-y: -1px;
+  --nope-interactive-hover-lift-shadow: 0 4px 12px var(--nope-accent-10);
 
   /* ═══════════════════════════════════════
      COMPONENTS — Buttons
@@ -144,6 +146,9 @@
   /* Accent button */
   --nope-btn-accent-bg: var(--nope-accent);
   --nope-btn-accent-color: #ffffff;
+  --nope-btn-accent-hover-bg: var(--nope-accent);
+  --nope-btn-accent-hover-translate-y: var(--nope-interactive-hover-lift-translate-y);
+  --nope-btn-accent-hover-shadow: var(--nope-interactive-hover-lift-shadow);
 
   /* Shared button tokens */
   --nope-btn-height: 36px;
@@ -162,7 +167,7 @@
   --nope-input-height: 32px;
   --nope-input-bg: var(--nope-bg-secondary);
   --nope-input-border: var(--nope-border);
-  --nope-input-border-focus: var(--nope-border-hover);
+  --nope-input-border-focus: rgba(255, 255, 255, 0.32);
   --nope-input-border-error: var(--nope-accent-red-40);
   --nope-input-border-success: rgba(130, 255, 143, 0.4);
   --nope-input-radius: var(--nope-radius-md);
@@ -326,9 +331,9 @@
      DOT GRID
      ═══════════════════════════════════════ */
 
-  --nope-grid-dot-color: rgba(255, 255, 255, 0.18);
-  --nope-grid-dot-highlight: rgba(255, 255, 255, 0.4);
+  --nope-grid-dot-color: rgba(255, 255, 255, 0.12);
+  --nope-grid-dot-highlight: rgba(255, 255, 255, 0.3);
   --nope-grid-dot-size: 1px;
   --nope-grid-gap: 16px;
-  --nope-grid-opacity: 0.6;
+  --nope-grid-opacity: 0.9;
 }

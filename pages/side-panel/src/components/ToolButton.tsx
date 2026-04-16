@@ -1,5 +1,3 @@
-import { useState } from 'react';
-
 interface ToolButtonProps {
   icon: 'select' | 'pencil' | 'inspect' | 'record';
   label: string;
@@ -79,55 +77,14 @@ const RecordIcon = () => (
 const icons = { select: SelectIcon, pencil: PencilIcon, inspect: InspectIcon, record: RecordIcon };
 
 export default function ToolButton({ icon, label, active, disabled, onClick }: ToolButtonProps) {
-  const [hovered, setHovered] = useState(false);
   const Icon = icons[icon];
 
   return (
     <button
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
-      onMouseEnter={() => !disabled && setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        flex: 1,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 8,
-        padding: '14px 8px',
-        borderRadius: 16,
-        border: `1px solid ${
-          disabled
-            ? 'var(--border-subtle)'
-            : active
-              ? 'var(--tool-border-hover)'
-              : hovered
-                ? 'var(--tool-border-hover)'
-                : 'var(--tool-border)'
-        }`,
-        background: disabled
-          ? 'var(--bg-secondary)'
-          : active
-            ? 'var(--tool-bg-active)'
-            : hovered
-              ? 'var(--bg-hover)'
-              : 'var(--bg-secondary)',
-        color: disabled ? 'var(--text-muted)' : 'var(--text-secondary)',
-        fontFamily: 'var(--font-body)',
-        fontSize: 13,
-        fontWeight: 500,
-        letterSpacing: '-0.01em',
-        minWidth: 0,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        transition: 'border-color 150ms ease, background 150ms ease',
-      }}>
-      {/* Icon always in accent color (or muted when disabled) */}
-      <span
-        style={{
-          color: disabled ? 'var(--text-muted)' : active ? 'var(--accent-primary)' : 'var(--accent-primary)',
-          display: 'flex',
-          alignItems: 'center',
-        }}>
+      className={`sidepanel-tool-btn ${active ? 'sidepanel-tool-btn--active' : ''} ${disabled ? 'sidepanel-tool-btn--disabled' : ''}`}>
+      <span className="sidepanel-tool-btn-icon">
         <Icon />
       </span>
       {label}

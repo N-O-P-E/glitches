@@ -42,48 +42,45 @@ interface PlacedImage {
 
 type CanvasSubTool = 'draw' | 'text' | 'image';
 
-const isLightColor = (color: string) => color === '#FFFFFF' || color === '#F59E0B';
+const isLightColor = (color: string) => color === '#FFFFFF' || color === '#F59E0B' || color === '#FAF8F7';
 
-// Custom SVG cursors — white icons with dark drop shadow for visibility on any background
+// Custom SVG cursors — dark icons with white outer stroke for visibility on any background
 const makeCursor = (svg: string, x = 12, y = 12) => {
   const enhanced = svg
-    .replace(
-      'fill="none">',
-      'fill="none"><defs><filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000" flood-opacity="0.6"/></filter></defs><g filter="url(#s)">',
-    )
+    .replace(/fill="white"/g, 'fill="#1a1a1a"')
+    .replace('fill="none">', 'fill="none"><g stroke="white" stroke-width="2" paint-order="stroke fill">')
     .replace('</svg>', '</g></svg>');
   return `url("data:image/svg+xml,${encodeURIComponent(enhanced)}") ${x} ${y}, crosshair`;
 };
 
 const CURSOR_SELECT = makeCursor(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M5.7 3.75C4.623 3.75 3.75 4.623 3.75 5.7V5.75M18.25 3.75C19.355 3.75 20.25 4.645 20.25 5.75M3.75 18.25V18.3C3.75 19.377 4.623 20.25 5.7 20.25M18.25 20.25C19.355 20.25 20.25 19.355 20.25 18.25M10.25 3.75H13.75M20.25 10.25V13.75M13.75 20.25H10.25M3.75 13.75V10.25" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4.97896 2.74473C3.59074 2.25247 2.25247 3.59074 2.74473 4.97896L8.35702 20.8063C8.89212 22.3153 11.005 22.3729 11.6215 20.8952L14.3118 14.4463C14.3371 14.3855 14.3855 14.3371 14.4463 14.3118L20.8952 11.6215C22.3729 11.005 22.3153 8.89213 20.8063 8.35702L4.97896 2.74473Z" fill="white"/></svg>`,
+  4,
+  4,
 );
 
 const CURSOR_DRAW = makeCursor(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M2.746 13.5C10.918 5.422 14.288 2.281 16.267 4.386C19.081 7.379 4.628 16.462 8.627 18.768C11.958 20.688 17.335 10.212 19.543 12.899C20.845 14.482 16.267 17.991 17.486 19.737C18.322 20.935 20.113 19.794 21.247 18.771" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-  2,
-  14,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M19.4324 2.73845C19.9368 3.27778 20.1599 4.06457 19.8747 4.87143C19.2694 6.58361 18.0774 7.9952 17.0782 8.95837C16.6963 9.32647 16.3352 9.63608 16.0333 9.87922L16.1696 9.97937C17.1001 10.663 17.586 11.9544 16.9272 13.0971C15.7056 15.2164 12.5711 18.9 5.73462 18.9C5.68309 18.9 5.63277 18.8948 5.58416 18.8849C5.52739 19.6671 5.5 20.4573 5.5 21.25C5.5 21.6642 5.16421 22 4.75 22C4.33579 22 4 21.6642 4 21.25C4 16.8193 4.82101 12.3197 6.90854 8.76516C9.01508 5.17831 12.3988 2.58337 17.401 2.01628C18.1892 1.92692 18.9389 2.21078 19.4324 2.73845Z" fill="white"/></svg>`,
+  4,
+  20,
 );
 
 const CURSOR_COMMENT = makeCursor(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M15.25 9H8.75M15.25 13H8.75M9.294 18.484L11.359 20.215C11.729 20.525 12.268 20.526 12.64 20.218L14.738 18.48C14.917 18.331 15.143 18.25 15.376 18.25H18.25C19.355 18.25 20.25 17.355 20.25 16.25V5.75C20.25 4.645 19.355 3.75 18.25 3.75H5.75C4.645 3.75 3.75 4.645 3.75 5.75V16.25C3.75 17.355 4.645 18.25 5.75 18.25H8.652C8.887 18.25 9.114 18.333 9.294 18.484Z" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M21.002 5.75C21.002 4.23122 19.7707 3 18.252 3H5.75195C4.23317 3 3.00195 4.23122 3.00195 5.75V21.75C3.00195 22.0226 3.14991 22.2738 3.38838 22.406C3.62684 22.5382 3.91825 22.5305 4.14945 22.386L7.90625 20.038C7.94598 20.0132 7.99189 20 8.03875 20H18.252C19.7707 20 21.002 18.7688 21.002 17.25V5.75ZM6.49976 11.5C6.49976 12.0523 6.94747 12.5 7.49976 12.5C8.05204 12.5 8.49976 12.0523 8.49976 11.5C8.49976 10.9477 8.05204 10.5 7.49976 10.5C6.94747 10.5 6.49976 10.9477 6.49976 11.5ZM10.9998 11.5C10.9998 12.0523 11.4475 12.5 11.9998 12.5C12.552 12.5 12.9998 12.0523 12.9998 11.5C12.9998 10.9477 12.552 10.5 11.9998 10.5C11.4475 10.5 10.9998 10.9477 10.9998 11.5ZM16.4998 12.5C15.9475 12.5 15.4998 12.0523 15.4998 11.5C15.4998 10.9477 15.9475 10.5 16.4998 10.5C17.052 10.5 17.4998 10.9477 17.4998 11.5C17.4998 12.0523 17.052 12.5 16.4998 12.5Z" fill="white"/></svg>`,
   4,
   20,
 );
 
 const CURSOR_IMAGE = makeCursor(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M11.25 20.25H5.75C4.645 20.25 3.75 19.355 3.75 18.25V5.75C3.75 4.645 4.645 3.75 5.75 3.75H18.25C19.355 3.75 20.25 4.645 20.25 5.75V11.25" stroke="white" stroke-width="1.5" stroke-linecap="round"/><path d="M3.75 16.25L6.586 13.414C7.367 12.633 8.633 12.633 9.414 13.414L12 16" stroke="white" stroke-width="1.5" stroke-linecap="round"/><circle cx="14.5" cy="9.5" r="2" stroke="white" stroke-width="1.5"/><path d="M15.75 18.5H21.25M18.5 15.75V21.25" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12.875 8.75C12.875 7.43832 13.9383 6.375 15.25 6.375C16.5617 6.375 17.625 7.43832 17.625 8.75C17.625 10.0617 16.5617 11.125 15.25 11.125C13.9383 11.125 12.875 10.0617 12.875 8.75Z" fill="white"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.75 3C4.23122 3 3 4.23122 3 5.75V18.25C3 19.7688 4.23122 21.0002 5.75 21.0002H18.25C19.6976 21.0002 20.884 19.8816 20.992 18.4616C20.9973 18.3918 21 18.3213 21 18.2502V5.75C21 4.23122 19.7688 3 18.25 3H5.75ZM19.5 12.7012V5.75C19.5 5.05964 18.9404 4.5 18.25 4.5H5.75C5.05964 4.5 4.5 5.05964 4.5 5.75V12.8997L6.3956 11.4815C6.40647 11.4734 6.41756 11.4656 6.42886 11.458C7.55152 10.7096 9.05135 10.8862 9.96947 11.8749C11.4437 13.4625 12.9814 14.7037 15 14.7037C16.9278 14.7037 18.1858 14.0134 19.4661 12.7342C19.4772 12.7228 19.4885 12.7118 19.5 12.7012Z" fill="white"/></svg>`,
 );
 
-const STROKE_COLORS = [
-  '#8B5CF6', // purple (default)
+const STROKE_COLORS_BASE = [
   '#EF4444', // red
   '#F59E0B', // amber
   '#22C55E', // green
   '#3B82F6', // blue
   '#EC4899', // pink
-  '#FFFFFF', // white
-  '#000000', // black
 ];
 
 const STROKE_WIDTHS = [
@@ -92,14 +89,20 @@ const STROKE_WIDTHS = [
   { value: 8, label: 'L' },
 ];
 
+/** Aligned with side panel `tokens.css` / `--nope-*` (dark default) */
 const DEFAULT_OVERLAY_THEME: OverlayTheme = {
-  accent: '#8B5CF6',
-  accentLight: 'rgba(139, 92, 246, 0.25)',
-  surface: '#1e293b',
-  textPrimary: '#f1f5f9',
-  textSecondary: 'rgba(148, 163, 184, 0.6)',
-  border: 'rgba(148, 163, 184, 0.2)',
+  accent: '#5b6cf7',
+  accentLight: 'rgba(91, 108, 247, 0.12)',
+  surface: '#0a0a0a',
+  textPrimary: '#ededed',
+  textSecondary: '#888888',
+  border: '#2c2c2c',
+  drawDefault: '#000000',
+  textTertiary: '#666666',
+  interactionHover: 'rgba(255, 255, 255, 0.08)',
 };
+const UI_FONT_STACK = `var(--nope-font-sans, "Geist Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)`;
+const getStrokeColors = () => STROKE_COLORS_BASE;
 
 /**
  * Snap a point to the nearest axis-aligned or 45-degree diagonal line
@@ -128,13 +131,26 @@ const renderPencilStrokes = (
   ctx.lineJoin = 'round';
 
   for (const stroke of strokesToDraw) {
-    if (stroke.points.length < 2) continue;
+    const pts = stroke.points;
+    if (pts.length < 2) continue;
     ctx.strokeStyle = stroke.color;
     ctx.lineWidth = stroke.width * Math.max(scaleX, scaleY);
     ctx.beginPath();
-    ctx.moveTo(stroke.points[0].x * scaleX, stroke.points[0].y * scaleY);
-    for (let i = 1; i < stroke.points.length; i++) {
-      ctx.lineTo(stroke.points[i].x * scaleX, stroke.points[i].y * scaleY);
+    ctx.moveTo(pts[0].x * scaleX, pts[0].y * scaleY);
+    if (pts.length === 2) {
+      // Single segment — straight line
+      ctx.lineTo(pts[1].x * scaleX, pts[1].y * scaleY);
+    } else {
+      // Quadratic Bézier through midpoints: raw input points act as control points,
+      // midpoints between consecutive inputs become the actual curve endpoints.
+      // This naturally smooths the path without distorting the overall shape.
+      for (let i = 1; i < pts.length - 1; i++) {
+        const midX = ((pts[i].x + pts[i + 1].x) / 2) * scaleX;
+        const midY = ((pts[i].y + pts[i + 1].y) / 2) * scaleY;
+        ctx.quadraticCurveTo(pts[i].x * scaleX, pts[i].y * scaleY, midX, midY);
+      }
+      // Final segment to the last point
+      ctx.lineTo(pts[pts.length - 1].x * scaleX, pts[pts.length - 1].y * scaleY);
     }
     ctx.stroke();
   }
@@ -231,11 +247,61 @@ const App = () => {
   const pencilCanvasRef = useRef<HTMLCanvasElement>(null);
   const isPencilDrawing = useRef(false);
   const strokeOriginRef = useRef<{ x: number; y: number } | null>(null);
-  const [strokeColor, setStrokeColor] = useState('#8B5CF6');
-  const strokeColorRef = useRef('#8B5CF6');
+  const [strokeColor, setStrokeColor] = useState('#EF4444');
+  const strokeColorRef = useRef('#EF4444');
   const [strokeWidth, setStrokeWidth] = useState(4);
   const [canvasSubTool, setCanvasSubTool] = useState<CanvasSubTool>('draw');
   const [overlayTheme, setOverlayTheme] = useState<OverlayTheme>(DEFAULT_OVERLAY_THEME);
+  const [pageBlurring, setPageBlurring] = useState(false);
+  const pageBlurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Load theme from storage on mount so recording mode (and initial load) uses correct theme
+  useEffect(() => {
+    const NAMED_THEMES: Record<string, OverlayTheme> = {
+      'ask-phill': {
+        accent: '#D8CCB5',
+        accentLight: 'rgba(216,204,181,0.2)',
+        surface: '#1C1C1C',
+        textPrimary: '#FAF8F7',
+        textSecondary: 'rgba(250,248,247,0.5)',
+        border: 'rgba(255,255,255,0.1)',
+        drawDefault: '#FAF8F7',
+        textTertiary: 'rgba(250,248,247,0.35)',
+        interactionHover: 'rgba(255,255,255,0.08)',
+      },
+      strix: {
+        accent: '#FFDB32',
+        accentLight: 'rgba(255,219,50,0.15)',
+        surface: '#222222',
+        textPrimary: '#FFFFFF',
+        textSecondary: 'rgba(255,255,255,0.55)',
+        border: 'rgba(255,255,255,0.1)',
+        drawDefault: '#FFFFFF',
+        textTertiary: 'rgba(255,255,255,0.38)',
+        interactionHover: 'rgba(255,255,255,0.08)',
+      },
+    };
+    chrome.storage.local.get(['extensionTheme', 'theme']).then(result => {
+      const themeId = result.extensionTheme as string | undefined;
+      const baseTheme = result.theme as string | undefined;
+      if (themeId && themeId !== 'default' && NAMED_THEMES[themeId]) {
+        setOverlayTheme(NAMED_THEMES[themeId]);
+      } else if (baseTheme === 'light') {
+        setOverlayTheme({
+          accent: '#5b6cf7',
+          accentLight: 'rgba(0,0,0,0.08)',
+          surface: '#fafafa',
+          textPrimary: '#171717',
+          textSecondary: '#525252',
+          border: '#e5e5e5',
+          drawDefault: '#000000',
+          textTertiary: '#a3a3a3',
+          interactionHover: 'rgba(0,0,0,0.06)',
+        });
+      }
+      // Dark default already set as initial state
+    });
+  }, []);
   const [comments, setComments] = useState<Comment[]>([]);
   const [editingComment, setEditingComment] = useState<{ x: number; y: number } | null>(null);
   const editingCommentRef = useRef<{ x: number; y: number } | null>(null);
@@ -334,6 +400,17 @@ const App = () => {
     ) => {
       if (message.type === 'UPDATE_OVERLAY_THEME') {
         setOverlayTheme(message.payload ? (message.payload as OverlayTheme) : DEFAULT_OVERLAY_THEME);
+        return;
+      }
+      if (message.type === 'THEME_TRANSITION') {
+        const phase = (message as { type: string; payload?: { phase: string } }).payload?.phase;
+        if (pageBlurTimerRef.current) clearTimeout(pageBlurTimerRef.current);
+        if (phase === 'out') {
+          setPageBlurring(true);
+        } else {
+          // Delay unmount until fade-out transition completes
+          pageBlurTimerRef.current = setTimeout(() => setPageBlurring(false), 220);
+        }
         return;
       }
       if (message.type === 'SHOW_SCREENSHOT') {
@@ -909,7 +986,11 @@ const App = () => {
           const snapped = snapToAxis(strokeOriginRef.current, { x, y });
           updated = { ...prev, points: [strokeOriginRef.current, snapped] };
         } else {
-          // Freehand mode
+          // Freehand mode — skip points too close to the last to reduce jitter
+          const last = prev.points[prev.points.length - 1];
+          const dx = x - last.x;
+          const dy = y - last.y;
+          if (dx * dx + dy * dy < 4) return prev; // < 2px distance
           updated = { ...prev, points: [...prev.points, { x, y }] };
         }
 
@@ -1329,6 +1410,14 @@ const App = () => {
     return '24px';
   };
   const toolbarBottom = getToolbarBottom();
+  const strokeColors = getStrokeColors();
+  const overlayMuted = overlayTheme.textTertiary ?? overlayTheme.textSecondary;
+  const overlayControlHover = overlayTheme.interactionHover ?? 'rgba(255, 255, 255, 0.08)';
+  const isLightTheme = overlayTheme.surface.startsWith('#f') || overlayTheme.surface.startsWith('#e');
+  const toolActiveBg = isLightTheme ? 'rgba(0,0,0,0.07)' : 'rgba(255,255,255,0.1)';
+  const toolbarShadow = isLightTheme
+    ? '0 8px 32px rgba(0,0,0,0.1), 0 0 0 1px rgba(0,0,0,0.06) inset'
+    : '0 12px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset';
 
   // Shared comment pill styles — used by both saved comments and the editing textarea
   const commentPillStyle: React.CSSProperties = {
@@ -1336,7 +1425,7 @@ const App = () => {
     borderRadius: 6,
     fontSize: 13,
     fontWeight: 500,
-    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+    fontFamily: UI_FONT_STACK,
     border: '1px solid rgba(255,255,255,0.3)',
     lineHeight: '18px',
     boxSizing: 'border-box',
@@ -1344,6 +1433,22 @@ const App = () => {
 
   return (
     <>
+      {/* Theme-switch blur overlay — fades in/out when side panel theme changes */}
+      <div
+        data-vir-theme-blur
+        style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 2147483644,
+          backdropFilter: 'blur(14px) saturate(0.6)',
+          WebkitBackdropFilter: 'blur(14px) saturate(0.6)',
+          backgroundColor: 'rgba(0,0,0,0.06)',
+          pointerEvents: 'none',
+          opacity: pageBlurring ? 1 : 0,
+          transition: 'opacity 180ms ease-in-out',
+        }}
+      />
+
       {/* Inspect mode: inject cursor style on the page */}
       {inspectActive && <style>{`* { cursor: ${CURSOR_SELECT.replace(/"/g, "'")} !important; }`}</style>}
 
@@ -1357,9 +1462,9 @@ const App = () => {
             top: inspectHighlight.top - 2,
             width: inspectHighlight.width + 4,
             height: inspectHighlight.height + 4,
-            border: '2px solid #8B5CF6',
+            border: `2px solid ${overlayTheme.accent}`,
             borderRadius: 4,
-            background: 'rgba(139, 92, 246, 0.08)',
+            background: `${overlayTheme.accent}14`,
             pointerEvents: 'none',
             zIndex: 2147483646,
             transition: 'all 0.1s ease-out',
@@ -1379,7 +1484,7 @@ const App = () => {
             borderRadius: 12,
             padding: '8px 16px',
             fontSize: 13,
-            fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            fontFamily: UI_FONT_STACK,
             color: overlayTheme.textSecondary,
             zIndex: 2147483647,
             pointerEvents: 'none',
@@ -1434,9 +1539,12 @@ const App = () => {
                 background: overlayTheme.surface,
                 color: overlayTheme.textPrimary,
                 border: `1px solid ${overlayTheme.border}`,
+                borderRadius: '12px',
               }}
+              className="vir-close"
               onClick={dismiss}
               aria-label="Close overlay">
+              <span style={{ fontSize: 13, fontWeight: 500, color: overlayTheme.textSecondary }}>Close</span>
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path
                   d="M6.25 6.25L17.75 17.75M17.75 6.25L6.25 17.75"
@@ -1445,7 +1553,6 @@ const App = () => {
                   strokeLinecap="round"
                 />
               </svg>
-              <span style={{ fontSize: 11, opacity: 0.5 }}>Esc</span>
             </button>
           )}
 
@@ -1765,6 +1872,8 @@ const App = () => {
           {/* Floating toolbar — Figma-style (visible in all overlay modes) */}
           {state === 'selecting' && (
             <div
+              role="toolbar"
+              aria-label="Drawing tools"
               style={{
                 position: 'fixed',
                 bottom: toolbarBottom,
@@ -1772,23 +1881,50 @@ const App = () => {
                 left: '50%',
                 transform: 'translateX(-50%)',
                 display: 'flex',
-                gap: '4px',
-                padding: '8px',
+                gap: '6px',
+                padding: '10px',
                 background: overlayTheme.surface,
                 border: `1px solid ${overlayTheme.border}`,
-                borderRadius: '14px',
-                boxShadow: '0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(0,0,0,0.1)',
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                borderRadius: '18px',
+                boxShadow: toolbarShadow,
+                backdropFilter: 'blur(20px) saturate(1.02)',
+                fontFamily: UI_FONT_STACK,
                 zIndex: 2147483647,
                 alignItems: 'center',
               }}
               onClick={e => e.stopPropagation()}
               onKeyDown={e => e.stopPropagation()}>
               <style>{`
-                .tb-btn:hover:not([disabled]) { background: rgba(148,163,184,0.12) !important; }
+                .tb-btn:hover:not([disabled]):not([data-active="true"]) {
+                  background: ${overlayControlHover} !important;
+                }
+                .tb-btn[data-active="true"]:hover:not([disabled]) {
+                  filter: brightness(${isLightTheme ? '0.88' : '1.15'});
+                }
+                .tb-btn:active:not([disabled]) {
+                  transform: translateY(1px);
+                }
+                .tb-btn:focus-visible {
+                  outline: 2px solid ${overlayTheme.accent};
+                  outline-offset: 1px;
+                  border-radius: 10px;
+                }
+                .vir-close:hover {
+                  opacity: 0.75;
+                  transform: translateY(-1px);
+                }
+                .vir-close:active {
+                  opacity: 0.9;
+                  transform: translateY(0);
+                }
+                .vir-close:focus-visible {
+                  outline: 2px solid ${overlayTheme.accent};
+                  outline-offset: 1px;
+                  border-radius: 10px;
+                }
               `}</style>
               {/* Tool toggle: Select area / Draw / Text */}
-              <div style={{ display: 'flex', gap: '2px', alignItems: 'center', padding: '0 2px' }}>
+              <div role="group" aria-label="Tools" style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
                 {/* Select area — hidden in recording mode */}
                 {!recordingMode && (
                   <button
@@ -1798,12 +1934,15 @@ const App = () => {
                       chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'select' } });
                     }}
                     title="Select area (S)"
+                    aria-label="Select area"
+                    aria-pressed={activeTool === 'select'}
+                    data-active={activeTool === 'select' ? 'true' : undefined}
                     className="tb-btn"
                     style={{
-                      height: 34,
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: activeTool === 'select' ? overlayTheme.accentLight : 'transparent',
+                      height: 36,
+                      borderRadius: '10px',
+                      border: '1px solid transparent',
+                      background: activeTool === 'select' ? toolActiveBg : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -1811,10 +1950,10 @@ const App = () => {
                       gap: 4,
                       transition: 'all 0.15s ease-out',
                       padding: '0 6px',
-                      color: activeTool === 'select' ? overlayTheme.textPrimary : overlayTheme.textSecondary,
-                      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                      color: activeTool === 'select' ? overlayTheme.accent : overlayTheme.textSecondary,
+                      fontFamily: UI_FONT_STACK,
                     }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path
                         d="M5.7 3.75V3.75C4.62304 3.75 3.75 4.62305 3.75 5.7V5.75M18.25 3.75V3.75C19.3546 3.75 20.25 4.64543 20.25 5.75V5.75M3.75 18.25V18.3C3.75 19.377 4.62304 20.25 5.7 20.25V20.25M18.25 20.25V20.25C19.3546 20.25 20.25 19.3546 20.25 18.25V18.25M10.25 3.75H13.75M20.25 10.25V13.75M13.75 20.25H10.25M3.75 13.75V10.25"
                         stroke="currentColor"
@@ -1823,7 +1962,14 @@ const App = () => {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span style={{ fontSize: '12px', fontWeight: 600, opacity: 0.6 }}>S</span>
+                    <span
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: activeTool === 'select' ? '#fff' : 'inherit',
+                      }}>
+                      S
+                    </span>
                   </button>
                 )}
                 {/* Pointer mode — recording only */}
@@ -1831,12 +1977,15 @@ const App = () => {
                   <button
                     onClick={() => setRecordingPointerMode(true)}
                     title="Pointer — interact with the page (V)"
+                    aria-label="Pointer — interact with page"
+                    aria-pressed={recordingPointerMode}
+                    data-active={recordingPointerMode ? 'true' : undefined}
                     className="tb-btn"
                     style={{
-                      height: 34,
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: recordingPointerMode ? overlayTheme.accentLight : 'transparent',
+                      height: 36,
+                      borderRadius: '10px',
+                      border: '1px solid transparent',
+                      background: recordingPointerMode ? toolActiveBg : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -1844,8 +1993,8 @@ const App = () => {
                       gap: 4,
                       transition: 'all 0.15s ease-out',
                       padding: '0 6px',
-                      color: recordingPointerMode ? overlayTheme.textPrimary : overlayTheme.textSecondary,
-                      fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                      color: recordingPointerMode ? overlayTheme.accent : overlayTheme.textSecondary,
+                      fontFamily: UI_FONT_STACK,
                     }}>
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                       <path
@@ -1855,7 +2004,10 @@ const App = () => {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span style={{ fontSize: '12px', fontWeight: 600, opacity: 0.6 }}>V</span>
+                    <span
+                      style={{ fontSize: '12px', fontWeight: 600, color: recordingPointerMode ? '#fff' : 'inherit' }}>
+                      V
+                    </span>
                   </button>
                 )}
                 <button
@@ -1867,14 +2019,19 @@ const App = () => {
                     chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'pencil' } });
                   }}
                   title="Draw (D)"
+                  aria-label="Draw"
+                  aria-pressed={!recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'}
+                  data-active={
+                    !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw' ? 'true' : undefined
+                  }
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
                     background:
                       !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
-                        ? overlayTheme.accentLight
+                        ? toolActiveBg
                         : 'transparent',
                     cursor: 'pointer',
                     display: 'flex',
@@ -1885,11 +2042,11 @@ const App = () => {
                     padding: '0 6px',
                     color:
                       !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
-                        ? overlayTheme.textPrimary
+                        ? overlayTheme.accent
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
                       d="M2.74609 13.5C10.9181 5.42183 14.2879 2.28083 16.2674 4.38617C19.0814 7.37874 4.62803 16.4615 8.62659 18.7676C11.9582 20.6876 17.3347 10.2123 19.5427 12.899C20.8453 14.4822 16.2674 17.9913 17.4862 19.7373C18.3221 20.9346 20.1133 19.7937 21.2468 18.7714"
                       stroke="currentColor"
@@ -1902,8 +2059,11 @@ const App = () => {
                     style={{
                       fontSize: '12px',
                       fontWeight: 600,
-                      opacity: 0.6,
                       letterSpacing: '0.02em',
+                      color:
+                        !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
+                          ? '#fff'
+                          : 'inherit',
                     }}>
                     D
                   </span>
@@ -1916,13 +2076,15 @@ const App = () => {
                     chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'pencil' } });
                   }}
                   title="Comment (C)"
+                  aria-label="Comment"
+                  aria-pressed={activeTool === 'pencil' && canvasSubTool === 'text'}
+                  data-active={activeTool === 'pencil' && canvasSubTool === 'text' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
-                    background:
-                      activeTool === 'pencil' && canvasSubTool === 'text' ? overlayTheme.accentLight : 'transparent',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
+                    background: activeTool === 'pencil' && canvasSubTool === 'text' ? toolActiveBg : 'transparent',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1932,25 +2094,24 @@ const App = () => {
                     padding: '0 6px',
                     color:
                       activeTool === 'pencil' && canvasSubTool === 'text'
-                        ? overlayTheme.textPrimary
+                        ? overlayTheme.accent
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
-                      d="M15.25 9H8.75M15.25 13H8.75M9.29422 18.4836L11.3593 20.2147C11.7292 20.5248 12.2679 20.5263 12.6397 20.2183L14.738 18.4799C14.9173 18.3313 15.143 18.25 15.3759 18.25H18.25C19.3546 18.25 20.25 17.3546 20.25 16.25V5.75C20.25 4.64543 19.3546 3.75 18.25 3.75H5.75C4.64543 3.75 3.75 4.64543 3.75 5.75V16.25C3.75 17.3546 4.64543 18.25 5.75 18.25H8.65182C8.88675 18.25 9.11418 18.3327 9.29422 18.4836Z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
+                      fillRule="evenodd"
+                      clipRule="evenodd"
+                      d="M21.002 5.75C21.002 4.23122 19.7707 3 18.252 3H5.75195C4.23317 3 3.00195 4.23122 3.00195 5.75V21.75C3.00195 22.0226 3.14991 22.2738 3.38838 22.406C3.62684 22.5382 3.91825 22.5305 4.14945 22.386L7.90625 20.038C7.94598 20.0132 7.99189 20 8.03875 20H18.252C19.7707 20 21.002 18.7688 21.002 17.25V5.75ZM6.49976 11.5C6.49976 12.0523 6.94747 12.5 7.49976 12.5C8.05204 12.5 8.49976 12.0523 8.49976 11.5C8.49976 10.9477 8.05204 10.5 7.49976 10.5C6.94747 10.5 6.49976 10.9477 6.49976 11.5ZM10.9998 11.5C10.9998 12.0523 11.4475 12.5 11.9998 12.5C12.552 12.5 12.9998 12.0523 12.9998 11.5C12.9998 10.9477 12.552 10.5 11.9998 10.5C11.4475 10.5 10.9998 10.9477 10.9998 11.5ZM16.4998 12.5C15.9475 12.5 15.4998 12.0523 15.4998 11.5C15.4998 10.9477 15.9475 10.5 16.4998 10.5C17.052 10.5 17.4998 10.9477 17.4998 11.5C17.4998 12.0523 17.052 12.5 16.4998 12.5Z"
+                      fill="currentColor"
                     />
                   </svg>
                   <span
                     style={{
                       fontSize: '12px',
                       fontWeight: 600,
-                      opacity: 0.6,
                       letterSpacing: '0.02em',
+                      color: activeTool === 'pencil' && canvasSubTool === 'text' ? '#fff' : 'inherit',
                     }}>
                     C
                   </span>
@@ -1962,13 +2123,15 @@ const App = () => {
                     chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'pencil' } });
                   }}
                   title="Image (I)"
+                  aria-label="Insert image"
+                  aria-pressed={activeTool === 'pencil' && canvasSubTool === 'image'}
+                  data-active={activeTool === 'pencil' && canvasSubTool === 'image' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
-                    height: 34,
-                    borderRadius: '6px',
-                    border: 'none',
-                    background:
-                      activeTool === 'pencil' && canvasSubTool === 'image' ? overlayTheme.accentLight : 'transparent',
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
+                    background: activeTool === 'pencil' && canvasSubTool === 'image' ? toolActiveBg : 'transparent',
                     cursor: 'pointer',
                     display: 'flex',
                     alignItems: 'center',
@@ -1978,52 +2141,56 @@ const App = () => {
                     padding: '0 6px',
                     color:
                       activeTool === 'pencil' && canvasSubTool === 'image'
-                        ? overlayTheme.textPrimary
+                        ? overlayTheme.accent
                         : overlayTheme.textSecondary,
-                    fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                    fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
-                      d="M11.25 20.25H5.75C4.64543 20.25 3.75 19.3546 3.75 18.25V5.75C3.75 4.64543 4.64543 3.75 5.75 3.75H18.25C19.3546 3.75 20.25 4.64543 20.25 5.75V11.25"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
+                      d="M12.875 8.75C12.875 7.43832 13.9383 6.375 15.25 6.375C16.5617 6.375 17.625 7.43832 17.625 8.75C17.625 10.0617 16.5617 11.125 15.25 11.125C13.9383 11.125 12.875 10.0617 12.875 8.75Z"
+                      fill="currentColor"
                     />
                     <path
-                      d="M3.75 16.25L6.58579 13.4142C7.36683 12.6332 8.63317 12.6332 9.41421 13.4142L12 16"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
+                      fillRule="evenodd"
+                      clipRule="evenodd"
+                      d="M5.75 3C4.23122 3 3 4.23122 3 5.75V18.25C3 19.7688 4.23122 21.0002 5.75 21.0002H18.25C19.6976 21.0002 20.884 19.8816 20.992 18.4616C20.9973 18.3918 21 18.3213 21 18.2502V5.75C21 4.23122 19.7688 3 18.25 3H5.75ZM19.5 12.7012V5.75C19.5 5.05964 18.9404 4.5 18.25 4.5H5.75C5.05964 4.5 4.5 5.05964 4.5 5.75V12.8997L6.3956 11.4815C6.40647 11.4734 6.41756 11.4656 6.42886 11.458C7.55152 10.7096 9.05135 10.8862 9.96947 11.8749C11.4437 13.4625 12.9814 14.7037 15 14.7037C16.9278 14.7037 18.1858 14.0134 19.4661 12.7342C19.4772 12.7228 19.4885 12.7118 19.5 12.7012Z"
+                      fill="currentColor"
                     />
-                    <path
-                      d="M14.5 11.5C15.6046 11.5 16.5 10.6046 16.5 9.5C16.5 8.39543 15.6046 7.5 14.5 7.5C13.3954 7.5 12.5 8.39543 12.5 9.5C12.5 10.6046 13.3954 11.5 14.5 11.5Z"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                    />
-                    <path d="M15.75 18.5H21.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                    <path d="M18.5 15.75V21.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
-                  <span style={{ fontSize: '12px', fontWeight: 600, opacity: 0.6 }}>I</span>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: activeTool === 'pencil' && canvasSubTool === 'image' ? '#fff' : 'inherit',
+                    }}>
+                    I
+                  </span>
                 </button>
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Stroke width presets */}
-              <div style={{ display: 'flex', gap: '2px', alignItems: 'center', padding: '0 4px' }}>
+              <div
+                role="group"
+                aria-label="Stroke size"
+                style={{ display: 'flex', gap: '2px', alignItems: 'center', padding: '0 4px' }}>
                 {STROKE_WIDTHS.map(sw => (
                   <button
                     key={sw.value}
                     onClick={() => setStrokeWidth(sw.value)}
                     title={`${sw.label} stroke`}
+                    aria-label={`Stroke size: ${sw.label}`}
+                    aria-pressed={strokeWidth === sw.value}
+                    data-active={strokeWidth === sw.value ? 'true' : undefined}
                     className="tb-btn"
                     style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: '6px',
-                      border: 'none',
-                      background: strokeWidth === sw.value ? overlayTheme.accentLight : 'transparent',
+                      width: 30,
+                      height: 30,
+                      borderRadius: '9px',
+                      border: '1px solid transparent',
+                      background: strokeWidth === sw.value ? toolActiveBg : 'transparent',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
@@ -2036,7 +2203,7 @@ const App = () => {
                         width: sw.value + 4,
                         height: sw.value + 4,
                         borderRadius: '50%',
-                        background: strokeWidth === sw.value ? overlayTheme.textPrimary : 'rgba(148,163,184,0.5)',
+                        background: strokeWidth === sw.value ? overlayTheme.textPrimary : overlayMuted,
                         transition: 'all 0.15s ease-out',
                       }}
                     />
@@ -2045,34 +2212,32 @@ const App = () => {
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Color swatches */}
-              <div style={{ display: 'flex', gap: '5px', alignItems: 'center', padding: '0 4px' }}>
-                {STROKE_COLORS.map(color => (
+              <div
+                role="group"
+                aria-label="Stroke color"
+                style={{ display: 'flex', gap: '5px', alignItems: 'center', padding: '0 4px' }}>
+                {strokeColors.map(color => (
                   <button
                     key={color}
                     onClick={() => setStrokeColor(color)}
                     title={color}
+                    aria-label={`Color: ${color}`}
+                    aria-pressed={strokeColor === color}
                     style={{
-                      width: 18,
-                      height: 18,
+                      width: 20,
+                      height: 20,
                       borderRadius: '50%',
-                      border:
-                        strokeColor === color
-                          ? `2px solid ${overlayTheme.textPrimary}`
-                          : color === '#000000'
-                            ? '1px solid rgba(148,163,184,0.3)'
-                            : '1px solid rgba(0,0,0,0.15)',
+                      border: 'none',
                       background: color,
                       cursor: 'pointer',
                       padding: 0,
-                      transition: 'all 0.15s ease-out',
+                      transition: 'box-shadow 0.12s ease-out',
+                      // Gap-ring: surface color creates the gap, swatch color traces the ring
                       boxShadow:
-                        strokeColor === color
-                          ? `0 0 0 2px ${color === '#FFFFFF' || color === '#F59E0B' ? 'rgba(0,0,0,0.3)' : color}40`
-                          : 'none',
-                      transform: strokeColor === color ? 'scale(1.15)' : 'scale(1)',
+                        strokeColor === color ? `0 0 0 1.5px ${overlayTheme.surface}, 0 0 0 3px ${color}` : 'none',
                       flexShrink: 0,
                     }}
                   />
@@ -2080,7 +2245,7 @@ const App = () => {
               </div>
 
               {/* Divider */}
-              <div style={{ width: 1, height: 24, background: overlayTheme.border, margin: '0 6px' }} />
+              <div style={{ width: 1, height: 28, background: overlayTheme.border, margin: '0 8px' }} />
 
               {/* Undo */}
               <button
@@ -2091,12 +2256,12 @@ const App = () => {
                 style={{
                   background: 'transparent',
                   color: !hasCanvasContent ? overlayTheme.border : overlayTheme.textSecondary,
-                  border: 'none',
-                  borderRadius: '6px',
-                  width: 34,
-                  height: 34,
+                  border: '1px solid transparent',
+                  borderRadius: '10px',
+                  width: 36,
+                  height: 36,
                   fontSize: '15px',
-                  fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                  fontFamily: UI_FONT_STACK,
                   cursor: !hasCanvasContent ? 'default' : 'pointer',
                   transition: 'all 0.15s ease-out',
                   display: 'flex',
@@ -2130,10 +2295,10 @@ const App = () => {
                 style={{
                   background: 'transparent',
                   color: overlayTheme.textSecondary,
-                  border: 'none',
-                  borderRadius: '6px',
-                  width: 34,
-                  height: 34,
+                  border: '1px solid transparent',
+                  borderRadius: '10px',
+                  width: 36,
+                  height: 36,
                   cursor: 'pointer',
                   transition: 'all 0.15s ease-out',
                   display: 'flex',
@@ -2155,10 +2320,10 @@ const App = () => {
           )}
 
           {activeTool === 'select' && !isDragging.current && !hasCanvasContent && (
-            <div style={styles.hint}>Click and drag to select a region</div>
+            <div style={{ ...styles.hint, color: overlayTheme.textSecondary }}>Click and drag to select a region</div>
           )}
           {isPencilMode && !hasCanvasContent && !isPencilDrawing.current && !editingComment && (
-            <div style={styles.hint}>
+            <div style={{ ...styles.hint, color: overlayTheme.textSecondary }}>
               {canvasSubTool === 'text'
                 ? 'Click to place a comment'
                 : canvasSubTool === 'image'
@@ -2180,7 +2345,7 @@ const App = () => {
                 borderRadius: 10,
                 padding: '6px 14px',
                 fontSize: 12,
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+                fontFamily: UI_FONT_STACK,
                 color: overlayTheme.textSecondary,
                 zIndex: 2147483647,
                 pointerEvents: 'auto',
@@ -2244,14 +2409,14 @@ const App = () => {
                 top: 24,
                 left: '50%',
                 transform: 'translateX(-50%)',
-                background: '#1e293b',
-                border: '1px solid rgba(139,92,246,0.3)',
+                background: overlayTheme.surface,
+                border: `1px solid ${overlayTheme.border}`,
                 borderRadius: 10,
                 padding: '8px 16px',
                 fontSize: 13,
                 fontWeight: 500,
-                fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
-                color: '#c4b5fd',
+                fontFamily: UI_FONT_STACK,
+                color: overlayTheme.accent,
                 zIndex: 2147483647,
                 pointerEvents: 'none',
                 boxShadow: '0 4px 16px rgba(0,0,0,0.4)',
@@ -2282,11 +2447,8 @@ const styles: Record<string, React.CSSProperties> = {
     position: 'absolute',
     top: '16px',
     right: '16px',
-    background: 'rgba(15, 23, 42, 0.7)',
     backdropFilter: 'blur(12px)',
     WebkitBackdropFilter: 'blur(12px)',
-    color: 'rgba(241, 245, 249, 0.7)',
-    border: '1px solid rgba(148, 163, 184, 0.15)',
     borderRadius: '12px',
     padding: '0 14px',
     height: '40px',
@@ -2298,7 +2460,7 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'center',
     lineHeight: 1,
     zIndex: 2,
-    transition: 'all 0.2s ease-out',
+    transition: 'opacity 150ms ease-out, transform 150ms ease-out',
   },
   screenshotContainer: {
     position: 'relative',
@@ -2346,10 +2508,9 @@ const styles: Record<string, React.CSSProperties> = {
     left: 0,
     right: 0,
     textAlign: 'center',
-    color: 'rgba(241, 245, 249, 0.5)',
     fontSize: '13px',
-    fontFamily: 'system-ui, -apple-system, sans-serif',
-    letterSpacing: '0.02em',
+    fontFamily: UI_FONT_STACK,
+    letterSpacing: 'var(--nope-tracking-tight, -0.02em)',
     pointerEvents: 'none',
     zIndex: 2,
   },

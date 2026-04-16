@@ -32,6 +32,7 @@ export default config(
       'chrome-extension/manifest.js',
       'eslint.config.ts',
       'backend/**',
+      'design-system-kit/**',
     ],
   },
   {

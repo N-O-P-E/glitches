@@ -1,3 +1,5 @@
+import type React from 'react';
+
 interface PlatformTabsProps {
   githubSelected: boolean;
   jiraSelected: boolean;
@@ -22,7 +24,7 @@ const JiraIcon = () => (
 const tabs: {
   platform: Platform;
   label: string;
-  Icon: () => JSX.Element;
+  Icon: () => React.ReactElement;
   selectedKey: 'githubSelected' | 'jiraSelected';
   connectedKey: 'githubConnected' | 'jiraConnected';
   toggleKey: 'onToggleGithub' | 'onToggleJira';
@@ -56,15 +58,7 @@ const PlatformTabs = ({
   const state = { githubSelected, jiraSelected, githubConnected, jiraConnected, onToggleGithub, onToggleJira };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'row',
-        gap: 0,
-        background: 'var(--bg-secondary)',
-        borderRadius: 12,
-        padding: 3,
-      }}>
+    <div className="platform-tabs">
       {tabs.map(({ platform, label, Icon, selectedKey, connectedKey, toggleKey }) => {
         const isSelected = state[selectedKey];
         const isConnected = state[connectedKey];
@@ -76,26 +70,7 @@ const PlatformTabs = ({
             disabled={!isConnected}
             onClick={isConnected ? () => onToggle() : undefined}
             title={isConnected ? undefined : 'Connect in Settings'}
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 6,
-              padding: '8px 12px',
-              borderRadius: 8,
-              border: 'none',
-              background: isSelected ? 'var(--bg-input)' : 'transparent',
-              color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
-              fontFamily: 'var(--font-body)',
-              fontSize: 13,
-              fontWeight: isSelected ? 600 : 500,
-              cursor: isConnected ? 'pointer' : 'not-allowed',
-              opacity: isConnected ? 1 : 0.5,
-              boxShadow: isSelected ? '0 1px 4px rgba(0,0,0,0.18), inset 0 0 0 1px var(--border-subtle)' : 'none',
-              transition: 'all 0.15s ease',
-              boxSizing: 'border-box',
-            }}>
+            className={`platform-tabs-btn ${isSelected ? 'platform-tabs-btn--selected' : ''} ${!isConnected ? 'platform-tabs-btn--disabled' : ''}`}>
             <Icon />
             {label}
           </button>

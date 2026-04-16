@@ -9,6 +9,11 @@ export default function ThemeToggle() {
       if (saved === 'light' || saved === 'dark') {
         setTheme(saved);
         document.documentElement.setAttribute('data-theme', saved);
+      } else if (saved === 'auto') {
+        const resolved = window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        setTheme(resolved);
+        if (resolved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+        else document.documentElement.removeAttribute('data-theme');
       }
     });
   }, []);

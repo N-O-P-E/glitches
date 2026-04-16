@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { PageIssue } from '@extension/shared';
 
 interface IssueCardProps {
@@ -23,54 +22,16 @@ const timeAgo = (dateString: string): string => {
 
 export default function IssueCard({ issue }: IssueCardProps) {
   const isOpen = issue.state === 'open';
-  const [hovered, setHovered] = useState(false);
 
   const handleClick = () => {
     chrome.tabs.create({ url: issue.html_url });
   };
 
   return (
-    <button
-      onClick={handleClick}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 12,
-        width: '100%',
-        padding: '10px 12px',
-        background: hovered ? 'var(--accent-10)' : 'var(--bg-input)',
-        border: `1px solid ${hovered ? 'var(--accent-15)' : 'var(--border-default)'}`,
-        borderRadius: 8,
-        cursor: 'pointer',
-        textAlign: 'left',
-        color: 'var(--text-primary)',
-        boxSizing: 'border-box',
-        transition: 'all 0.15s',
-        transform: hovered ? 'translateY(-1px)' : 'none',
-        boxShadow: hovered ? '0 4px 12px var(--accent-10)' : 'none',
-      }}>
-      {/* Thumbnail placeholder */}
-      <div
-        style={{
-          width: 48,
-          height: 36,
-          borderRadius: 4,
-          background: 'var(--accent-15)',
-          border: '1px solid var(--accent-20)',
-          flexShrink: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
-        }}>
+    <button onClick={handleClick} className="issue-card">
+      <div className="issue-card-thumbnail">
         {issue.screenshot_url ? (
-          <img
-            src={issue.screenshot_url}
-            alt=""
-            style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 3 }}
-          />
+          <img src={issue.screenshot_url} alt="" className="issue-card-thumbnail-image" />
         ) : (
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <rect x="1" y="3" width="14" height="10" rx="1.5" stroke="currentColor" strokeWidth="1" opacity="0.5" />
@@ -80,57 +41,18 @@ export default function IssueCard({ issue }: IssueCardProps) {
         )}
       </div>
 
-      {/* Content */}
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 500,
-            lineHeight: 1.3,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}>
-          {issue.title}
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            marginTop: 4,
-            fontSize: 11,
-            color: 'var(--text-secondary)',
-          }}>
-          {/* Author avatar + name */}
+      <div className="issue-card-content">
+        <div className="issue-card-title">{issue.title}</div>
+        <div className="issue-card-meta">
           {issue.author && (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-              {issue.author_avatar && (
-                <img
-                  src={issue.author_avatar}
-                  alt=""
-                  style={{ width: 14, height: 14, borderRadius: '50%', flexShrink: 0 }}
-                />
-              )}
+            <span className="issue-card-author">
+              {issue.author_avatar && <img src={issue.author_avatar} alt="" className="issue-card-author-avatar" />}
               <span>{issue.author}</span>
             </span>
           )}
-          {/* Status badge */}
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 4,
-              fontSize: 11,
-            }}>
+          <span className="issue-card-status">
             <span
-              style={{
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                background: isOpen ? 'var(--status-success)' : 'var(--text-secondary)',
-                flexShrink: 0,
-              }}
+              className={`issue-card-status-dot ${isOpen ? 'issue-card-status-dot--open' : 'issue-card-status-dot--closed'}`}
             />
             {isOpen ? 'Open' : 'Closed'}
           </span>

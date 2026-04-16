@@ -9,6 +9,19 @@ const THEME_CODES: Record<string, { id: string; label: string }> = {
 
 const baseThemes = [
   {
+    id: 'auto',
+    label: 'Auto',
+    icon: (
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9.25" stroke="currentColor" strokeWidth="1.5" />
+        <path
+          d="M12 8C14.2091 8 16 9.79086 16 12C16 14.2091 14.2091 16 12 16V21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3V8ZM12 8C9.79086 8 8 9.79086 8 12C8 14.2091 9.79086 16 12 16V8Z"
+          fill="currentColor"
+        />
+      </svg>
+    ),
+  },
+  {
     id: 'dark',
     label: 'Dark',
     icon: (
@@ -40,8 +53,21 @@ const baseThemes = [
   },
 ];
 
+type BaseTheme = 'dark' | 'light' | 'auto';
+const isSystemLight = () => window.matchMedia('(prefers-color-scheme: light)').matches;
+const applyBaseThemeToDocument = (baseTheme: BaseTheme) => {
+  const shouldUseLight = baseTheme === 'light' || (baseTheme === 'auto' && isSystemLight());
+  if (shouldUseLight) {
+    document.documentElement.setAttribute('data-theme', 'light');
+    localStorage.setItem('vir-theme', baseTheme === 'light' ? 'light' : 'auto');
+  } else {
+    document.documentElement.removeAttribute('data-theme');
+    localStorage.setItem('vir-theme', baseTheme === 'auto' ? 'auto' : 'dark');
+  }
+};
+
 const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
-  const [baseTheme, setBaseTheme] = useState<'dark' | 'light'>('dark');
+  const [baseTheme, setBaseTheme] = useState<BaseTheme>('dark');
   const [activeBrandTheme, setActiveBrandTheme] = useState<string>('default');
   const [unlockedThemes, setUnlockedThemes] = useState<Array<{ id: string; label: string }>>([]);
   const [themeCode, setThemeCode] = useState('');
@@ -55,11 +81,15 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
       if (savedBrand && savedBrand !== 'default') {
         setActiveBrandTheme(savedBrand);
         localStorage.setItem('vir-theme', savedBrand);
+      } else if (savedBase === 'auto') {
+        setBaseTheme('auto');
+        applyBaseThemeToDocument('auto');
       } else if (savedBase === 'light') {
         setBaseTheme('light');
-        localStorage.setItem('vir-theme', 'light');
+        applyBaseThemeToDocument('light');
       } else {
-        localStorage.removeItem('vir-theme');
+        setBaseTheme('dark');
+        applyBaseThemeToDocument('dark');
       }
       if (Array.isArray(result.unlockedThemes)) {
         setUnlockedThemes(result.unlockedThemes as Array<{ id: string; label: string }>);
@@ -67,18 +97,25 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     });
   }, []);
 
+  useEffect(() => {
+    if (activeBrandTheme !== 'default' || baseTheme !== 'auto') return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => applyBaseThemeToDocument('auto');
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, [activeBrandTheme, baseTheme]);
+
   const applyTheme = (themeId: string) => {
-    if (themeId === 'light') {
-      setBaseTheme('light');
+    if (themeId === 'auto' || themeId === 'light') {
+      const nextBase = themeId as BaseTheme;
+      setBaseTheme(nextBase);
       setActiveBrandTheme('default');
-      document.documentElement.setAttribute('data-theme', 'light');
-      localStorage.setItem('vir-theme', 'light');
-      chrome.storage.local.set({ theme: 'light', extensionTheme: 'default' });
+      applyBaseThemeToDocument(nextBase);
+      chrome.storage.local.set({ theme: nextBase, extensionTheme: 'default' });
     } else if (themeId === 'dark') {
       setBaseTheme('dark');
       setActiveBrandTheme('default');
-      document.documentElement.removeAttribute('data-theme');
-      localStorage.removeItem('vir-theme');
+      applyBaseThemeToDocument('dark');
       chrome.storage.local.set({ theme: 'dark', extensionTheme: 'default' });
     } else {
       setActiveBrandTheme(themeId);
@@ -116,7 +153,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     if (activeBrandTheme === id) applyTheme('dark');
   };
 
-  const activeThemeId = activeBrandTheme !== 'default' ? activeBrandTheme : baseTheme === 'light' ? 'light' : 'dark';
+  const activeThemeId = activeBrandTheme !== 'default' ? activeBrandTheme : baseTheme;
 
   return (
     <section ref={ref}>

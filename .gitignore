@@ -16,6 +16,9 @@ tsconfig.tsbuildinfo
 **/.env.*
 **/.env
 
+# extension signing key — do NOT commit (keep in password manager)
+extension-key.pem
+
 # etc
 .DS_Store
 .idea

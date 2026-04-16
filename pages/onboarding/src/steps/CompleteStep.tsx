@@ -7,7 +7,9 @@ interface CompleteStepProps {
 }
 
 interface ConnectionInfo {
+  githubPat?: string;
   githubToken?: string;
+  githubPatUser?: string;
   jiraDomain?: string;
   jiraEmail?: string;
 }
@@ -30,7 +32,7 @@ export default function CompleteStep({ onComplete, selectedPlatforms }: Complete
   const [connectionInfo, setConnectionInfo] = useState<ConnectionInfo>({});
 
   useEffect(() => {
-    chrome.storage.local.get(['githubToken', 'jiraDomain', 'jiraEmail'], result => {
+    chrome.storage.local.get(['githubPat', 'githubPatUser', 'githubToken', 'jiraDomain', 'jiraEmail'], result => {
       setConnectionInfo(result as ConnectionInfo);
     });
   }, []);
@@ -38,7 +40,7 @@ export default function CompleteStep({ onComplete, selectedPlatforms }: Complete
   const isConnected = (platform: string): boolean => {
     switch (platform) {
       case 'github':
-        return !!connectionInfo.githubToken;
+        return !!(connectionInfo.githubPat || connectionInfo.githubToken);
       case 'jira':
         return !!connectionInfo.jiraDomain;
       default:
@@ -49,6 +51,12 @@ export default function CompleteStep({ onComplete, selectedPlatforms }: Complete
   const getDetail = (platform: string): string => {
     switch (platform) {
       case 'github':
+        if (connectionInfo.githubPatUser) {
+          return connectionInfo.githubPatUser;
+        }
+        if (connectionInfo.githubPat) {
+          return maskToken(connectionInfo.githubPat);
+        }
         return connectionInfo.githubToken ? maskToken(connectionInfo.githubToken) : 'Not connected';
       case 'jira':
         return connectionInfo.jiraDomain || 'Not connected';

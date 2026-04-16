@@ -1,13 +1,22 @@
 import AssigneeSelect from '../components/AssigneeSelect';
+import ConnectorFieldsWrap from '../components/ConnectorFieldsWrap';
+import ConnectorRow from '../components/ConnectorRow';
 import JiraEpicSelect from '../components/JiraEpicSelect';
+import JiraIssueSelect from '../components/JiraIssueSelect';
 import JiraProjectSelect from '../components/JiraProjectSelect';
 import LabelSelect from '../components/LabelSelect';
-import PlatformTabs from '../components/PlatformTabs';
+import MentionInput from '../components/MentionInput';
+import ProductiveProjectSelect from '../components/ProductiveProjectSelect';
+import ProductiveTaskListSelect from '../components/ProductiveTaskListSelect';
 import SearchableSelect from '../components/SearchableSelect';
+import { SettingsCard } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
 // Platform type kept for reference but multi-select booleans are used instead
-import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage } from '@extension/shared';
+import type { BrowserMetadata, AutoFixSettings, RecordingCompleteMessage, JiraCommentSegment } from '@extension/shared';
+
+const segmentsToText = (segments: JiraCommentSegment[]): string =>
+  segments.map(s => (s.type === 'text' ? s.text : `@${s.displayName}`)).join('');
 
 interface CaptureData {
   screenshotDataUrl: string;
@@ -29,22 +38,59 @@ interface CreateIssueViewProps {
   videoUploadStatus?: VideoUploadStatus | null;
   onBack: () => void;
   onSuccess: () => void;
-  onDismissOverlay?: () => void;
+  onDismissOverlay?: (url?: string) => void;
   onOpenWizard?: (chapter: 1 | 2) => void;
   githubConnected?: boolean;
   jiraConnected?: boolean;
+  productiveConnected?: boolean;
 }
 
-const colors = {
-  bgPrimary: 'var(--bg-primary)',
-  inputBg: 'var(--bg-input)',
-  border: 'var(--border-default)',
-  textPrimary: 'var(--text-primary)',
-  textSecondary: 'var(--text-secondary)',
-  textMuted: 'var(--text-muted)',
-  success: 'var(--status-success)',
-  error: 'var(--status-error)',
-} as const;
+const BRANCH_PRIORITY = ['main', 'master'];
+const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
+const JIRA_PROJECT_PRESETS_KEY = 'jiraProjectPresets';
+const CONNECTOR_ENABLED_KEY = 'connectorEnabledPresets';
+
+interface ConnectorEnabledPreset {
+  github: boolean;
+  jira: boolean;
+  productive: boolean;
+}
+
+const normalizeHostnameKey = (urlString: string): string => {
+  try {
+    return new URL(urlString).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
+/** Per-page URL: only repo + branch are remembered; labels/assignees always start empty. */
+interface UrlRepoBranchPreset {
+  selectedRepo: string;
+  selectedBranch: string;
+}
+
+const normalizePresetKey = (urlString: string): string => {
+  try {
+    const url = new URL(urlString);
+    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
+    const pathname = url.pathname.replace(/\/+$/, '') || '/';
+    return `${hostname}${pathname}`;
+  } catch {
+    return '';
+  }
+};
+
+const pickRepoBranchFromStored = (raw: unknown): UrlRepoBranchPreset => {
+  if (!raw || typeof raw !== 'object') return { selectedRepo: '', selectedBranch: '' };
+  const o = raw as Record<string, unknown>;
+  return {
+    selectedRepo: typeof o.selectedRepo === 'string' ? o.selectedRepo : '',
+    selectedBranch: typeof o.selectedBranch === 'string' ? o.selectedBranch : '',
+  };
+};
+
+const localeSort = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 export default function CreateIssueView({
   captureData,
@@ -54,12 +100,14 @@ export default function CreateIssueView({
   onBack,
   onSuccess,
   onDismissOverlay,
-  onOpenWizard,
+  // onOpenWizard removed (Complete Claude Code setup button no longer shown)
   githubConnected,
   jiraConnected,
+  productiveConnected,
 }: CreateIssueViewProps) {
   const [description, setDescription] = useState('');
   const [jiraTitle, setJiraTitle] = useState('');
+  const [environmentExpanded, setEnvironmentExpanded] = useState(false);
   const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
   const [selectedAssignee, setSelectedAssignee] = useState('');
   const [selectedRepo, setSelectedRepo] = useState('');
@@ -77,24 +125,65 @@ export default function CreateIssueView({
   const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
   const [branchesLoading, setBranchesLoading] = useState(false);
 
-  // Platform multi-select state (both can be active simultaneously)
-  const [githubSelected, setGithubSelected] = useState(!!githubConnected);
-  const [jiraSelected, setJiraSelected] = useState(!!jiraConnected);
   const [selectedJiraProject, setSelectedJiraProject] = useState('');
   const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
+  const [jiraMode, setJiraMode] = useState<'create' | 'comment'>('create');
+  const [selectedJiraIssue, setSelectedJiraIssue] = useState('');
+  const [commentSegments, setCommentSegments] = useState<JiraCommentSegment[]>([]);
+  const [commentIncludeEnvironment, setCommentIncludeEnvironment] = useState(false);
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedIssueType, setSelectedIssueType] = useState('');
   const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
   const [selectedJiraAssignee, setSelectedJiraAssignee] = useState('');
   const [jiraPriorities, setJiraPriorities] = useState<Array<{ id: string; name: string }>>([]);
   const [selectedJiraPriority, setSelectedJiraPriority] = useState('');
+  const [githubUsername, setGithubUsername] = useState('');
+  const [jiraDomain, setJiraDomain] = useState('');
+
+  // Productive state
+  const [selectedProductiveProject, setSelectedProductiveProject] = useState('');
+  const [selectedProductiveTaskList, setSelectedProductiveTaskList] = useState('');
+  const [productivePeople, setProductivePeople] = useState<Array<{ id: string; displayName: string }>>([]);
+  const [selectedProductiveAssignee, setSelectedProductiveAssignee] = useState('');
+  const [productiveDisplayName, setProductiveDisplayName] = useState('');
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
 
   // Submit result state
   const [successUrl, setSuccessUrl] = useState('');
-  const [autoFixResult, setAutoFixResult] = useState<'triggered' | 'no-workflow' | 'failed' | null>(null);
-  const [autoFixError, setAutoFixError] = useState<string | null>(null);
+  const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
+  const [, setAutoFixError] = useState<string | null>(null);
+  const [submitResults, setSubmitResults] = useState<
+    Array<{
+      platform: 'github' | 'jira' | 'productive';
+      success: boolean;
+      url?: string;
+      taskId?: string;
+      error?: string;
+    }>
+  >([]);
+  const [activeTabUrl, setActiveTabUrl] = useState('');
+  /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
+  const [urlPresetReady, setUrlPresetReady] = useState(false);
+  const [jiraPresetReady, setJiraPresetReady] = useState(false);
+  // Per-domain connector enabled toggles.
+  // null = preset not yet loaded; true/false = loaded value.
+  const [githubEnabled, setGithubEnabled] = useState<boolean | null>(null);
+  const [jiraEnabled, setJiraEnabled] = useState<boolean | null>(null);
+  const [productiveEnabled, setProductiveEnabled] = useState<boolean | null>(null);
+  const [connectorPresetReady, setConnectorPresetReady] = useState(false);
+  // Only enable CSS transitions after the user has manually toggled (not on initial load)
+  const [connectorTransitionsEnabled, setConnectorTransitionsEnabled] = useState(false);
+  // Toggles only shown when ≥2 connectors are connected
+  const multipleConnected = [githubConnected, jiraConnected, productiveConnected].filter(Boolean).length > 1;
+  // Treat null (loading) as enabled so submit works while preset is loading
+  const githubSelected = !!githubConnected && (githubEnabled ?? true);
+  const jiraSelected = !!jiraConnected && (jiraEnabled ?? true);
+  const jiraCommentMode = jiraSelected && jiraMode === 'comment';
+  const productiveSelected = !!productiveConnected && (productiveEnabled ?? true);
+  const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
+  const presetKey = normalizePresetKey(currentPageUrl);
+  const hostnameKey = normalizeHostnameKey(currentPageUrl);
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -108,9 +197,19 @@ export default function CreateIssueView({
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    chrome.storage.local.get(['selectedRepo', 'selectedBranch', 'repoList']).then(result => {
-      if (result.selectedRepo) setSelectedRepo(result.selectedRepo as string);
-      if (result.selectedBranch) setSelectedBranch(result.selectedBranch as string);
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.url) setActiveTabUrl(tab.url);
+    });
+  }, []);
+
+  useEffect(() => {
+    chrome.storage.local.get('githubPatUser').then(result => {
+      if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+    });
+    chrome.storage.local.get('jiraDomain').then(result => {
+      if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+    });
+    chrome.storage.local.get(['repoList']).then(result => {
       if (result.repoList && (result.repoList as string[]).length > 0) {
         setRepos(result.repoList as string[]);
       } else if (githubConnected) {
@@ -136,12 +235,139 @@ export default function CreateIssueView({
     });
   }, []);
 
-  // Load JIRA defaults on mount
+  // Load Productive defaults on mount
   useEffect(() => {
-    chrome.storage.local.get(['selectedJiraProject'], result => {
-      if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+    chrome.storage.local.get(['selectedProductiveProject', 'selectedProductiveTaskList', 'productiveUser'], result => {
+      if (result.selectedProductiveProject) setSelectedProductiveProject(result.selectedProductiveProject as string);
+      if (result.selectedProductiveTaskList) setSelectedProductiveTaskList(result.selectedProductiveTaskList as string);
+      if (result.productiveUser) setProductiveDisplayName(result.productiveUser as string);
     });
   }, []);
+
+  // Per-domain Jira project: restore saved project for this hostname, fallback to global.
+  useEffect(() => {
+    setJiraPresetReady(false);
+    if (!hostnameKey) {
+      chrome.storage.local.get(['selectedJiraProject'], result => {
+        if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
+        setJiraPresetReady(true);
+      });
+      return;
+    }
+    void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
+      const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
+      const saved = allPresets[hostnameKey];
+      if (saved) {
+        setSelectedJiraProject(saved);
+        setSelectedJiraEpic('');
+        setJiraPresetReady(true);
+      } else {
+        // No hostname preset yet — try global fallback
+        chrome.storage.local.get(['selectedJiraProject'], r => {
+          if (r.selectedJiraProject) setSelectedJiraProject(r.selectedJiraProject as string);
+          setJiraPresetReady(true);
+        });
+      }
+    });
+  }, [hostnameKey]);
+
+  // Per-URL repo/branch: new path → empty until saved; returning path → restore. Labels/assignee always cleared on URL change.
+  useEffect(() => {
+    setSelectedLabels([]);
+    setSelectedAssignee('');
+
+    if (!presetKey) {
+      setSelectedRepo('');
+      setSelectedBranch('');
+      setUrlPresetReady(true);
+      return;
+    }
+
+    setUrlPresetReady(false);
+    chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
+      const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, unknown> | undefined) ?? {};
+      const { selectedRepo: repo, selectedBranch: branch } = pickRepoBranchFromStored(allPresets[presetKey]);
+      setSelectedRepo(repo);
+      setSelectedBranch(branch);
+      void chrome.storage.local.set({ selectedRepo: repo, selectedBranch: branch });
+      setUrlPresetReady(true);
+    });
+  }, [presetKey]);
+
+  // Auto-save repo + branch for this URL (and global selected repo/branch for the rest of the extension).
+  useEffect(() => {
+    if (!presetKey || !urlPresetReady) return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
+        const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlRepoBranchPreset> | undefined) ?? {};
+        const entry: UrlRepoBranchPreset = { selectedRepo, selectedBranch };
+        void chrome.storage.local.set({
+          [URL_PRESETS_STORAGE_KEY]: { ...allPresets, [presetKey]: entry },
+          selectedRepo,
+          selectedBranch,
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [presetKey, selectedRepo, selectedBranch, urlPresetReady]);
+
+  // Auto-save Jira project per domain (and globally for compatibility)
+  useEffect(() => {
+    if (!hostnameKey || !jiraPresetReady || !selectedJiraProject) return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
+        const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
+        void chrome.storage.local.set({
+          [JIRA_PROJECT_PRESETS_KEY]: { ...allPresets, [hostnameKey]: selectedJiraProject },
+          selectedJiraProject,
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
+
+  // Load per-domain connector enabled state.
+  // Content is only rendered AFTER this resolves (connectorPresetReady),
+  // so the panel always opens in the correct state with no visible animation.
+  useEffect(() => {
+    setConnectorPresetReady(false);
+    setConnectorTransitionsEnabled(false);
+    setGithubEnabled(null);
+    setJiraEnabled(null);
+    setProductiveEnabled(null);
+    void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
+      const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
+      const preset = hostnameKey ? all[hostnameKey] : undefined;
+      setGithubEnabled(preset?.github ?? true);
+      setJiraEnabled(preset?.jira ?? true);
+      setProductiveEnabled(preset?.productive ?? true);
+      setConnectorPresetReady(true);
+    });
+  }, [hostnameKey, githubConnected, jiraConnected, productiveConnected]);
+
+  // Auto-save connector enabled state per domain
+  useEffect(() => {
+    if (
+      !hostnameKey ||
+      !connectorPresetReady ||
+      githubEnabled === null ||
+      jiraEnabled === null ||
+      productiveEnabled === null
+    )
+      return;
+    const t = window.setTimeout(() => {
+      void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
+        const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
+        void chrome.storage.local.set({
+          [CONNECTOR_ENABLED_KEY]: {
+            ...all,
+            [hostnameKey]: { github: githubEnabled, jira: jiraEnabled, productive: productiveEnabled },
+          },
+        });
+      });
+    }, 300);
+    return () => clearTimeout(t);
+  }, [hostnameKey, githubEnabled, jiraEnabled, productiveEnabled, connectorPresetReady]);
 
   // Fetch JIRA issue types when project changes
   useEffect(() => {
@@ -170,6 +396,17 @@ export default function CreateIssueView({
       },
     );
   }, [selectedJiraProject]);
+
+  // Fetch Productive people when project changes
+  useEffect(() => {
+    if (!selectedProductiveProject) return;
+    chrome.runtime.sendMessage(
+      { type: 'FETCH_PRODUCTIVE_PEOPLE', payload: { projectId: selectedProductiveProject } },
+      (res: { success?: boolean; people?: Array<{ id: string; displayName: string }> } | undefined) => {
+        if (res?.success && res.people) setProductivePeople(res.people);
+      },
+    );
+  }, [selectedProductiveProject]);
 
   // Fetch JIRA priorities on mount
   // Fetch project-specific priorities via createmeta v3 (needs project + issue type)
@@ -231,13 +468,18 @@ export default function CreateIssueView({
       (response: { success: boolean; branches?: Array<{ name: string; default: boolean }> }) => {
         setBranchesLoading(false);
         if (response?.success && response.branches) {
-          setBranches(response.branches);
+          const sortedBranches = [...response.branches].sort((a, b) => localeSort(a.name, b.name));
+          setBranches(sortedBranches);
           chrome.storage.local.get('selectedBranch').then(result => {
             const saved = result.selectedBranch as string | undefined;
-            if (saved && response.branches!.some(b => b.name === saved)) {
+            if (saved && sortedBranches.some(b => b.name === saved)) {
               setSelectedBranch(saved);
             } else {
-              const defaultBranch = response.branches!.find(b => b.default)?.name ?? '';
+              const defaultBranch =
+                sortedBranches.find(b => b.default)?.name ??
+                sortedBranches.find(b => BRANCH_PRIORITY.includes(b.name.toLowerCase()))?.name ??
+                sortedBranches[0]?.name ??
+                '';
               setSelectedBranch(defaultBranch);
               chrome.storage.local.set({ selectedBranch: defaultBranch });
             }
@@ -299,7 +541,10 @@ export default function CreateIssueView({
     if (submitting) return;
     if (githubSelected && !selectedRepo) return;
     if (jiraSelected && !selectedJiraProject) return;
-    if (!githubSelected && !jiraSelected) return;
+    if (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) return;
+    if (jiraSelected && jiraMode === 'comment' && !recordingData && !captureDataRef.current) return;
+    if (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList)) return;
+    if (!githubSelected && !jiraSelected && !productiveSelected) return;
     setSubmitting(true);
     setError('');
 
@@ -353,7 +598,7 @@ export default function CreateIssueView({
 
       // Build promises for each selected platform
       const promises: Promise<{
-        platform: 'github' | 'jira';
+        platform: 'github' | 'jira' | 'productive';
         success: boolean;
         url?: string;
         error?: string;
@@ -405,7 +650,7 @@ export default function CreateIssueView({
         promises.push(ghPromise);
       }
 
-      if (jiraSelected) {
+      if (jiraSelected && jiraMode === 'create') {
         const jiraPromise = new Promise<{
           platform: 'jira';
           success: boolean;
@@ -449,6 +694,77 @@ export default function CreateIssueView({
         promises.push(jiraPromise);
       }
 
+      if (jiraSelected && jiraMode === 'comment') {
+        const commentPromise = new Promise<{
+          platform: 'jira';
+          success: boolean;
+          url?: string;
+          error?: string;
+        }>(resolve => {
+          chrome.runtime.sendMessage(
+            {
+              type: 'ADD_JIRA_COMMENT',
+              payload: {
+                issueKey: selectedJiraIssue,
+                segments: commentSegments,
+                annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+                screenshotDataUrl: data.screenshotDataUrl,
+                videoDataUrl: recordingData?.videoDataUrl,
+                videoUrl: recordingData?.videoUrl,
+                videoDurationMs: recordingData?.durationMs,
+                includeEnvironment: commentIncludeEnvironment,
+                pageUrl: data.pageUrl,
+                browserMetadata: liveBrowserMetadata ?? undefined,
+              },
+            },
+            (res: { success?: boolean; commentUrl?: string; issueUrl?: string; error?: string }) => {
+              resolve({
+                platform: 'jira',
+                success: !!res?.success,
+                url: res?.commentUrl ?? res?.issueUrl,
+                error: res?.error,
+              });
+            },
+          );
+        });
+        promises.push(commentPromise);
+      }
+
+      if (productiveSelected) {
+        const productivePromise = (async () => {
+          const response = (await chrome.runtime.sendMessage({
+            type: 'CREATE_PRODUCTIVE_TASK',
+            payload: {
+              projectId: selectedProductiveProject,
+              taskListId: selectedProductiveTaskList,
+              title: jiraTitle || description.slice(0, 80),
+              description,
+              assigneeId: selectedProductiveAssignee || undefined,
+              pageUrl: data.pageUrl,
+              viewportWidth: data.viewportWidth,
+              viewportHeight: data.viewportHeight,
+              region: data.region,
+              htmlSnippet: data.htmlSnippet,
+              browserMetadata: liveBrowserMetadata ?? undefined,
+              videoUrl: recordingData?.videoUrl,
+              videoDurationMs: recordingData?.durationMs,
+              videoDataUrl: recordingData?.videoDataUrl,
+              // Auto-attach annotated screenshot — background handler runs this after task creation
+              screenshotDataUrl: data.annotatedScreenshotDataUrl || data.screenshotDataUrl,
+            },
+          })) as { success: boolean; taskUrl?: string; taskId?: string; error?: string };
+
+          return {
+            platform: 'productive' as const,
+            success: !!response?.success,
+            url: response?.taskUrl,
+            taskId: response?.taskId,
+            error: response?.error,
+          };
+        })();
+        promises.push(productivePromise);
+      }
+
       // Run all platform submissions in parallel
       const results = await Promise.allSettled(promises);
       const errors: string[] = [];
@@ -461,7 +777,9 @@ export default function CreateIssueView({
             // Prefer GitHub URL, but take whatever succeeds
             if (!finalUrl || r.platform === 'github') finalUrl = r.url;
           } else if (!r.success) {
-            errors.push(r.error || `Failed to create ${r.platform === 'jira' ? 'JIRA ticket' : 'GitHub issue'}`);
+            const platformLabel =
+              r.platform === 'jira' ? 'JIRA ticket' : r.platform === 'productive' ? 'Productive task' : 'GitHub issue';
+            errors.push(r.error || `Failed to create ${platformLabel}`);
           }
           // Handle auto-fix results from GitHub
           if (r.platform === 'github' && r.autoFixResult) {
@@ -476,17 +794,33 @@ export default function CreateIssueView({
         }
       }
 
+      const collected: typeof submitResults = [];
+      for (const result of results) {
+        if (result.status === 'fulfilled') {
+          const r = result.value;
+          collected.push({
+            platform: r.platform,
+            success: r.success,
+            url: r.url,
+            taskId: (r as { taskId?: string }).taskId,
+            error: r.error,
+          });
+        }
+      }
+      setSubmitResults(collected);
+
       if (finalUrl) {
         setSuccessUrl(finalUrl);
-        // Dismiss the overlay on the page — suppress the TOOL_SWITCHED reset in SidePanel
-        onDismissOverlay?.();
+        if (errors.length > 0) {
+          // Partial success — show which platforms failed below the success screen
+          setAutoFixError(errors.join(' · '));
+        }
+        // Dismiss the overlay — pass URL so SidePanel knows success is showing (prevents tab-switch reset)
+        onDismissOverlay?.(finalUrl);
       }
       if (errors.length > 0 && !finalUrl) {
         setError(errors.join('; '));
         setSubmitting(false);
-      } else if (errors.length > 0 && finalUrl) {
-        // Partial success — still show success but log the error
-        console.warn('[VIR] Partial submit errors:', errors);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create issue');
@@ -509,7 +843,16 @@ export default function CreateIssueView({
     selectedIssueType,
     selectedJiraEpic,
     selectedJiraAssignee,
+    selectedJiraPriority,
+    jiraMode,
+    selectedJiraIssue,
+    commentSegments,
+    commentIncludeEnvironment,
     liveBrowserMetadata,
+    productiveSelected,
+    selectedProductiveProject,
+    selectedProductiveTaskList,
+    selectedProductiveAssignee,
   ]);
 
   useEffect(() => {
@@ -523,843 +866,657 @@ export default function CreateIssueView({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
+  const openOptionsSection = useCallback((section: 'github' | 'jira' | 'productive') => {
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section },
+    });
+  }, []);
+
+  const openAutofixOptions = useCallback(() => {
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section: 'autofix', repo: selectedRepo },
+    });
+  }, [selectedRepo]);
+
   if (successUrl !== undefined && successUrl !== '') {
+    const platformLabels: Record<string, string> = {
+      github: 'GitHub',
+      jira: 'Jira',
+      productive: 'Productive',
+    };
+
     return (
-      <div
-        style={{
-          flex: 1,
-          minHeight: 'calc(100vh - 60px)',
-          background: colors.bgPrimary,
-          color: colors.textPrimary,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '40px 32px',
-          textAlign: 'center',
-        }}>
-        {/* Icon */}
-        <div
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 16,
-            background: 'var(--accent-10)',
-            border: '1px solid var(--accent-20)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 20,
-          }}>
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 24 24"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            style={{ color: 'var(--accent-subtle)' }}>
-            <path
-              d="M10.7998 14.0147L8.78539 13.4853L8.28179 11.8971L6.77099 11.3676L6.53209 10.3631C6.37692 9.71056 5.79399 9.25 5.12329 9.25C4.4703 9.25 3.9 9.68951 3.83879 10.3396C3.7639 11.1349 3.7654 12.2732 4.13328 13.4372C4.85399 15.7174 7.73342 18.25 7.73342 18.25"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M9.41183 21.2998H17.8574C23.1531 14.1426 19.3131 0.0716867 9.73622 3.26372L10.6287 5.39186L10.233 6.69549L11.399 7.65333L10.9023 9.67504L11.8958 11.1912L11.399 14.7292L7.75 18.1078C7.75 20.236 9.41183 21.2998 9.41183 21.2998Z"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M6.89045 3.53518L6.40769 2.28C6.34281 2.11131 6.18074 2 6 2C5.81926 2 5.65719 2.11131 5.59231 2.28L5.10955 3.53518C5.00797 3.79927 4.79927 4.00797 4.53518 4.10955L3.28 4.59231C3.11131 4.65719 3 4.81926 3 5C3 5.18074 3.11131 5.34281 3.28 5.40769L4.53518 5.89045C4.79927 5.99203 5.00797 6.20073 5.10955 6.46482L5.59231 7.72C5.65719 7.88869 5.81926 8 6 8C6.18074 8 6.34281 7.88869 6.40769 7.72L6.89045 6.46482C6.99203 6.20073 7.20073 5.99203 7.46482 5.89045L8.72 5.40769C8.88869 5.34281 9 5.18074 9 5C9 4.81926 8.88869 4.65719 8.72 4.59231L7.46482 4.10955C7.20073 4.00797 6.99203 3.79927 6.89045 3.53518Z"
-              fill="currentColor"
-            />
-          </svg>
-        </div>
+      <main className="create-issue-success">
+        <section className="create-issue-success-card" aria-live="polite">
+          <div className="create-issue-success-icon">
+            <svg
+              width="32"
+              height="32"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="create-issue-success-icon-svg">
+              <path
+                d="M10.7998 14.0147L8.78539 13.4853L8.28179 11.8971L6.77099 11.3676L6.53209 10.3631C6.37692 9.71056 5.79399 9.25 5.12329 9.25C4.4703 9.25 3.9 9.68951 3.83879 10.3396C3.7639 11.1349 3.7654 12.2732 4.13328 13.4372C4.85399 15.7174 7.73342 18.25 7.73342 18.25"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M9.41183 21.2998H17.8574C23.1531 14.1426 19.3131 0.0716867 9.73622 3.26372L10.6287 5.39186L10.233 6.69549L11.399 7.65333L10.9023 9.67504L11.8958 11.1912L11.399 14.7292L7.75 18.1078C7.75 20.236 9.41183 21.2998 9.41183 21.2998Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+              <path
+                d="M6.89045 3.53518L6.40769 2.28C6.34281 2.11131 6.18074 2 6 2C5.81926 2 5.65719 2.11131 5.59231 2.28L5.10955 3.53518C5.00797 3.79927 4.79927 4.00797 4.53518 4.10955L3.28 4.59231C3.11131 4.65719 3 4.81926 3 5C3 5.18074 3.11131 5.34281 3.28 5.40769L4.53518 5.89045C4.79927 5.99203 5.00797 6.20073 5.10955 6.46482L5.59231 7.72C5.65719 7.88869 5.81926 8 6 8C6.18074 8 6.34281 7.88869 6.40769 7.72L6.89045 6.46482C6.99203 6.20073 7.20073 5.99203 7.46482 5.89045L8.72 5.40769C8.88869 5.34281 9 5.18074 9 5C9 4.81926 8.88869 4.65719 8.72 4.59231L7.46482 4.10955C7.20073 4.00797 6.99203 3.79927 6.89045 3.53518Z"
+                fill="currentColor"
+              />
+            </svg>
+          </div>
 
-        {/* Title */}
-        <h2
-          style={{
-            fontSize: 22,
-            margin: '0 0 8px',
-            color: colors.textPrimary,
-          }}>
-          Issue reported
-        </h2>
+          <h2 className="create-issue-success-title">Issue reported</h2>
 
-        {/* Subtitle — context-aware based on auto-fix result */}
-        <p
-          style={{
-            fontSize: 13,
-            color: 'var(--text-secondary)',
-            margin: '0 0 24px',
-            lineHeight: 1.5,
-            maxWidth: 280,
-          }}>
-          {autoFixResult === 'triggered'
-            ? 'Claude Code is analyzing the issue and will open a PR with the fix.'
-            : autoFixResult === 'no-workflow'
-              ? 'Issue labeled for auto-fix, but the workflow file is missing. Add it via Settings to enable Claude Code.'
-              : autoFixResult === 'failed'
-                ? `Auto-fix setup failed${autoFixError ? `: ${autoFixError}` : '.'}`
-                : 'Now use your favorite claw to fix this issue properly.'}
-        </p>
+          {autoFixResult === 'triggered' && (
+            <p className="create-issue-success-subtitle">
+              Claude Code is analyzing the issue and will open a PR with the fix.
+            </p>
+          )}
+          {autoFixResult === 'no-workflow' && (
+            <p className="create-issue-success-subtitle">
+              Issue labeled for auto-fix, but the workflow file is missing.
+            </p>
+          )}
 
-        {/* View on GitHub button */}
-        <a
-          href={successUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => onSuccess()}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '10px 20px',
-            background: 'var(--accent-gradient)',
-            color: 'var(--text-on-accent)',
-            borderRadius: 10,
-            fontSize: 14,
-            fontWeight: 600,
-            textDecoration: 'none',
-            transition: 'all 0.15s',
-            boxShadow: '0 4px 16px var(--accent-15)',
-          }}>
-          {successUrl.includes('atlassian') ? 'View in Jira' : 'View on GitHub'}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path
-              d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </a>
+          {/* Per-platform result rows */}
+          <div className="create-issue-results">
+            {submitResults.map(r => (
+              <div key={r.platform} className="create-issue-result-row">
+                {/* dot */}
+                <span className={`sidepanel-connector-dot sidepanel-connector-dot--${r.success ? 'green' : 'red'}`} />
+                {/* platform name — flex:1 pushes link to the right */}
+                <span className="create-issue-result-platform">{platformLabels[r.platform] ?? r.platform}</span>
+                {/* right side: view link or error */}
+                {r.success && r.url ? (
+                  <a href={r.url} target="_blank" rel="noopener noreferrer" className="create-issue-result-link">
+                    View
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="M10 4H6a2 2 0 00-2 2v12a2 2 0 002 2h12a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </a>
+                ) : (
+                  !r.success && <span className="create-issue-result-error">{r.error ?? 'Failed'}</span>
+                )}
+              </div>
+            ))}
+          </div>
 
-        {/* Back link */}
-        <button
-          onClick={onSuccess}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-muted)',
-            fontSize: 12,
-            cursor: 'pointer',
-            marginTop: 16,
-            padding: 0,
-            transition: 'all 0.15s',
-          }}>
-          Report another issue
-        </button>
-        {autoFixResult === 'no-workflow' && (
-          <button
-            onClick={() => onOpenWizard?.(2)}
-            style={{
-              background: 'none',
-              border: 'none',
-              color: 'var(--accent-link)',
-              fontSize: 12,
-              cursor: 'pointer',
-              marginTop: 8,
-              textDecoration: 'underline',
-            }}>
-            Complete Claude Code setup
-          </button>
-        )}
-      </div>
+          <div className="sidepanel-connectors-card" style={{ width: '100%' }}>
+            <button
+              onClick={onSuccess}
+              className="btn btn-primary btn-full"
+              style={{ borderRadius: 'var(--nope-card-radius)' }}>
+              Report another issue
+            </button>
+          </div>
+        </section>
+      </main>
     );
   }
 
+  const isSubmitDisabled =
+    submitting ||
+    (!githubSelected && !jiraSelected && !productiveSelected) ||
+    (githubSelected && !selectedRepo) ||
+    (jiraSelected && !selectedJiraProject) ||
+    (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) ||
+    (jiraSelected && jiraMode === 'comment' && !recordingData && !captureData) ||
+    (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList));
+
+  const videoStatusClass =
+    videoUploadStatus?.status === 'uploading'
+      ? 'create-issue-video-status create-issue-video-status--uploading'
+      : videoUploadStatus?.status === 'success'
+        ? 'create-issue-video-status create-issue-video-status--success'
+        : 'create-issue-video-status create-issue-video-status--error';
+
   return (
-    <div
-      style={{
-        flex: 1,
-        background: colors.bgPrimary,
-        color: colors.textPrimary,
-        boxSizing: 'border-box',
-        minHeight: '100%',
-      }}>
-      {/* Header */}
-      <div style={{ padding: '28px 20px 0', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button
-          onClick={onBack}
-          style={{
-            background: 'none',
-            border: 'none',
-            color: colors.textPrimary,
-            cursor: 'pointer',
-            fontSize: 20,
-            padding: '0 4px',
-            lineHeight: 1,
-            display: 'flex',
-            alignItems: 'center',
-            transition: 'all 0.15s',
-          }}
-          aria-label="Back">
-          &#8592;
-        </button>
-        <h1
-          style={{
-            fontSize: 26,
-            margin: 0,
-            color: colors.textPrimary,
-            lineHeight: 1.2,
-          }}>
-          Create Issue
-        </h1>
-      </div>
-
-      <div style={{ padding: '12px 20px 20px' }}>
-        {/* Platform tabs */}
-        {(githubConnected || jiraConnected) && (
-          <div style={{ marginBottom: 14 }}>
-            <PlatformTabs
-              githubSelected={githubSelected}
-              jiraSelected={jiraSelected}
-              onToggleGithub={() => {
-                // At least one must remain selected
-                if (githubSelected && !jiraSelected) return;
-                setGithubSelected(prev => !prev);
-              }}
-              onToggleJira={() => {
-                // At least one must remain selected
-                if (jiraSelected && !githubSelected) return;
-                setJiraSelected(prev => !prev);
-              }}
-              githubConnected={!!githubConnected}
-              jiraConnected={!!jiraConnected}
+    <main className="sidepanel-view create-issue-view">
+      <header className="create-issue-header">
+        <button onClick={onBack} className="icon-btn create-issue-back-btn" aria-label="Back">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M19.25 12H4.75M11 5.75L4.75 12L11 18.25"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
             />
-          </div>
-        )}
+          </svg>
+        </button>
+        <h1 className="create-issue-title">Create Issue</h1>
+      </header>
 
-        {/* Video upload status */}
-        {videoUploadStatus && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 8,
-              padding: '10px 14px',
-              marginBottom: 12,
-              borderRadius: 8,
-              fontSize: 13,
-              fontWeight: 500,
-              background:
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--bg-input)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'rgba(34, 197, 94, 0.1)'
-                    : 'rgba(239, 68, 68, 0.1)',
-              color:
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--text-secondary)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'var(--status-success)'
-                    : 'var(--status-error)',
-              border: `1px solid ${
-                videoUploadStatus.status === 'uploading'
-                  ? 'var(--border-default)'
-                  : videoUploadStatus.status === 'success'
-                    ? 'rgba(34, 197, 94, 0.2)'
-                    : 'rgba(239, 68, 68, 0.2)'
-              }`,
-            }}>
-            {videoUploadStatus.status === 'uploading' && (
-              <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                style={{ animation: 'spin 1s linear infinite', flexShrink: 0 }}>
-                <path
-                  d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25C6.89137 21.25 2.75 17.1086 2.75 12C2.75 6.89137 6.89137 2.75 12 2.75C17.1086 2.75 21.25 6.89137 21.25 12Z"
-                  stroke="currentColor"
-                  strokeOpacity="0.3"
-                  strokeWidth="1.5"
-                />
-                <path
-                  d="M21.25 12C21.25 17.1086 17.1086 21.25 12 21.25"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            )}
-            {videoUploadStatus.status === 'success' && (
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ flexShrink: 0 }}>
-                <path
-                  d="M5 13l4 4L19 7"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            )}
-            <span style={{ flex: 1 }}>
-              {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
-              {videoUploadStatus.status === 'success' && 'Recording ready'}
-              {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
-            </span>
-            {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
-              <a
-                href={videoUploadStatus.videoUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  color: 'inherit',
-                  opacity: 0.7,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  fontSize: 12,
-                  textDecoration: 'none',
-                  flexShrink: 0,
-                  transition: 'opacity 0.15s',
-                }}
-                onMouseEnter={e => {
-                  (e.currentTarget as HTMLElement).style.opacity = '1';
-                }}
-                onMouseLeave={e => {
-                  (e.currentTarget as HTMLElement).style.opacity = '0.7';
-                }}>
-                Preview
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M10 5.25H6.75C5.64543 5.25 4.75 6.14543 4.75 7.25V17.25C4.75 18.3546 5.64543 19.25 6.75 19.25H16.75C17.8546 19.25 18.75 18.3546 18.75 17.25V14M14.75 4.75H19.25M19.25 4.75V9.25M19.25 4.75L11 13"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </a>
-            )}
-          </div>
-        )}
-
-        {/* GitHub section heading */}
-        {githubSelected && (
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 8,
-              marginTop: 4,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
-            </svg>
-            GitHub
-          </div>
-        )}
-
-        {/* GitHub: Repo + Branch selectors */}
-        {githubSelected && (
-          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-            {/* Repo selector — SearchableSelect to avoid native select white-bg issue */}
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <SearchableSelect
-                label="Repository"
-                value={selectedRepo}
-                onChange={repo => {
-                  setSelectedRepo(repo);
-                  setSelectedBranch('');
-                  setBranches([]);
-                  chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
-                }}
-                options={repos.map(r => ({ value: r, label: r.split('/')[1] ?? r }))}
-                placeholder="Select repo..."
-              />
-            </div>
-
-            {/* Branch selector — always reserve space while loading, hide when only 1 branch */}
-            {selectedRepo && (branchesLoading || branches.length > 1) && (
-              <div style={{ flex: '0 0 auto', minWidth: 90, maxWidth: 130 }}>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 4, display: 'block' }}>
-                  Branch
+      <form
+        className="create-issue-form"
+        onSubmit={e => {
+          e.preventDefault();
+          void handleSubmit();
+        }}>
+        <SettingsCard title="Issue details">
+          <div className="card-section">
+            {videoUploadStatus && (
+              <div className={videoStatusClass}>
+                <span className="create-issue-video-status-label">
+                  {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
+                  {videoUploadStatus.status === 'success' && 'Recording ready'}
+                  {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
                 </span>
-                <div style={{ position: 'relative' }}>
-                  <select
-                    value={selectedBranch}
-                    disabled={branchesLoading}
-                    onChange={e => {
-                      const b = e.target.value;
-                      setSelectedBranch(b);
-                      chrome.storage.local.set({ selectedBranch: b });
-                    }}
-                    style={{
-                      width: '100%',
-                      backgroundColor: branchesLoading ? 'transparent' : 'var(--bg-input)',
-                      border: `1px solid var(--border-default)`,
-                      borderRadius: 8,
-                      padding: '8px 10px',
-                      color: branchesLoading ? 'transparent' : 'var(--text-primary)',
-                      fontSize: 13,
-                      outline: 'none',
-                      cursor: branchesLoading ? 'default' : 'pointer',
-                      appearance: 'none' as const,
-                      backgroundImage: branchesLoading
-                        ? 'none'
-                        : `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                      backgroundRepeat: 'no-repeat',
-                      backgroundPosition: 'right 8px center',
-                      backgroundSize: '10px 10px',
-                      paddingRight: branchesLoading ? 10 : 26,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                      boxSizing: 'border-box',
-                      lineHeight: '1.4',
-                      transition: 'color 0.15s',
-                    }}>
-                    {branches.map(b => (
-                      <option key={b.name} value={b.name}>
-                        {b.name}
-                      </option>
-                    ))}
-                    {branchesLoading && <option value="">—</option>}
-                  </select>
-                  {/* Skeleton overlay while loading */}
-                  {branchesLoading && (
-                    <div
-                      style={{
-                        position: 'absolute',
-                        inset: 0,
-                        borderRadius: 7,
-                        background: 'var(--bg-input)',
-                        overflow: 'hidden',
-                        pointerEvents: 'none',
-                      }}>
-                      <div
-                        style={{
-                          position: 'absolute',
-                          inset: 0,
-                          background:
-                            'linear-gradient(90deg, transparent 0%, var(--border-subtle) 50%, transparent 100%)',
-                          backgroundSize: '200% 100%',
-                          animation: 'shimmer 1.2s ease-in-out infinite',
+                {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
+                  <a
+                    href={videoUploadStatus.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="create-issue-video-status-link">
+                    Preview
+                  </a>
+                )}
+              </div>
+            )}
+            {(jiraConnected || productiveConnected) && !(jiraCommentMode && !productiveSelected) && (
+              <>
+                <label htmlFor="jira-title" className="create-issue-field-label">
+                  Title
+                </label>
+                <input
+                  id="jira-title"
+                  type="text"
+                  placeholder="Issue title..."
+                  value={jiraTitle}
+                  onChange={e => setJiraTitle(e.target.value)}
+                  className="create-issue-text-input"
+                  style={{ marginBottom: 'var(--nope-space-md)' }}
+                />
+              </>
+            )}
+            <label htmlFor="issue-description" className="create-issue-field-label">
+              {jiraCommentMode ? 'Comment' : 'What happened?'}
+            </label>
+            {jiraCommentMode ? (
+              <MentionInput
+                projectKey={selectedJiraProject}
+                segments={commentSegments}
+                onChange={segs => {
+                  setCommentSegments(segs);
+                  setDescription(segmentsToText(segs));
+                }}
+                placeholder="Write a comment… type @ to mention someone"
+              />
+            ) : (
+              <textarea
+                id="issue-description"
+                placeholder="Describe what happened, what you expected, and how to reproduce it..."
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                className="create-issue-description-input"
+              />
+            )}
+          </div>
+
+          {liveBrowserMetadata && (
+            <section className="create-issue-environment">
+              <div className="create-issue-environment-header">
+                <button
+                  type="button"
+                  onClick={() => setEnvironmentExpanded(prev => !prev)}
+                  className="create-issue-environment-toggle"
+                  aria-expanded={environmentExpanded}>
+                  <span className="create-issue-environment-label">Environment</span>
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
+                    <path
+                      d="M6.75 9.75L12 15L17.25 9.75"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                {jiraCommentMode && !githubSelected && !productiveSelected && (
+                  <label className="create-issue-environment-opt-in">
+                    <input
+                      type="checkbox"
+                      checked={commentIncludeEnvironment}
+                      onChange={e => setCommentIncludeEnvironment(e.target.checked)}
+                    />
+                    <span>Include in comment</span>
+                  </label>
+                )}
+              </div>
+
+              {environmentExpanded && (
+                <div className="create-issue-environment-content">
+                  <div className="create-issue-environment-panel">
+                    <div className="create-issue-environment-tags">
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
+                      </span>
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
+                      </span>
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
+                        {liveBrowserMetadata.device.pixelRatio}x
+                      </span>
+                      <span className="create-issue-environment-tag">{liveBrowserMetadata.device.colorScheme}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </SettingsCard>
+
+        <div className="sidepanel-connectors-card">
+          <div className="card-header">
+            <span className="card-header-title">Connectors</span>
+          </div>
+
+          {/* GitHub row */}
+          <ConnectorRow
+            name="GitHub"
+            dotTone={githubConnected ? 'green' : 'red'}
+            statusTone={githubConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            showChevron={!githubConnected}
+            interactive={!githubConnected}
+            borderBottom={githubConnected && (!multipleConnected || (githubEnabled ?? true))}
+            status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup'}
+            onClick={() => {
+              if (!githubConnected) openOptionsSection('github');
+            }}
+            isEnabled={githubConnected && multipleConnected ? (githubEnabled ?? true) : undefined}
+            onToggle={
+              githubConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setGithubEnabled(v => !v);
+                  }
+                : undefined
+            }
+          />
+
+          {githubConnected && connectorPresetReady && (
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (githubEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
+              <div className="connector-fields-group">
+                {/* Repository + Branch */}
+                <div className="create-issue-row create-issue-row--two-col">
+                  <div className="create-issue-col create-issue-col--grow">
+                    <SearchableSelect
+                      label="Repository"
+                      value={selectedRepo}
+                      onChange={repo => {
+                        setSelectedRepo(repo);
+                        setSelectedBranch('');
+                        setBranches([]);
+                        chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
+                      }}
+                      options={[...repos].sort(localeSort).map(r => ({
+                        value: r,
+                        label: r.split('/')[1] ?? r,
+                        searchText: r,
+                      }))}
+                      placeholder="Select repo..."
+                    />
+                  </div>
+                  {selectedRepo && (
+                    <div className="create-issue-col create-issue-col--grow">
+                      <SearchableSelect
+                        label="Branch"
+                        value={selectedBranch}
+                        loading={branchesLoading}
+                        onChange={branch => {
+                          setSelectedBranch(branch);
+                          chrome.storage.local.set({ selectedBranch: branch });
                         }}
+                        options={branches.map(branch => ({
+                          value: branch.name,
+                          label: branch.name,
+                          searchText: branch.name,
+                        }))}
+                        placeholder={branchesLoading ? 'Loading branches...' : 'Select branch'}
+                        emptyMessage="No branches found"
                       />
                     </div>
                   )}
                 </div>
-              </div>
-            )}
-          </div>
-        )}
 
-        {/* Labels & Assignee — GitHub only */}
-        {githubSelected && selectedRepo && (
-          <div style={{ display: 'flex', gap: 10, marginBottom: 14 }}>
-            <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
-            <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
-          </div>
-        )}
+                {/* Labels + Assignee */}
+                {selectedRepo && (
+                  <div className="create-issue-row create-issue-row--two-col-wide">
+                    <LabelSelect repo={selectedRepo} selected={selectedLabels} onChange={setSelectedLabels} />
+                    <AssigneeSelect repo={selectedRepo} selected={selectedAssignee} onChange={setSelectedAssignee} />
+                  </div>
+                )}
 
-        {/* JIRA section heading */}
-        {jiraSelected && (
-          <div
-            style={{
-              fontSize: 11,
-              fontWeight: 600,
-              color: 'var(--text-muted)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              marginBottom: 8,
-              marginTop: githubSelected ? 10 : 4,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 6,
-            }}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="#2684FF">
-              <path d="M11.571 11.513H0a5.218 5.218 0 005.232 5.215h2.13v2.057A5.215 5.215 0 0012.575 24V12.518a1.005 1.005 0 00-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 005.215 5.214h2.129v2.058a5.218 5.218 0 005.215 5.214V6.758a1.001 1.001 0 00-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 005.215 5.215h2.129v2.057A5.215 5.215 0 0024.013 12.487V1.005A1.005 1.005 0 0023.013 0z" />
-            </svg>
-            JIRA
-          </div>
-        )}
+                {/* Claude Code — inline, no status dot */}
+                {selectedRepo &&
+                  (autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true ? (
+                    <div
+                      className="create-issue-autofix-inline"
+                      role="switch"
+                      aria-checked={autoFixChecked}
+                      tabIndex={0}
+                      onClick={() => setAutoFixChecked(v => !v)}
+                      onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setAutoFixChecked(v => !v)}>
+                      <span className="create-issue-autofix-inline-label">Auto-fix with Claude Code</span>
+                      <div className={`create-issue-toggle ${autoFixChecked ? 'create-issue-toggle--checked' : ''}`}>
+                        <div className="create-issue-toggle-knob" />
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="create-issue-autofix-nudge">
+                      {!autoFixAvailable ? (
+                        <>
+                          Claude Code not configured ·{' '}
+                          <button
+                            type="button"
+                            className="create-issue-autofix-nudge-link"
+                            onClick={openAutofixOptions}>
+                            Set up
+                          </button>
+                        </>
+                      ) : repoHasSecret === null || repoHasWorkflow === null ? (
+                        'Checking Claude Code…'
+                      ) : (
+                        <>
+                          Repo needs Claude Code config ·{' '}
+                          <button
+                            type="button"
+                            className="create-issue-autofix-nudge-link"
+                            onClick={openAutofixOptions}>
+                            Set up
+                          </button>
+                        </>
+                      )}
+                    </p>
+                  ))}
+              </div>
+            </ConnectorFieldsWrap>
+          )}
 
-        {/* JIRA: Project, Type, Epic, Assignee selectors */}
-        {jiraSelected && (
-          <>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 14, overflow: 'visible', position: 'relative' }}>
-              <div style={{ flex: 1, minWidth: 0, position: 'relative' }}>
-                <JiraProjectSelect
-                  selected={selectedJiraProject}
-                  onChange={key => {
-                    setSelectedJiraProject(key);
-                    setSelectedJiraEpic('');
-                    chrome.storage.local.set({ selectedJiraProject: key });
-                  }}
-                />
+          {/* Jira row */}
+          <ConnectorRow
+            name="Jira"
+            dotTone={jiraConnected ? 'green' : 'red'}
+            statusTone={jiraConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            showChevron={!jiraConnected}
+            interactive={!jiraConnected}
+            borderTop
+            borderBottom={jiraConnected && (!multipleConnected || (jiraEnabled ?? true))}
+            status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup'}
+            onClick={() => {
+              if (!jiraConnected) openOptionsSection('jira');
+            }}
+            isEnabled={jiraConnected && multipleConnected ? (jiraEnabled ?? true) : undefined}
+            onToggle={
+              jiraConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setJiraEnabled(v => !v);
+                  }
+                : undefined
+            }
+          />
+
+          {jiraConnected && connectorPresetReady ? (
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (jiraEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
+              <div className="connector-fields-group">
+                {/* Project */}
+                <div className="create-issue-row create-issue-row--jira-top">
+                  <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
+                    <JiraProjectSelect
+                      selected={selectedJiraProject}
+                      onChange={key => {
+                        setSelectedJiraProject(key);
+                        setSelectedJiraEpic('');
+                        setSelectedJiraIssue('');
+                        chrome.storage.local.set({ selectedJiraProject: key });
+                      }}
+                    />
+                  </div>
+                  {jiraMode === 'create' && (
+                    <div className="create-issue-col create-issue-col--fixed">
+                      <SearchableSelect
+                        label="Type"
+                        value={selectedIssueType}
+                        onChange={setSelectedIssueType}
+                        options={[...jiraIssueTypes]
+                          .sort((a, b) => localeSort(a.name, b.name))
+                          .map(t => ({
+                            value: t.id,
+                            label: t.name,
+                          }))}
+                        placeholder="Type"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                {/* Mode toggle (only when a project is picked) */}
+                {selectedJiraProject && (
+                  <div className="jira-mode-toggle" role="tablist" aria-label="Jira action">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={jiraMode === 'create'}
+                      className={`jira-mode-toggle-btn ${jiraMode === 'create' ? 'jira-mode-toggle-btn--active' : ''}`}
+                      onClick={() => setJiraMode('create')}>
+                      New issue
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={jiraMode === 'comment'}
+                      className={`jira-mode-toggle-btn ${jiraMode === 'comment' ? 'jira-mode-toggle-btn--active' : ''}`}
+                      onClick={() => setJiraMode('comment')}>
+                      Comment on existing
+                    </button>
+                  </div>
+                )}
+
+                {/* Create-mode extras */}
+                {jiraMode === 'create' && selectedJiraProject && (
+                  <>
+                    <div className="create-issue-row create-issue-row--jira-secondary">
+                      <div className="create-issue-col create-issue-col--grow">
+                        <SearchableSelect
+                          label="Assignee"
+                          value={selectedJiraAssignee}
+                          onChange={setSelectedJiraAssignee}
+                          options={[
+                            { value: '', label: 'Unassigned' },
+                            ...[...jiraAssignees]
+                              .sort((a, b) => localeSort(a.displayName, b.displayName))
+                              .map(a => ({ value: a.accountId, label: a.displayName })),
+                          ]}
+                          placeholder="Unassigned"
+                        />
+                      </div>
+                      <div className="create-issue-col create-issue-col--fixed">
+                        <SearchableSelect
+                          label="Priority"
+                          value={selectedJiraPriority}
+                          onChange={setSelectedJiraPriority}
+                          options={[...jiraPriorities]
+                            .sort((a, b) => localeSort(a.name, b.name))
+                            .map(p => ({
+                              value: p.id,
+                              label: p.name,
+                            }))}
+                          placeholder="Default"
+                        />
+                      </div>
+                    </div>
+
+                    <JiraEpicSelect
+                      projectKey={selectedJiraProject}
+                      selected={selectedJiraEpic}
+                      onChange={setSelectedJiraEpic}
+                    />
+                  </>
+                )}
+
+                {/* Comment-mode: pick an existing ticket */}
+                {jiraMode === 'comment' && selectedJiraProject && (
+                  <JiraIssueSelect
+                    projectKey={selectedJiraProject}
+                    selected={selectedJiraIssue}
+                    onChange={setSelectedJiraIssue}
+                  />
+                )}
               </div>
-              <div style={{ flex: '0 0 auto', minWidth: 100 }}>
-                <SearchableSelect
-                  label="Type"
-                  value={selectedIssueType}
-                  onChange={setSelectedIssueType}
-                  options={jiraIssueTypes.map(t => ({ value: t.id, label: t.name }))}
-                  placeholder="Type"
-                />
-              </div>
-            </div>
-            {selectedJiraProject && (
-              <div style={{ marginBottom: 14 }}>
-                <JiraEpicSelect
-                  projectKey={selectedJiraProject}
-                  selected={selectedJiraEpic}
-                  onChange={setSelectedJiraEpic}
-                />
-              </div>
-            )}
-            {selectedJiraProject && (
-              <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
-                <div style={{ flex: 1, minWidth: 0 }}>
+            </ConnectorFieldsWrap>
+          ) : null}
+
+          {/* Productive row */}
+          <ConnectorRow
+            name="Productive"
+            dotTone={productiveConnected ? 'green' : 'red'}
+            statusTone={productiveConnected ? 'secondary' : 'tertiary'}
+            chevronDirection="right"
+            showChevron={!productiveConnected}
+            interactive={!productiveConnected}
+            borderTop
+            borderBottom={productiveConnected && (!multipleConnected || (productiveEnabled ?? true))}
+            status={productiveConnected ? productiveDisplayName || 'Connected' : 'Setup'}
+            onClick={() => {
+              if (!productiveConnected) openOptionsSection('productive');
+            }}
+            isEnabled={productiveConnected && multipleConnected ? (productiveEnabled ?? true) : undefined}
+            onToggle={
+              productiveConnected && multipleConnected
+                ? () => {
+                    setConnectorTransitionsEnabled(true);
+                    setProductiveEnabled(v => !v);
+                  }
+                : undefined
+            }
+          />
+
+          {productiveConnected && connectorPresetReady ? (
+            <ConnectorFieldsWrap
+              open={!multipleConnected || (productiveEnabled ?? true)}
+              animate={connectorTransitionsEnabled}>
+              <div className="connector-fields-group">
+                {/* Project + Task List */}
+                <div className="create-issue-row create-issue-row--two-col">
+                  <div className="create-issue-col create-issue-col--grow">
+                    <ProductiveProjectSelect
+                      selected={selectedProductiveProject}
+                      onChange={id => {
+                        setSelectedProductiveProject(id);
+                        setSelectedProductiveTaskList('');
+                        setSelectedProductiveAssignee('');
+                        chrome.storage.local.set({ selectedProductiveProject: id });
+                      }}
+                    />
+                  </div>
+                  <div className="create-issue-col create-issue-col--grow">
+                    <ProductiveTaskListSelect
+                      projectId={selectedProductiveProject}
+                      selected={selectedProductiveTaskList}
+                      onChange={id => {
+                        setSelectedProductiveTaskList(id);
+                        chrome.storage.local.set({ selectedProductiveTaskList: id });
+                      }}
+                    />
+                  </div>
+                </div>
+
+                {/* Assignee (only when people loaded) */}
+                {productivePeople.length > 0 && (
                   <SearchableSelect
                     label="Assignee"
-                    value={selectedJiraAssignee}
-                    onChange={setSelectedJiraAssignee}
+                    value={selectedProductiveAssignee}
+                    onChange={setSelectedProductiveAssignee}
                     options={[
-                      { value: '', label: 'Unassigned' },
-                      ...jiraAssignees.map(a => ({ value: a.accountId, label: a.displayName })),
+                      { value: '', label: 'No assignee' },
+                      ...productivePeople.map(p => ({ value: p.id, label: p.displayName })),
                     ]}
-                    placeholder="Unassigned"
+                    placeholder="Select assignee..."
                   />
-                </div>
-                <div style={{ flex: '0 0 auto', minWidth: 100 }}>
-                  <SearchableSelect
-                    label="Priority"
-                    value={selectedJiraPriority}
-                    onChange={setSelectedJiraPriority}
-                    options={jiraPriorities.map(p => ({ value: p.id, label: p.name }))}
-                    placeholder="Default"
-                  />
-                </div>
+                )}
               </div>
-            )}
-          </>
-        )}
+            </ConnectorFieldsWrap>
+          ) : null}
+        </div>
 
-        {/* JIRA Title */}
-        {jiraSelected && (
-          <>
-            <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
-              Title
-            </span>
-            <input
-              type="text"
-              placeholder="Issue title..."
-              value={jiraTitle}
-              onChange={e => setJiraTitle(e.target.value)}
-              style={{
-                width: '100%',
-                background: colors.inputBg,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 8,
-                padding: '12px 14px',
-                color: colors.textPrimary,
-                fontSize: 14,
-                outline: 'none',
-                boxSizing: 'border-box',
-                transition: 'all 0.15s',
-                marginBottom: 14,
-              }}
-            />
-          </>
-        )}
-
-        {/* Description */}
-        <span style={{ fontSize: 12, color: 'var(--text-secondary)', marginBottom: 6, display: 'block' }}>
-          Description
-        </span>
-        <textarea
-          placeholder="Describe the issue..."
-          value={description}
-          onChange={e => setDescription(e.target.value)}
-          style={{
-            width: '100%',
-            minHeight: 100,
-            background: colors.inputBg,
-            border: `1px solid ${colors.border}`,
-            borderRadius: 8,
-            padding: '12px 14px',
-            color: colors.textPrimary,
-            fontSize: 14,
-            outline: 'none',
-            resize: 'vertical',
-            boxSizing: 'border-box',
-            transition: 'all 0.15s',
-          }}
-        />
-
-        {/* Error message */}
         {error && (
-          <div
-            style={{
-              marginTop: 12,
-              padding: '10px 14px',
-              background: 'var(--error-10)',
-              border: `1px solid var(--error-30)`,
-              borderRadius: 8,
-              fontSize: 12,
-              color: colors.error,
-              lineHeight: 1.5,
-              wordBreak: 'break-word' as const,
-            }}>
+          <div className="create-issue-error-banner" role="alert">
             <span
               dangerouslySetInnerHTML={{
                 __html: error.replace(
                   /(https?:\/\/[^\s]+)/g,
-                  '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:#c4b5fd;word-break:break-all">$1</a>',
+                  '<a href="$1" target="_blank" rel="noopener noreferrer" class="create-issue-error-link">$1</a>',
                 ),
               }}
             />
             <button
+              type="button"
               onClick={() => {
                 setError('');
                 void handleSubmit();
               }}
-              style={{
-                background: 'none',
-                border: 'none',
-                color: colors.textMuted,
-                cursor: 'pointer',
-                fontSize: 11,
-                textDecoration: 'underline',
-                padding: 0,
-                marginTop: 6,
-                display: 'block',
-                marginLeft: 8,
-                transition: 'all 0.15s',
-              }}>
+              className="create-issue-error-retry">
               Retry
             </button>
           </div>
         )}
 
-        {/* Browser & Environment info */}
-        {liveBrowserMetadata && (
-          <>
-            <span
-              style={{
-                fontSize: 12,
-                color: 'var(--text-secondary)',
-                marginTop: 14,
-                marginBottom: 6,
-                display: 'block',
-              }}>
-              Environment
-            </span>
-            <div
-              style={{
-                padding: '10px 12px',
-                background: 'var(--bg-input)',
-                border: `1px solid ${colors.border}`,
-                borderRadius: 8,
-                fontSize: 11,
-                color: colors.textSecondary,
-                lineHeight: 1.7,
-              }}>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
-                  {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
-                </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
-                  {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
-                </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
-                  {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
-                  {liveBrowserMetadata.device.pixelRatio}x
-                </span>
-                <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
-                  {liveBrowserMetadata.device.colorScheme}
-                </span>
-              </div>
-              {liveBrowserMetadata.shopify && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    paddingTop: 8,
-                    borderTop: `1px solid ${colors.border}`,
-                    display: 'flex',
-                    gap: 6,
-                    flexWrap: 'wrap',
-                  }}>
-                  <span
-                    style={{
-                      background: 'var(--accent-10)',
-                      color: 'var(--accent-link)',
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                    }}>
-                    {liveBrowserMetadata.shopify.storeName}
-                  </span>
-                  <span
-                    style={{
-                      background: 'var(--accent-10)',
-                      color: 'var(--accent-link)',
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                    }}>
-                    {liveBrowserMetadata.shopify.environment}
-                  </span>
-                  {liveBrowserMetadata.shopify.template && (
-                    <span
-                      style={{
-                        background: 'var(--accent-10)',
-                        color: 'var(--accent-link)',
-                        padding: '2px 6px',
-                        borderRadius: 4,
-                      }}>
-                      {liveBrowserMetadata.shopify.template}
-                    </span>
-                  )}
-                  {liveBrowserMetadata.shopify.themeName && (
-                    <span
-                      style={{
-                        background: 'var(--accent-10)',
-                        color: 'var(--accent-link)',
-                        padding: '2px 6px',
-                        borderRadius: 4,
-                      }}>
-                      {liveBrowserMetadata.shopify.themeName}
-                    </span>
-                  )}
-                  {liveBrowserMetadata.shopify.themeId && (
-                    <span style={{ background: 'var(--border-subtle)', padding: '2px 6px', borderRadius: 4 }}>
-                      Theme #{liveBrowserMetadata.shopify.themeId}
-                    </span>
-                  )}
-                </div>
-              )}
-              {liveBrowserMetadata.consoleErrors.length > 0 && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    paddingTop: 8,
-                    borderTop: `1px solid ${colors.border}`,
-                    color: colors.textSecondary,
-                    fontSize: 11,
-                  }}>
-                  {liveBrowserMetadata.consoleErrors.length} console{' '}
-                  {liveBrowserMetadata.consoleErrors.length === 1 ? 'error' : 'errors'} detected
-                </div>
-              )}
-            </div>
-          </>
-        )}
-
-        {/* Submit button */}
-        {(() => {
-          const isDisabled =
-            submitting ||
-            (!githubSelected && !jiraSelected) ||
-            (githubSelected && !selectedRepo) ||
-            (jiraSelected && !selectedJiraProject);
-          return (
-            <button
-              onClick={() => void handleSubmit()}
-              disabled={isDisabled}
-              style={{
-                width: '100%',
-                marginTop: 16,
-                background: isDisabled ? 'var(--accent-gradient-disabled)' : 'var(--accent-gradient)',
-                border: 'none',
-                borderRadius: 10,
-                padding: '13px',
-                color: 'var(--text-on-accent)',
-                fontSize: 15,
-                fontWeight: 500,
-                cursor: isDisabled ? 'not-allowed' : 'pointer',
-                textAlign: 'center' as const,
-                transition: 'all 0.15s',
-              }}>
-              {submitting ? (
-                'Submitting...'
+        <div className="create-issue-submit-row">
+          <button
+            type="submit"
+            disabled={isSubmitDisabled}
+            className={`btn btn-primary btn-full create-issue-submit-btn ${isSubmitDisabled ? 'create-issue-submit-btn--disabled' : ''}`}>
+            {submitting ? (
+              jiraCommentMode && !githubSelected && !productiveSelected ? (
+                'Commenting...'
               ) : (
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-                  Submit
-                  <span
-                    style={{
-                      fontSize: 11,
-                      opacity: 0.6,
-                      background: 'rgba(255,255,255,0.15)',
-                      padding: '2px 8px',
-                      borderRadius: 5,
-                      fontWeight: 400,
-                      letterSpacing: '0.02em',
-                    }}>
-                    {'\u2318'} + Enter
-                  </span>
+                'Submitting...'
+              )
+            ) : (
+              <span className="create-issue-submit-btn-content">
+                {jiraCommentMode && !githubSelected && !productiveSelected ? 'Add comment' : 'Submit'}
+                <span className="create-issue-submit-shortcut">
+                  <kbd className="create-issue-submit-key">⌘</kbd>
+                  <kbd className="create-issue-submit-key">↵</kbd>
                 </span>
-              )}
-            </button>
-          );
-        })()}
-
-        {/* Auto-fix toggle — GitHub only, only show when repo has both secret AND workflow set up */}
-        {githubSelected && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true && (
-          <label
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: 12,
-              cursor: 'pointer',
-              padding: '0 2px',
-              transition: 'opacity 0.15s',
-            }}>
-            <span
-              style={{
-                fontSize: 13,
-                color: autoFixChecked ? colors.textPrimary : colors.textSecondary,
-                transition: 'color 0.15s',
-              }}>
-              Auto-fix with Claude Code
-            </span>
-            {/* Toggle switch */}
-            <div
-              style={{
-                position: 'relative',
-                width: 36,
-                height: 20,
-                borderRadius: 10,
-                background: autoFixChecked ? 'var(--accent-hover)' : 'var(--border-default)',
-                transition: 'background 0.2s',
-                flexShrink: 0,
-              }}>
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 2,
-                  left: autoFixChecked ? 18 : 2,
-                  width: 16,
-                  height: 16,
-                  borderRadius: '50%',
-                  background: 'var(--text-on-accent)',
-                  transition: 'left 0.2s ease',
-                  boxShadow: '0 1px 3px var(--shadow-dropdown)',
-                }}
-              />
-            </div>
-            <input
-              type="checkbox"
-              checked={autoFixChecked}
-              onChange={e => setAutoFixChecked(e.target.checked)}
-              aria-label="Auto-fix with Claude Code"
-              style={{ position: 'absolute', opacity: 0, pointerEvents: 'none' }}
-            />
-          </label>
-        )}
-      </div>
-    </div>
+              </span>
+            )}
+          </button>
+        </div>
+      </form>
+    </main>
   );
 }

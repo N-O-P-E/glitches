@@ -1,6 +1,6 @@
 # Questions
 
-Questions collected during JIRA integration build. Will review together when done.
+Questions collected during the current build. Review tomorrow and clear when resolved.
 
 ---
 

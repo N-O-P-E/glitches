@@ -18,6 +18,7 @@ const safeEnv = {
   CLI_CEB_DEV: env.CLI_CEB_DEV,
   CLI_CEB_FIREFOX: env.CLI_CEB_FIREFOX,
   CEB_NODE_ENV: env.CEB_NODE_ENV,
+  CEB_JIRA_OAUTH_CLIENT_ID: env.CEB_JIRA_OAUTH_CLIENT_ID,
 };
 
 export default defineConfig({
