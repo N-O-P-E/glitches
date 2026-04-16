@@ -51,25 +51,30 @@ Deno.serve(async req => {
       updated_at: new Date().toISOString(),
     });
 
-    // Propagate status to any workspace owned by this email.
-    // past_due_since is stamped only on the transition into past_due.
-    // NOTE: detecting "is this the agency plan?" by price_id is deferred — see QUESTIONS.md.
-    const { data: ownedWorkspace } = await supa
-      .from('workspaces')
-      .select('id, plan_status')
-      .eq('owner_email', ownerEmail)
-      .is('deleted_at', null)
-      .maybeSingle();
+    // Propagate status to any workspace owned by this email, but only if the
+    // changed subscription is actually the Agency plan. Otherwise a personal-plan
+    // cancellation would wrongly freeze the workspace.
+    const agencyPriceId = Deno.env.get('STRIPE_AGENCY_PRICE_ID');
+    const changedIsAgency = agencyPriceId && sub.items.data[0]?.price.id === agencyPriceId;
 
-    if (ownedWorkspace) {
-      const patch: Record<string, unknown> = { plan_status: sub.status };
-      if (sub.status === 'past_due' && ownedWorkspace.plan_status !== 'past_due') {
-        patch.past_due_since = new Date().toISOString();
+    if (changedIsAgency) {
+      const { data: ownedWorkspace } = await supa
+        .from('workspaces')
+        .select('id, plan_status')
+        .eq('owner_email', ownerEmail)
+        .is('deleted_at', null)
+        .maybeSingle();
+
+      if (ownedWorkspace) {
+        const patch: Record<string, unknown> = { plan_status: sub.status };
+        if (sub.status === 'past_due' && ownedWorkspace.plan_status !== 'past_due') {
+          patch.past_due_since = new Date().toISOString();
+        }
+        if (sub.status !== 'past_due') {
+          patch.past_due_since = null;
+        }
+        await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
       }
-      if (sub.status !== 'past_due') {
-        patch.past_due_since = null;
-      }
-      await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
     }
   }
 

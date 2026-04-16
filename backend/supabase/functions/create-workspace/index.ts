@@ -39,16 +39,20 @@ Deno.serve(async req => {
     const existing = await getCallerMembership(supa, email);
     if (existing) throw new WorkspaceError('already_in_workspace', 409);
 
-    // Verify caller has an active/trialing agency subscription
-    const { data: sub, error: subErr } = await supa
+    // Verify caller has an active/trialing Agency subscription. The Agency price ID
+    // is set at deploy time via the STRIPE_AGENCY_PRICE_ID secret; absence disables
+    // workspace creation entirely (safer than a permissive default).
+    const agencyPriceId = Deno.env.get('STRIPE_AGENCY_PRICE_ID');
+    if (!agencyPriceId) throw new WorkspaceError('server_misconfig', 500, 'STRIPE_AGENCY_PRICE_ID not set');
+
+    const { data: subs, error: subErr } = await supa
       .from('subscriptions')
       .select('status, price_id')
       .eq('account_email', email)
-      .in('status', ['trialing', 'active'])
-      .maybeSingle();
+      .in('status', ['trialing', 'active']);
     if (subErr) throw new WorkspaceError('db_error', 500, subErr.message);
+    const sub = (subs ?? []).find(s => s.price_id === agencyPriceId);
     if (!sub) throw new WorkspaceError('no_agency_subscription', 402);
-    // NOTE: agency price_id check deferred — see QUESTIONS.md "Agency price identification".
 
     await supa.from('accounts').upsert({ email });
 
