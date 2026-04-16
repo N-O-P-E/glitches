@@ -22,7 +22,7 @@ import {
   JIRA_OAUTH_AUTHORIZE_URL,
   JIRA_OAUTH_REFRESH_SKEW_MS,
   JIRA_OAUTH_SCOPE_STRING,
-  JIRA_OAUTH_TOKEN_URL,
+  JIRA_OAUTH_TOKEN_EXCHANGE_PROXY_URL,
 } from '@extension/shared';
 import type { CheckJiraOauthStatusResponse, StartJiraOauthResponse, MessageResponse } from '@extension/shared';
 
@@ -103,12 +103,13 @@ const refreshAccessToken = async (): Promise<string> => {
     const { jiraOauthRefreshToken } = await chrome.storage.local.get('jiraOauthRefreshToken');
     if (!jiraOauthRefreshToken) throw new Error('No refresh token');
 
-    const res = await fetch(JIRA_OAUTH_TOKEN_URL, {
+    // Proxied through Supabase — see JIRA_OAUTH_TOKEN_EXCHANGE_PROXY_URL
+    // for why the extension can't call Atlassian directly.
+    const res = await fetch(JIRA_OAUTH_TOKEN_EXCHANGE_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         grant_type: 'refresh_token',
-        client_id: CLIENT_ID,
         refresh_token: jiraOauthRefreshToken,
       }),
     });
@@ -186,13 +187,13 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
       return;
     }
 
-    // Exchange code for tokens
-    const tokenRes = await fetch(JIRA_OAUTH_TOKEN_URL, {
+    // Exchange code for tokens — proxied through Supabase so the Atlassian
+    // client_secret never ships to the extension.
+    const tokenRes = await fetch(JIRA_OAUTH_TOKEN_EXCHANGE_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         grant_type: 'authorization_code',
-        client_id: CLIENT_ID,
         code,
         redirect_uri: redirectUri,
         code_verifier: verifier,
