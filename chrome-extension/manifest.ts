@@ -10,9 +10,12 @@ const manifest = {
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzDVpBU1BjQY0GJeldZkGGhoRsGih5JARtqruRffTqLX0vPQdAGpWmAoxK9UTikqgmGlLt9mrQbsJkmXzH2I54TksT8+ZQHuqGcTrRB1IuYTcBCahtNHvgShk7+tN4cVD4B6iOs7X1EvKSXpPqS5LZhK85GKcZgWDv2vtoDZwUT6JjIsebuQsO4+uVIrs7gm78WuV5oQk/aHNbeiVkiXoxBqAKcVBGI0KZZXFfrPEymIub9ZfzsgfMiEUEIKV8ykja3tgBjabbRwvJHa4neYOpRmSXiU/4exsVaMV124ICQ6FTmIE33XtEdU9HdfIygiaGMQY30/hgClC2nFBNKTksQIDAQAB',
-  host_permissions: ['<all_urls>'],
+  host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],
   permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest', 'identity'],
   optional_permissions: ['cookies'],
+  externally_connectable: {
+    matches: ['https://visual-issue-reporter.studionope.nl/*'],
+  },
   oauth2: {
     client_id: '118446364649-46ac137v9g9v7d53ufenhlmhgjaqqmrs.apps.googleusercontent.com',
     scopes: ['openid', 'email', 'profile'],
@@ -31,6 +34,8 @@ const manifest = {
     default_path: 'side-panel/index.html',
   },
   options_page: 'options/index.html',
+  // B2B admin dashboard — opened from the Workspace card in options (admin role only)
+  // and via direct URL chrome-extension://<id>/admin/index.html
   icons: {
     '128': 'icon-128.png',
   },
@@ -59,6 +64,7 @@ const manifest = {
   content_security_policy: { extension_pages: string };
   key: string;
   oauth2: { client_id: string; scopes: string[] };
+  externally_connectable: { matches: string[] };
 };
 
 export default manifest;

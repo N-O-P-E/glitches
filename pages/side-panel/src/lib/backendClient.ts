@@ -4,8 +4,18 @@ const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 export type Entitlement = {
   email: string;
   status: 'active' | 'trialing' | 'expired' | 'none';
-  plan: 'personal' | 'key' | null;
+  plan: 'personal' | 'key' | 'agency' | null;
   deviceId: string;
+  // B2B workspace context — all null for B2C users.
+  workspace_id: string | null;
+  workspace_role: 'admin' | 'employee' | 'client' | null;
+  workspace_plan_status: 'trialing' | 'active' | 'past_due' | 'canceled' | null;
+  workspace_cloud_id: string | null;
+  workspace_site_name: string | null;
+  workspace_site_url: string | null;
+  assigned_jira_project_key: string | null;
+  assigned_jira_project_name: string | null;
+  is_workspace_owner: boolean;
 };
 
 export const fetchEntitlement = async (params: {

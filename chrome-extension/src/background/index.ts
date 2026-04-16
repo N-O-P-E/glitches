@@ -12,6 +12,7 @@ import {
   handleCreateJiraEpic,
   handleCreateJiraIssue,
 } from './jira.js';
+import { activateInvite, fetchWorkspaceJiraProjects, relayWorkspaceApi } from './workspace.js';
 import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
@@ -268,9 +269,56 @@ chrome.runtime.onMessage.addListener(
       handleCreateJiraIssue(message, sendResponse);
       return true;
     }
+    // --- B2B workspace ---
+    if (message.type === 'WORKSPACE_API') {
+      const m = message as unknown as { method: string; payload?: Record<string, unknown> };
+      void relayWorkspaceApi(m.method as Parameters<typeof relayWorkspaceApi>[0], m.payload ?? {}).then(sendResponse);
+      return true;
+    }
+    if (message.type === 'ACCEPT_INVITE') {
+      const m = message as unknown as { token: string };
+      void activateInvite(m.token).then(sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_WORKSPACE_JIRA_PROJECTS') {
+      const m = message as unknown as { cloudId: string };
+      void fetchWorkspaceJiraProjects(m.cloudId).then(sendResponse);
+      return true;
+    }
+    if (message.type === 'OPEN_ADMIN_DASHBOARD') {
+      void chrome.tabs
+        .create({ url: chrome.runtime.getURL('admin/index.html') })
+        .then(() => sendResponse({ ok: true }));
+      return true;
+    }
     return false;
   },
 );
+
+// --- External messages from the marketing /invite landing page ---
+// Declared in manifest.externally_connectable.matches.
+chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'ACCEPT_INVITE_FROM_PAGE' && typeof message.token === 'string') {
+    void activateInvite(message.token).then(result => {
+      sendResponse({
+        ok: result.ok,
+        workspaceName: result.workspaceName,
+        role: result.role,
+        error: result.error,
+      });
+    });
+    return true;
+  }
+  if (message?.type === 'OPEN_SIDE_PANEL') {
+    void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.id !== undefined) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+  sendResponse({ ok: false, error: 'unknown_message' });
+  return false;
+});
 
 // --- Video attachment upload via GitHub user-content (renders inline in issues) ---
 

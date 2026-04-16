@@ -1,50 +1,109 @@
-import { FormField, Icon, SettingsCard } from '@extension/ui';
-import { useState } from 'react';
+import { FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
+import { useEffect, useState } from 'react';
+import type { WorkspaceRole } from '@extension/shared';
+
+// Reads from cached entitlement JWT claims. Keeps this card independent of the
+// side-panel hook so options can render without side-panel's auth state.
+interface CachedClaims {
+  workspace_id: string | null;
+  workspace_role: WorkspaceRole | null;
+  workspace_site_name: string | null;
+  workspace_plan_status: 'trialing' | 'active' | 'past_due' | 'canceled' | null;
+  is_workspace_owner: boolean;
+}
+
+const CACHE_KEY = 'auth.entitlementCache';
 
 const WorkspaceCard = () => {
-  const [companyCode, setCompanyCode] = useState('');
+  const [claims, setClaims] = useState<CachedClaims | null>(null);
+  const [loaded, setLoaded] = useState(false);
 
+  useEffect(() => {
+    chrome.storage.local.get(CACHE_KEY).then(result => {
+      const cached = result[CACHE_KEY] as { claims?: CachedClaims } | undefined;
+      setClaims(cached?.claims ?? null);
+      setLoaded(true);
+    });
+  }, []);
+
+  const openAdminDashboard = () => {
+    chrome.tabs.create({ url: chrome.runtime.getURL('admin/index.html') });
+  };
+
+  if (!loaded) return null;
+
+  // Client role doesn't need the workspace card — their UI is already locked.
+  if (claims?.workspace_role === 'client') return null;
+
+  if (claims?.workspace_role === 'admin') {
+    return (
+      <section>
+        <SettingsCard
+          title="Workspace"
+          status="green"
+          headerRight={
+            <span className="text-text-tertiary text-xs">
+              {claims.workspace_site_name ?? 'Agency'}
+              {claims.is_workspace_owner ? ' · owner' : ''}
+            </span>
+          }>
+          <div className="card-section">
+            <FormField
+              label="Admin dashboard"
+              subtitle="Manage members, invites, Jira connection, and billing for your workspace.">
+              <button
+                onClick={openAdminDashboard}
+                className="flex cursor-pointer items-center justify-center gap-[var(--nope-space-sm)]"
+                style={{
+                  height: 32,
+                  padding: '0 var(--nope-space-md)',
+                  borderRadius: 'var(--nope-input-radius)',
+                  background: 'var(--nope-text-primary)',
+                  color: 'var(--nope-bg)',
+                  border: 'none',
+                  fontSize: 12,
+                  fontWeight: 500,
+                }}>
+                <Icon name="settings" size="sm" />
+                Open admin dashboard
+              </button>
+            </FormField>
+          </div>
+        </SettingsCard>
+      </section>
+    );
+  }
+
+  if (claims?.workspace_role === 'employee') {
+    return (
+      <section>
+        <SettingsCard
+          title="Workspace"
+          status="green"
+          headerRight={<span className="text-text-tertiary text-xs">{claims.workspace_site_name ?? 'Agency'}</span>}>
+          <div className="card-section">
+            <div className="flex items-center gap-[var(--nope-space-sm)]">
+              <StatusDot status="green" />
+              <span className="text-xs">
+                You&apos;re on a company workspace. Jira is preconfigured to{' '}
+                <strong>{claims.workspace_site_name}</strong>.
+              </span>
+            </div>
+          </div>
+        </SettingsCard>
+      </section>
+    );
+  }
+
+  // B2C user — no workspace. Placeholder info box about invite links.
   return (
     <section>
       <SettingsCard title="Workspace">
         <div className="card-section">
           <FormField
-            label="Company workspace"
-            htmlFor="workspace-company-code"
-            subtitle="Join a managed workspace. Connectors and settings will be handled by your company — no individual API keys needed.">
-            <div className="flex gap-[var(--nope-space-sm)]">
-              <input
-                id="workspace-company-code"
-                type="text"
-                value={companyCode}
-                onChange={e => setCompanyCode(e.target.value)}
-                onKeyDown={e =>
-                  e.key === 'Enter' && companyCode.trim() && alert('Company workspace feature coming soon.')
-                }
-                placeholder="Enter company code"
-                className="input flex-1"
-              />
-              <button
-                onClick={() => companyCode.trim() && alert('Company workspace feature coming soon.')}
-                disabled={!companyCode.trim()}
-                title="Connect"
-                className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
-                style={{
-                  height: 32,
-                  width: 32,
-                  padding: 0,
-                  flexShrink: 0,
-                  borderRadius: 'var(--nope-input-radius)',
-                  background: companyCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
-                  border: companyCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                  color: companyCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
-                }}>
-                <Icon name="check" size="sm" />
-              </button>
-            </div>
-            <span className="text-text-tertiary text-xxs mt-[var(--nope-space-sm)] block">
-              Contact your company administrator to get a workspace code.
-            </span>
+            label="Got an invite link?"
+            subtitle="If your company uses Visual Issue Reporter, open the invite link they sent you — it'll set up everything automatically.">
+            <span className="text-text-tertiary text-xxs block">Contact your admin if you need a fresh invite.</span>
           </FormField>
         </div>
       </SettingsCard>

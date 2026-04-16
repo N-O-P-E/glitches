@@ -178,3 +178,110 @@ Not built here. Requires:
 - Hiding repo selector in create-issue form for `role=client`
 - Pre-filling cloudId for `role=employee` on first Jira OAuth
 - Invite activation handoff from marketing site
+
+---
+
+# B2B Workspaces — UI batch (2026-04-16 evening)
+
+Follow-up to the backend work: admin dashboard, marketing /invite page,
+side-panel role gating, externally_connectable. Everything typechecks and
+builds; remaining items below are product/integration questions.
+
+## B2B-14. Jira OAuth code is on a different branch
+
+The `START_JIRA_OAUTH` message that both `FirstRunSetup` and `JiraSection`
+send to the background is handled by `jira-oauth.ts` — which lives on
+`feature/jira-integration`, not here. **Merging is required** before the
+admin dashboard's "Sign in with Atlassian" button works end-to-end.
+
+Fix path when merging:
+- Take paywall's pinned extension `key` (ID `ielbfjojgjecgfkhojnmlcmfgfldjaji`)
+- Update the Atlassian OAuth app's callback URL to
+  `https://ielbfjojgjecgfkhojnmlcmfgfldjaji.chromiumapp.org/`
+- Register the jira-oauth message handlers in `background/index.ts`
+  (the handler imports already exist on the jira-integration branch)
+
+## B2B-15. HomeView role-gating is minimal
+
+I hid GitHub Token / Repositories / Auto-fix settings rows for `role=client`.
+I did NOT hide:
+- `<RepoSelector>` at the top of the home view
+- The Page Issues card (still queries GitHub for clients — will return empty)
+- The Create Issue flow (still tries to create GitHub issues)
+- Toolbar activation paths
+
+Minimum viable but not product-complete. A proper pass should route `role=client`
+through a Jira-only create-issue flow: pre-fill the assigned project, skip
+the repo picker, call a Jira-create endpoint instead of GitHub. Out of scope
+for this session.
+
+## B2B-16. Side-panel create-issue flow needs Jira-only branch
+
+The existing `CreateIssueView` posts to `CREATE_ISSUE` (GitHub) unconditionally.
+For `role=client`, it should:
+- Bypass the repo selector entirely
+- Use `CREATE_JIRA_ISSUE` with `assigned_jira_project_key` from claims
+- Surface the workspace's `siteName` as a read-only destination label
+
+Biggest remaining UX gap — file in a follow-up.
+
+## B2B-17. Entitlement doesn't auto-refresh after invite activation
+
+`workspace.ts:activateInvite` wipes the cached entitlement JWT on success,
+which forces the next paywall check to refetch. But the side panel won't
+*immediately* re-render with B2B claims — the user needs to close/reopen
+the panel (or wait for the next `useEntitlement` effect cycle).
+
+Smoother UX: broadcast a runtime message after activation; the side panel
+listens and calls `refresh()` on the entitlement hook. Not built.
+
+## B2B-18. Admin dashboard has no dev deep-link for testing
+
+To test without going through the full Stripe → sign-in → create-workspace
+flow, you'd need a seed script. Currently: no fixtures. Options:
+- A `backend/scripts/seed-workspace.ts` script (mirror `mint-keys.ts`)
+  that takes `--owner-email X --name Y --cloud-id Z` and inserts rows
+- Temporary `DEV_ADMIN_EMAIL` env var in Supabase that auto-promotes
+- Manual SQL inserts via the Supabase Studio
+
+Recommend script-based; fits the existing `mint-keys` pattern.
+
+## B2B-19. Extension ID in marketing/invite.html is hard-coded
+
+`marketing-site/invite.html` has `const EXTENSION_ID = 'ielbfjojgje...'`.
+If the Chrome Web Store ever reissues the ID, or if a dev's unpacked
+install gets served the production HTML, the handoff silently fails.
+Swap for a build-time injection once marketing-site gets a build step.
+
+## B2B-20. No entitlement revalidation on role change
+
+If an admin demotes an employee to client, the affected user's cached JWT
+still says `role=employee` for up to 24h. They'll file issues as an
+employee until the cache expires.
+
+Mitigations (pick later):
+- Server-side JWT revocation list (adds a DB round-trip)
+- Shorter TTL for B2B members (e.g. 1h instead of 24h)
+- Force refresh on specific storage events
+- Broadcast refresh via chrome.runtime message when the admin updates
+  something; only works if the affected user has the extension open
+
+## B2B-21. Admin dashboard needs a "loading projects…" fallback on reconnect
+
+`InvitesSection` loads Jira project list from the admin's local Jira OAuth
+token. If the admin hasn't OAuthed to Jira yet (fresh session), the
+"Project" dropdown shows "Loading projects…" forever. Need to either:
+- Redirect admin to re-OAuth in that case
+- Show a clearer error ("Sign in to Atlassian first")
+
+Not fatal but rough edge.
+
+## B2B-22. Marketing /invite page served from where?
+
+The invite URL `visual-issue-reporter.studionope.nl/invite?token=...` is
+hard-coded in `workspace-invite/index.ts` and `list-workspace-invites/index.ts`.
+Need to deploy `marketing-site/invite.html` to that path. Currently
+`marketing-site/` has `pricing.html`, `success.html`, `cancelled.html`, and
+now `invite.html` but no server-side rewrite rule mapping `/invite` → `/invite.html`.
+Hosting platform (Vercel/Netlify/etc.) will need a rewrite rule, or rename
+the file to `invite/index.html`.

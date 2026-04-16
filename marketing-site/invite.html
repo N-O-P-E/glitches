@@ -1,0 +1,201 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>You've been invited — Visual Issue Reporter</title>
+    <style>
+      :root {
+        --bg: #0a0a0a;
+        --fg: #ededed;
+        --muted: #888;
+        --accent: #5b6cf7;
+        --accent-hover: #4a5bd8;
+        --surface: #161616;
+        --border: #2c2c2c;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: system-ui, -apple-system, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .card {
+        width: 100%;
+        max-width: 520px;
+        padding: 48px 40px;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        margin: 24px;
+      }
+      h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; }
+      .subtitle { color: var(--muted); font-size: 14px; margin: 0 0 32px; line-height: 1.5; }
+      .primary {
+        display: inline-block;
+        padding: 12px 24px;
+        background: var(--accent);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+      }
+      .primary:hover { background: var(--accent-hover); }
+      .primary:disabled { opacity: 0.6; cursor: not-allowed; }
+      .ghost {
+        display: inline-block;
+        padding: 12px 24px;
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: 500;
+        text-decoration: none;
+        cursor: pointer;
+        background: transparent;
+      }
+      .status {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 24px;
+        line-height: 1.5;
+      }
+      .error { color: #ef4444; }
+      .success { color: #10b981; }
+      .hidden { display: none; }
+      code {
+        background: #1f1f1f;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <h1>You've been invited</h1>
+      <p class="subtitle" id="subtitle">
+        Activating your Visual Issue Reporter invite…
+      </p>
+
+      <div id="action-install" class="hidden">
+        <a class="primary" id="install-btn" href="#" target="_blank" rel="noopener">Install extension</a>
+        <p class="status">
+          After install, return to this tab — we'll automatically activate your invite.
+        </p>
+      </div>
+
+      <div id="action-open" class="hidden">
+        <button class="primary" id="open-btn">Open extension</button>
+        <p class="status">
+          The extension should open a side panel on your current tab.
+        </p>
+      </div>
+
+      <div id="action-signed-out" class="hidden">
+        <button class="primary" id="signin-btn">Open extension to sign in</button>
+        <p class="status">
+          You need to sign in with Google in the extension before we can activate the invite.
+        </p>
+      </div>
+
+      <p id="status" class="status"></p>
+    </div>
+
+    <script>
+      // Extension ID is pinned via the manifest `key` field so this value is stable
+      // across dev and production. Keep in sync with chrome-extension/manifest.ts.
+      const EXTENSION_ID = 'ielbfjojgjecgfkhojnmlcmfgfldjaji';
+      const WEB_STORE_URL = `https://chromewebstore.google.com/detail/${EXTENSION_ID}`;
+
+      const params = new URLSearchParams(location.search);
+      const token = params.get('token');
+      const subtitle = document.getElementById('subtitle');
+      const status = document.getElementById('status');
+
+      function show(id) {
+        ['action-install', 'action-open', 'action-signed-out'].forEach(el => {
+          document.getElementById(el).classList.toggle('hidden', el !== id);
+        });
+      }
+
+      if (!token) {
+        subtitle.textContent = 'This invite link is missing a token. Ask your admin for a fresh link.';
+        status.className = 'status error';
+        status.textContent = 'No token found in URL.';
+      } else {
+        // Persist the token so the extension can pick it up after install.
+        try { localStorage.setItem('pendingInviteToken', token); } catch {}
+
+        // Try to hand off to the extension if it's installed.
+        if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
+          chrome.runtime.sendMessage(
+            EXTENSION_ID,
+            { type: 'ACCEPT_INVITE_FROM_PAGE', token },
+            response => {
+              if (chrome.runtime.lastError || !response) {
+                renderInstall();
+                return;
+              }
+              renderResult(response);
+            },
+          );
+        } else {
+          renderInstall();
+        }
+      }
+
+      function renderInstall() {
+        subtitle.textContent = 'Install the Chrome extension to get started. Your invite will activate automatically after install.';
+        document.getElementById('install-btn').href = WEB_STORE_URL;
+        show('action-install');
+      }
+
+      function renderResult(response) {
+        if (response.ok) {
+          subtitle.textContent = `You're in! Activated for ${response.workspaceName || 'your workspace'}.`;
+          status.className = 'status success';
+          status.textContent = 'Opening extension…';
+          show('action-open');
+          document.getElementById('open-btn').onclick = () => {
+            chrome.runtime.sendMessage(EXTENSION_ID, { type: 'OPEN_SIDE_PANEL' });
+          };
+          // clear stashed token once activated
+          try { localStorage.removeItem('pendingInviteToken'); } catch {}
+        } else if (response.error === 'not_signed_in') {
+          subtitle.textContent = 'Sign in to the extension with Google, then come back to this page.';
+          show('action-signed-out');
+          document.getElementById('signin-btn').onclick = () => {
+            chrome.runtime.sendMessage(EXTENSION_ID, { type: 'OPEN_SIDE_PANEL' });
+          };
+        } else {
+          subtitle.textContent = 'We couldn\'t activate your invite.';
+          status.className = 'status error';
+          status.textContent = friendlyError(response.error);
+        }
+      }
+
+      function friendlyError(code) {
+        switch (code) {
+          case 'invite_not_found': return 'Invite not found — the link may be invalid.';
+          case 'invite_revoked': return 'This invite has been revoked by the admin.';
+          case 'email_not_allowed': return 'This invite is for someone else. Make sure you\'re signed in with the correct email.';
+          case 'already_redeemed': return 'You\'ve already activated this invite.';
+          case 'already_in_workspace': return 'You\'re already a member of a different workspace.';
+          case 'workspace_full': return 'This workspace is full. Contact your admin.';
+          case 'workspace_frozen': return 'This workspace\'s subscription has expired. Contact your admin.';
+          default: return code ? `Error: ${code}` : 'Something went wrong. Try again.';
+        }
+      }
+    </script>
+  </body>
+</html>

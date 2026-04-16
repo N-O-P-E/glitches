@@ -1,3 +1,4 @@
+import { useWorkspaceRole } from '../auth/useWorkspaceRole';
 import IssueCard from '../components/IssueCard';
 import RepoSelector from '../components/RepoSelector';
 import ToolButton from '../components/ToolButton';
@@ -169,6 +170,9 @@ export default function HomeView({
   onRecordingStateChange,
   onVideoUploadUpdate,
 }: HomeViewProps) {
+  const workspace = useWorkspaceRole();
+  const isClient = workspace?.role === 'client';
+
   const [repos, setRepos] = useState<string[]>([]);
   const [selectedRepo, setSelectedRepo] = useState('');
   const [activeTool, setActiveTool] = useState<'select' | 'pencil' | 'inspect' | null>(null);
@@ -1081,52 +1085,56 @@ export default function HomeView({
           Settings
         </h2>
         <div style={{ marginTop: 8 }}>
-          <button className="settings-row" onClick={() => onOpenSettings('token')} style={settingsRowStyle}>
-            <span>GitHub Token</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, color: patConnected ? 'var(--status-success)' : 'var(--text-muted)' }}>
-                {patConnected ? 'Connected' : 'Not connected'}
+          {!isClient && (
+            <button className="settings-row" onClick={() => onOpenSettings('token')} style={settingsRowStyle}>
+              <span>GitHub Token</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, color: patConnected ? 'var(--status-success)' : 'var(--text-muted)' }}>
+                  {patConnected ? 'Connected' : 'Not connected'}
+                </span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
+                  <path
+                    d="M5.75 9.5L12 15.75L18.25 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
-                <path
-                  d="M5.75 9.5L12 15.75L18.25 9.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-          </button>
-          <button className="settings-row" onClick={() => onOpenSettings('repos')} style={settingsRowStyle}>
-            <span>Repositories</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                {repos.length} {repos.length === 1 ? 'repo' : 'repos'}
+            </button>
+          )}
+          {!isClient && (
+            <button className="settings-row" onClick={() => onOpenSettings('repos')} style={settingsRowStyle}>
+              <span>Repositories</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                  {repos.length} {repos.length === 1 ? 'repo' : 'repos'}
+                </span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
+                  <path
+                    d="M5.75 9.5L12 15.75L18.25 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
               </span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
-                <path
-                  d="M5.75 9.5L12 15.75L18.25 9.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-          </button>
+            </button>
+          )}
           <button className="settings-row" onClick={() => onOpenSettings('theme')} style={settingsRowStyle}>
             <span>Theme</span>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -1179,30 +1187,32 @@ export default function HomeView({
               </svg>
             </span>
           </button>
-          <button
-            className="settings-row"
-            onClick={() => onOpenSettings('autofix')}
-            style={{ ...settingsRowStyle, borderBottom: 'none' }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Auto-fix with Claude Code</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span style={{ fontSize: 12, color: autoFixStatusColor }}>{autoFixStatusLabel}</span>
-              <svg
-                width="12"
-                height="12"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-                style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
-                <path
-                  d="M5.75 9.5L12 15.75L18.25 9.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </span>
-          </button>
+          {!isClient && (
+            <button
+              className="settings-row"
+              onClick={() => onOpenSettings('autofix')}
+              style={{ ...settingsRowStyle, borderBottom: 'none' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>Auto-fix with Claude Code</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <span style={{ fontSize: 12, color: autoFixStatusColor }}>{autoFixStatusLabel}</span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  xmlns="http://www.w3.org/2000/svg"
+                  style={{ transform: 'rotate(-90deg)', opacity: 0.3 }}>
+                  <path
+                    d="M5.75 9.5L12 15.75L18.25 9.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
