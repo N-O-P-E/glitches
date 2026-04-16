@@ -15,14 +15,25 @@ const getOrCreateDeviceId = async (): Promise<string> => {
   return id;
 };
 
-const getAuthToken = (interactive: boolean): Promise<string> =>
+interface GoogleSignInResult {
+  success: boolean;
+  email?: string;
+  accessToken?: string;
+  error?: string;
+}
+
+const requestGoogleToken = (interactive: boolean): Promise<string> =>
   new Promise((resolve, reject) => {
-    chrome.identity.getAuthToken({ interactive }, token => {
-      if (chrome.runtime.lastError || !token) {
-        reject(new Error(chrome.runtime.lastError?.message ?? 'No token'));
-      } else {
-        resolve(token as string);
+    chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive }, (response: GoogleSignInResult) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message ?? 'no_response'));
+        return;
       }
+      if (!response?.success || !response.accessToken) {
+        reject(new Error(response?.error ?? 'sign_in_failed'));
+        return;
+      }
+      resolve(response.accessToken);
     });
   });
 
@@ -40,7 +51,7 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
       const cached = result[EMAIL_KEY] as string | undefined;
       if (cached) setEmail(cached);
     });
-    getAuthToken(false)
+    requestGoogleToken(false)
       .then(token => setAccessToken(token))
       .catch(() => {
         /* not signed in */
@@ -86,13 +97,9 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
   };
 
   const handleSignOut = async () => {
-    const current = await new Promise<string | undefined>(resolve => {
-      chrome.identity.getAuthToken({ interactive: false }, t => resolve(t as string | undefined));
+    await new Promise<void>(resolve => {
+      chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
     });
-    if (current) {
-      await new Promise<void>(resolve => chrome.identity.removeCachedAuthToken({ token: current }, () => resolve()));
-      await fetch(`https://accounts.google.com/o/oauth2/revoke?token=${current}`);
-    }
     await chrome.storage.local.remove(EMAIL_KEY);
     setEmail(null);
     setAccessToken(null);

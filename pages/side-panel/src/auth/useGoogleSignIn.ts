@@ -1,17 +1,32 @@
 // useGoogleSignIn.ts
+// Routes sign-in/out through the background worker, which runs
+// chrome.identity.launchWebAuthFlow against the Web-application OAuth client.
+// The legacy chrome.identity.getAuthToken path is unsupported by Google.
+
+import { GOOGLE_STORAGE_EMAIL } from '@extension/shared';
 import { useCallback, useEffect, useState } from 'react';
 
-const STORAGE_KEY = 'auth.cachedEmail';
+interface GoogleSignInResult {
+  success: boolean;
+  email?: string;
+  accessToken?: string;
+  error?: string;
+}
 
-const getAuthToken = (interactive: boolean): Promise<string> =>
-  new Promise((resolve, reject) => {
-    chrome.identity.getAuthToken({ interactive }, token => {
-      if (chrome.runtime.lastError || !token) {
-        reject(new Error(chrome.runtime.lastError?.message ?? 'No token returned'));
+const sendSignIn = (interactive: boolean): Promise<GoogleSignInResult> =>
+  new Promise(resolve => {
+    chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive }, (response: GoogleSignInResult) => {
+      if (chrome.runtime.lastError || !response) {
+        resolve({ success: false, error: chrome.runtime.lastError?.message ?? 'no_response' });
       } else {
-        resolve(token as string);
+        resolve(response);
       }
     });
+  });
+
+const sendSignOut = (): Promise<void> =>
+  new Promise(resolve => {
+    chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
   });
 
 export const useGoogleSignIn = () => {
@@ -19,31 +34,20 @@ export const useGoogleSignIn = () => {
 
   const signIn = useCallback(async (interactive = true) => {
     setState({ status: 'signing-in' });
-    try {
-      const accessToken = await getAuthToken(interactive);
-      const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (!res.ok) throw new Error('Google userinfo failed');
-      const { email } = (await res.json()) as { email: string };
-      await chrome.storage.local.set({ [STORAGE_KEY]: email });
-      setState({ status: 'signed-in', email, accessToken });
-      return { email, accessToken };
-    } catch (e) {
-      setState({ status: 'error', message: String(e) });
-      throw e;
+    const res = await sendSignIn(interactive);
+    if (res.success && res.email && res.accessToken) {
+      setState({ status: 'signed-in', email: res.email, accessToken: res.accessToken });
+      return { email: res.email, accessToken: res.accessToken };
     }
+    // Silent sign-in failures stay idle; interactive failures surface the error.
+    if (interactive) setState({ status: 'error', message: res.error ?? 'sign_in_failed' });
+    else setState({ status: 'idle' });
+    throw new Error(res.error ?? 'sign_in_failed');
   }, []);
 
   const signOut = useCallback(async () => {
-    const current = await new Promise<string | undefined>(resolve => {
-      chrome.identity.getAuthToken({ interactive: false }, t => resolve(t as string | undefined));
-    });
-    if (current) {
-      await new Promise<void>(resolve => chrome.identity.removeCachedAuthToken({ token: current }, () => resolve()));
-      await fetch(`https://accounts.google.com/o/oauth2/revoke?token=${current}`);
-    }
-    await chrome.storage.local.remove(STORAGE_KEY);
+    await sendSignOut();
+    await chrome.storage.local.remove(GOOGLE_STORAGE_EMAIL);
     setState({ status: 'idle' });
   }, []);
 

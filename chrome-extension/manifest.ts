@@ -20,10 +20,10 @@ const manifest = {
   externally_connectable: {
     matches: ['https://visual-issue-reporter.studionope.nl/*'],
   },
-  oauth2: {
-    client_id: '118446364649-46ac137v9g9v7d53ufenhlmhgjaqqmrs.apps.googleusercontent.com',
-    scopes: ['openid', 'email', 'profile'],
-  },
+  // No `oauth2` block — we use chrome.identity.launchWebAuthFlow against a
+  // Web-application OAuth client (see packages/shared/lib/google-oauth-constants.ts).
+  // Google rejects the legacy chrome.identity.getAuthToken flow with
+  // "Custom URI scheme is not supported on Chrome apps".
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",
   },
@@ -67,7 +67,6 @@ const manifest = {
   side_panel: { default_path: string };
   content_security_policy: { extension_pages: string };
   key: string;
-  oauth2: { client_id: string; scopes: string[] };
   externally_connectable: { matches: string[] };
 };
 

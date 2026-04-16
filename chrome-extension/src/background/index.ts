@@ -1,4 +1,5 @@
 import 'webextension-polyfill';
+import { handleGoogleSignIn, handleGoogleSignOut } from './google-oauth.js';
 import { handleStartJiraOauth, handleCheckJiraOauthStatus, handleDisconnectJiraOauth } from './jira-oauth.js';
 import {
   handleValidateJiraLicense,
@@ -499,6 +500,16 @@ chrome.runtime.onMessage.addListener(
     if (message.type === 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       void handleAttachScreenshotToProductiveTask(message as any, sendResponse);
+      return true;
+    }
+    // --- Google OAuth (replaces the deprecated chrome.identity.getAuthToken flow) ---
+    if (message.type === 'GOOGLE_SIGN_IN') {
+      const m = message as { type: 'GOOGLE_SIGN_IN'; interactive?: boolean };
+      void handleGoogleSignIn(m.interactive ?? true, sendResponse);
+      return true;
+    }
+    if (message.type === 'GOOGLE_SIGN_OUT') {
+      void handleGoogleSignOut(sendResponse);
       return true;
     }
     // --- B2B workspace ---

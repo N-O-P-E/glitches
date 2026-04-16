@@ -8,17 +8,15 @@
 //     externally_connectable.
 //   - Fetch the admin's visible Jira project list for the invite form.
 
+import { getStoredGoogleAccessToken } from './google-oauth.js';
 import type { WorkspaceApiMethod } from '@extension/shared';
 
 const SUPABASE_BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 
-const getGoogleAccessToken = (interactive = false): Promise<string | undefined> =>
-  new Promise(resolve => {
-    chrome.identity.getAuthToken({ interactive }, token => {
-      if (chrome.runtime.lastError || !token) resolve(undefined);
-      else resolve(token as string);
-    });
-  });
+// Reads the Google access token that background/google-oauth.ts persisted after
+// a successful launchWebAuthFlow. The UI is responsible for triggering sign-in
+// (GOOGLE_SIGN_IN message); this helper never prompts interactively.
+const getGoogleAccessToken = (): Promise<string | undefined> => getStoredGoogleAccessToken();
 
 export interface WorkspaceApiRelayResult {
   ok: boolean;
@@ -33,7 +31,7 @@ export const relayWorkspaceApi = async (
   method: WorkspaceApiMethod,
   payload: Record<string, unknown>,
 ): Promise<WorkspaceApiRelayResult> => {
-  const googleAccessToken = await getGoogleAccessToken(false);
+  const googleAccessToken = await getGoogleAccessToken();
   if (!googleAccessToken) return { ok: false, error: 'not_signed_in' };
 
   try {
@@ -65,7 +63,7 @@ export const activateInvite = async (
   // Require sign-in before activation — the email on the invite allowlist must
   // match the caller's Google identity. Don't prompt interactively from external
   // message context — let the caller open the side panel to complete sign-in.
-  const accessToken = await getGoogleAccessToken(false);
+  const accessToken = await getGoogleAccessToken();
   if (!accessToken) return { ok: false, error: 'not_signed_in' };
 
   try {

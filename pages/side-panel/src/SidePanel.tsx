@@ -42,9 +42,11 @@ const Gate = ({ children }: { children: ReactNode }) => {
     return (
       <RedeemKeyView
         accessToken={accessToken}
-        onSuccess={() => {
+        onSuccess={async () => {
           setRedeeming(false);
-          void refresh();
+          // Invalidate cached JWT — it was minted before the redeem and still says status:'none'.
+          await chrome.storage.local.remove('auth.entitlementCache');
+          await refresh();
         }}
         onCancel={() => setRedeeming(false)}
       />
