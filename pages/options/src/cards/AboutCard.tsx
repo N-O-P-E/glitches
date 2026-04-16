@@ -11,7 +11,7 @@ const AboutCard = forwardRef<HTMLElement, AboutCardProps>(({ className, version 
       className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
       style={{ background: 'var(--nope-bg-secondary)' }}>
       <div className="flex items-center justify-between p-[var(--nope-card-padding)]">
-        <span className="text-text-primary text-sm font-medium">Visual Issue Reporter</span>
+        <span className="text-text-primary text-sm font-medium">Glitches</span>
         <div className="flex items-center gap-[var(--nope-space-md)]">
           <a
             href="https://studionope.nl"

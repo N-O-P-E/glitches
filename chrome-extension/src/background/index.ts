@@ -979,7 +979,7 @@ const getOrCreateScreenshotRelease = async (octokit: Octokit, owner: string, rep
     repo,
     tag_name: RELEASE_TAG,
     name: 'Visual Issue Screenshots',
-    body: 'Screenshots uploaded by Visual Issue Reporter. Do not delete this release.',
+    body: 'Screenshots uploaded by Glitches. Do not delete this release.',
   });
   return data.id;
 };
@@ -1120,7 +1120,7 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     if (htmlSnippet) {
       body += `\n## HTML Snippet\n\`\`\`html\n${htmlSnippet}\n\`\`\`\n`;
     }
-    body += `\n---\n*Reported via [Visual Issue Reporter](https://github.com/N-O-P-E/visual-issue-reporter)*\n`;
+    body += `\n---\n*Reported via [Glitches](https://github.com/N-O-P-E/visual-issue-reporter)*\n`;
 
     const title = `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
 

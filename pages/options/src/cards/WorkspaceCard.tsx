@@ -5,6 +5,7 @@ import type { WorkspaceRole } from '@extension/shared';
 // Reads from cached entitlement JWT claims. Keeps this card independent of the
 // side-panel hook so options can render without side-panel's auth state.
 interface CachedClaims {
+  plan: 'personal' | 'key' | 'agency' | null;
   workspace_id: string | null;
   workspace_role: WorkspaceRole | null;
   workspace_site_name: string | null;
@@ -19,11 +20,21 @@ const WorkspaceCard = () => {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    chrome.storage.local.get(CACHE_KEY).then(result => {
-      const cached = result[CACHE_KEY] as { claims?: CachedClaims } | undefined;
-      setClaims(cached?.claims ?? null);
-      setLoaded(true);
-    });
+    const load = () => {
+      chrome.storage.local.get(CACHE_KEY).then(result => {
+        const cached = result[CACHE_KEY] as { claims?: CachedClaims } | undefined;
+        setClaims(cached?.claims ?? null);
+        setLoaded(true);
+      });
+    };
+    load();
+    // Re-render when sign-in/out or a fresh entitlement lands — otherwise the card
+    // keeps showing the previous user's state after switching Google accounts.
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if (CACHE_KEY in changes) load();
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
   const openAdminDashboard = () => {
@@ -95,6 +106,41 @@ const WorkspaceCard = () => {
     );
   }
 
+  // Agency subscriber without a workspace yet — offer first-run setup.
+  if (claims?.plan === 'agency' && !claims.workspace_role) {
+    return (
+      <section>
+        <SettingsCard
+          title="Workspace"
+          status="orange"
+          headerRight={<span className="text-text-tertiary text-xs">Agency · setup pending</span>}>
+          <div className="card-section">
+            <FormField
+              label="Finish setting up your workspace"
+              subtitle="Your Agency subscription is active. Name your workspace and connect Jira to start inviting members.">
+              <button
+                onClick={openAdminDashboard}
+                className="flex cursor-pointer items-center justify-center gap-[var(--nope-space-sm)]"
+                style={{
+                  height: 32,
+                  padding: '0 var(--nope-space-md)',
+                  borderRadius: 'var(--nope-input-radius)',
+                  background: 'var(--nope-text-primary)',
+                  color: 'var(--nope-bg)',
+                  border: 'none',
+                  fontSize: 12,
+                  fontWeight: 500,
+                }}>
+                <Icon name="settings" size="sm" />
+                Create workspace
+              </button>
+            </FormField>
+          </div>
+        </SettingsCard>
+      </section>
+    );
+  }
+
   // B2C user — no workspace. Placeholder info box about invite links.
   return (
     <section>
@@ -102,7 +148,7 @@ const WorkspaceCard = () => {
         <div className="card-section">
           <FormField
             label="Got an invite link?"
-            subtitle="If your company uses Visual Issue Reporter, open the invite link they sent you — it'll set up everything automatically.">
+            subtitle="If your company uses Glitches, open the invite link they sent you — it'll set up everything automatically.">
             <span className="text-text-tertiary text-xxs block">Contact your admin if you need a fresh invite.</span>
           </FormField>
         </div>

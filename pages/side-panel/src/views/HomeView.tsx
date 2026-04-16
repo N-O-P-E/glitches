@@ -131,7 +131,7 @@ const uploadViaReleaseAsset = async (
         body: JSON.stringify({
           tag_name: releaseTag,
           name: 'Visual Issue Screenshots',
-          body: 'Screenshots uploaded by Visual Issue Reporter. Do not delete this release.',
+          body: 'Screenshots uploaded by Glitches. Do not delete this release.',
         }),
       },
       UPLOAD_TIMEOUT,

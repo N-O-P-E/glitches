@@ -52,10 +52,14 @@ Deno.serve(async req => {
     });
 
     // Propagate status to any workspace owned by this email, but only if the
-    // changed subscription is actually the Agency plan. Otherwise a personal-plan
-    // cancellation would wrongly freeze the workspace.
-    const agencyPriceId = Deno.env.get('STRIPE_AGENCY_PRICE_ID');
-    const changedIsAgency = agencyPriceId && sub.items.data[0]?.price.id === agencyPriceId;
+    // changed subscription is actually the Agency plan (monthly or annual).
+    // Otherwise a personal-plan cancellation would wrongly freeze the workspace.
+    const agencyPriceIds = [
+      Deno.env.get('STRIPE_PRICE_AGENCY_MONTHLY'),
+      Deno.env.get('STRIPE_PRICE_AGENCY_ANNUAL'),
+    ].filter((x): x is string => !!x);
+    const changedPriceId = sub.items.data[0]?.price.id;
+    const changedIsAgency = !!changedPriceId && agencyPriceIds.includes(changedPriceId);
 
     if (changedIsAgency) {
       const { data: ownedWorkspace } = await supa

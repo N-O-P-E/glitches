@@ -11,7 +11,7 @@ const manifest = {
   // Atlassian OAuth callback URL must match this ID — see QUESTIONS.md §B2B-3.
   key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzDVpBU1BjQY0GJeldZkGGhoRsGih5JARtqruRffTqLX0vPQdAGpWmAoxK9UTikqgmGlLt9mrQbsJkmXzH2I54TksT8+ZQHuqGcTrRB1IuYTcBCahtNHvgShk7+tN4cVD4B6iOs7X1EvKSXpPqS5LZhK85GKcZgWDv2vtoDZwUT6JjIsebuQsO4+uVIrs7gm78WuV5oQk/aHNbeiVkiXoxBqAKcVBGI0KZZXFfrPEymIub9ZfzsgfMiEUEIKV8ykja3tgBjabbRwvJHa4neYOpRmSXiU/4exsVaMV124ICQ6FTmIE33XtEdU9HdfIygiaGMQY30/hgClC2nFBNKTksQIDAQAB',
   default_locale: 'en',
-  name: 'Visual Issue Reporter by Studio N.O.P.E.',
+  name: 'Glitches by Studio N.O.P.E.',
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],

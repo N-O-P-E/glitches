@@ -57,6 +57,26 @@ export const useGoogleSignIn = () => {
     });
   }, [signIn]);
 
+  // Cross-context sync: if sign-out happens from the options page (or any other
+  // context), the background clears auth.cachedEmail — flip this hook's state
+  // back to idle so the side panel re-renders the sign-in gate.
+  useEffect(() => {
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      const emailChange = changes[GOOGLE_STORAGE_EMAIL];
+      if (!emailChange) return;
+      if (emailChange.newValue === undefined) {
+        setState({ status: 'idle' });
+      } else if (typeof emailChange.newValue === 'string') {
+        // Signed in elsewhere — try a silent token pickup so the side panel refreshes.
+        signIn(false).catch(() => {
+          /* stay idle if silent sign-in fails */
+        });
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, [signIn]);
+
   return { state, signIn, signOut };
 };
 

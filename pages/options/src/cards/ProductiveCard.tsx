@@ -267,7 +267,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                     Click <strong>Generate API token</strong>
                   </li>
                   <li>
-                    Give it a label like <code>Visual Issue Reporter</code>
+                    Give it a label like <code>Glitches</code>
                   </li>
                   <li>Copy the token and paste it above</li>
                 </ol>

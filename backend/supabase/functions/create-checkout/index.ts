@@ -1,20 +1,33 @@
 // create-checkout/index.ts
+// Accepts `plan: 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual'` and
+// resolves to a Stripe price id. Agency plans require Agency-tier price ids to
+// be set in Supabase secrets; see QUESTIONS.md §B2B-1 for setup.
+
 import { preflight, corsHeaders } from '../_shared/cors.ts';
 import { stripeClient } from '../_shared/stripe.ts';
+
+type Plan = 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual';
+
+const PRICE_ENV: Record<Plan, string> = {
+  monthly: 'STRIPE_PRICE_PERSONAL_MONTHLY',
+  annual: 'STRIPE_PRICE_PERSONAL_ANNUAL',
+  'agency-monthly': 'STRIPE_PRICE_AGENCY_MONTHLY',
+  'agency-annual': 'STRIPE_PRICE_AGENCY_ANNUAL',
+};
 
 Deno.serve(async req => {
   const pre = preflight(req);
   if (pre) return pre;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const body = (await req.json().catch(() => null)) as { email?: string; plan?: 'monthly' | 'annual' } | null;
+  const body = (await req.json().catch(() => null)) as { email?: string; plan?: Plan } | null;
   if (!body?.email || !body.plan) return json({ error: 'missing_fields' }, 400);
 
-  const priceId =
-    body.plan === 'monthly'
-      ? Deno.env.get('STRIPE_PRICE_PERSONAL_MONTHLY')
-      : Deno.env.get('STRIPE_PRICE_PERSONAL_ANNUAL');
-  if (!priceId) return json({ error: 'server_misconfig' }, 500);
+  const envKey = PRICE_ENV[body.plan];
+  if (!envKey) return json({ error: 'invalid_plan' }, 400);
+
+  const priceId = Deno.env.get(envKey);
+  if (!priceId) return json({ error: 'server_misconfig', message: `${envKey} not set` }, 500);
 
   const siteUrl = Deno.env.get('MARKETING_SITE_URL') ?? 'https://visual-issue-reporter.studionope.nl';
 
@@ -26,7 +39,7 @@ Deno.serve(async req => {
     success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl}/cancelled`,
     allow_promotion_codes: true,
-    metadata: { app: 'visual-issue-reporter' },
+    metadata: { app: 'glitches', plan: body.plan },
   });
 
   return json({ url: session.url });

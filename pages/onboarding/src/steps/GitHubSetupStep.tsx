@@ -113,7 +113,7 @@ export default function GitHubSetupStep({ onNext, onBack, onSkip }: GitHubSetupS
                 Click <span className={inlineCode}>Generate new token</span> and choose{' '}
                 <span className={inlineCode}>Classic</span>
               </li>
-              <li>Give it a descriptive name, e.g. "Visual Issue Reporter"</li>
+              <li>Give it a descriptive name, e.g. "Glitches"</li>
               <li>Set an expiration (or choose "No expiration")</li>
             </ol>
           </AccordionStep>

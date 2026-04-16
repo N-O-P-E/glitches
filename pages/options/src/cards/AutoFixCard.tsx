@@ -14,7 +14,7 @@ const MODELS = [
 
 const DEFAULT_MODEL = MODELS[0].id;
 
-const DEFAULT_SYSTEM_PROMPT = `You fix visual issues reported via the Visual Issue Reporter Chrome extension.
+const DEFAULT_SYSTEM_PROMPT = `You fix visual issues reported via the Glitches Chrome extension.
 
 The issue body follows this structure — read EVERY section before touching any code:
 

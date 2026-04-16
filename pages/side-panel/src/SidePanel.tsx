@@ -290,12 +290,12 @@ export default function SidePanel() {
   }, []);
 
   return (
-    <Gate>
-      <div className="sidepanel-shell">
-        <DotGridBackground />
-        <div className="sidepanel-shell-gradient" />
-        {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
-        <div className={`sidepanel-shell-content${themeVeil ? 'sidepanel-shell-content--veil' : ''}`}>
+    <div className="sidepanel-shell">
+      <DotGridBackground />
+      <div className="sidepanel-shell-gradient" />
+      {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
+      <div className={`sidepanel-shell-content${themeVeil ? 'sidepanel-shell-content--veil' : ''}`}>
+        <Gate>
           {view === 'home' && !connectionsReady ? null : view === 'home' &&
             !githubConnected &&
             !jiraConnected &&
@@ -378,29 +378,23 @@ export default function SidePanel() {
               }}
             />
           )}
-        </div>
-        <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
-          {theme === 'default' ? (
-            <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
-              Built by <strong>Studio N.O.P.E.</strong>
-            </a>
-          ) : (
-            <>
-              <a
-                href="https://studionope.nl"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="sidepanel-footer-link">
-                Studio N.O.P.E.
-              </a>
-              <span className="sidepanel-footer-separator">x</span>
-              <strong className="sidepanel-footer-brand">
-                {availableThemes.find(t => t.id === theme)?.label ?? ''}
-              </strong>
-            </>
-          )}
-        </footer>
+        </Gate>
       </div>
-    </Gate>
+      <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
+        {theme === 'default' ? (
+          <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
+            Built by <strong>Studio N.O.P.E.</strong>
+          </a>
+        ) : (
+          <>
+            <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
+              Studio N.O.P.E.
+            </a>
+            <span className="sidepanel-footer-separator">x</span>
+            <strong className="sidepanel-footer-brand">{availableThemes.find(t => t.id === theme)?.label ?? ''}</strong>
+          </>
+        )}
+      </footer>
+    </div>
   );
 }

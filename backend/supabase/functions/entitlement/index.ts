@@ -56,10 +56,23 @@ Deno.serve(async req => {
   // Look up best current subscription
   const { data: subs } = await supa
     .from('subscriptions')
-    .select('status, current_period_end, trial_end, cancel_at_period_end')
+    .select('status, price_id, current_period_end, trial_end, cancel_at_period_end')
     .eq('account_email', identity.email);
 
   const subStatus = resolveStatus(subs ?? []);
+  const agencyPriceIds = [
+    Deno.env.get('STRIPE_PRICE_AGENCY_MONTHLY'),
+    Deno.env.get('STRIPE_PRICE_AGENCY_ANNUAL'),
+  ].filter((x): x is string => !!x);
+  const hasActiveAgencySub =
+    agencyPriceIds.length > 0 &&
+    (subs ?? []).some(
+      s =>
+        agencyPriceIds.includes(s.price_id) &&
+        (s.status === 'active' || s.status === 'trialing') &&
+        s.current_period_end &&
+        new Date(s.current_period_end).getTime() > Date.now(),
+    );
 
   // Check for redeemed license key
   const { data: redeemedKey } = await supa
@@ -90,6 +103,11 @@ Deno.serve(async req => {
 
   if (workspaceCtx && workspaceCtx.workspace.plan_status !== 'canceled') {
     effectiveStatus = workspaceCtx.workspace.plan_status === 'past_due' ? 'active' : workspaceCtx.workspace.plan_status;
+    effectivePlan = 'agency';
+  } else if (hasActiveAgencySub) {
+    // Paid Agency subscription but no workspace yet — surface as 'agency' so the
+    // UI can prompt first-run setup instead of falling back to the personal-plan CTA.
+    effectiveStatus = subStatus;
     effectivePlan = 'agency';
   } else if (subStatus !== 'none') {
     effectiveStatus = subStatus;

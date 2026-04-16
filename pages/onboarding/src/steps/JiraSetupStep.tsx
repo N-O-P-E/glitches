@@ -144,7 +144,7 @@ export default function JiraSetupStep({ onNext, onBack, onSkip }: JiraSetupStepP
                 Click <span className={inlineCode}>Create API token</span>
               </li>
               <li>
-                Give it a label, e.g. <span className={inlineCode}>Visual Issue Reporter</span>
+                Give it a label, e.g. <span className={inlineCode}>Glitches</span>
               </li>
               <li>Copy the generated token</li>
             </ol>

@@ -277,7 +277,7 @@ export default function ProductiveSetupStep({ onNext, onBack, onSkip }: Producti
                 Click <code className="code-inline">Generate API token</code>
               </li>
               <li>
-                Give it a label, e.g. <code className="code-inline">Visual Issue Reporter</code>
+                Give it a label, e.g. <code className="code-inline">Glitches</code>
               </li>
               <li>Copy the token and paste it above</li>
             </ol>
