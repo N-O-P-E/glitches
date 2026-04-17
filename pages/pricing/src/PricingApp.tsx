@@ -59,12 +59,8 @@ const PricingApp = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('email');
-    if (fromQuery) {
-      setEmail(fromQuery);
-      return;
-    }
+    // Email is shown for confirmation only — the backend re-derives it from
+    // the verified access token, so we read it straight from storage.
     chrome.storage.local.get('auth.cachedEmail', result => {
       const cached = result['auth.cachedEmail'] as string | undefined;
       if (cached) setEmail(cached);
@@ -72,17 +68,29 @@ const PricingApp = () => {
   }, []);
 
   const handleCheckout = async (plan: PlanId) => {
-    if (!email) {
-      setError('Open the extension side panel and sign in with Google first.');
-      return;
-    }
     setError(null);
     setPending(plan);
     try {
+      // Fetch the current access token from the background worker. The
+      // backend will reject `create-checkout` calls without a verified
+      // token, so `customer_email` is always the real signed-in identity
+      // — an attacker can't start a session impersonating anyone else.
+      const tokenRes = await new Promise<{ success: boolean; accessToken?: string; error?: string }>(resolve => {
+        chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive: false }, resolve);
+      });
+      if (!tokenRes?.success || !tokenRes.accessToken) {
+        setError('Open the extension side panel and sign in with Google first.');
+        setPending(null);
+        return;
+      }
+
       const res = await fetch(`${BACKEND}/create-checkout`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, plan: toCheckoutPlan(plan, cadence) }),
+        body: JSON.stringify({
+          googleAccessToken: tokenRes.accessToken,
+          plan: toCheckoutPlan(plan, cadence),
+        }),
       });
       const body = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
       if (!res.ok || !body.url) {

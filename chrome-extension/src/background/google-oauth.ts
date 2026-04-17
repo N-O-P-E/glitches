@@ -133,6 +133,18 @@ const handleGoogleSignIn = async (
       [GOOGLE_STORAGE_EMAIL]: email,
     });
 
+    // First-run onboarding: open the tab after a fresh interactive sign-in,
+    // but only once — subsequent cached-token pickups must not re-launch it.
+    // `interactive` is true exactly on the user-initiated "Continue with
+    // Google" click, which is the right moment to kick off setup.
+    const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
+    if (!onboardingCompleted) {
+      const onboardingUrl = chrome.runtime.getURL('onboarding/index.html');
+      const tabs = await chrome.tabs.query({});
+      const already = tabs.some(t => t.url === onboardingUrl);
+      if (!already) void chrome.tabs.create({ url: onboardingUrl });
+    }
+
     sendResponse({ success: true, email, accessToken });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'unknown' });

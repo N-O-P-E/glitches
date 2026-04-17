@@ -18,10 +18,29 @@ type View = 'home' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
 const Gate = ({ children }: { children: ReactNode }) => {
-  const { state: auth, signIn } = useGoogleSignIn();
+  const { state: auth, signIn, signOut } = useGoogleSignIn();
   const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
   const { state: ent, refresh } = useEntitlement(accessToken);
   const [redeeming, setRedeeming] = useState(false);
+
+  // Escape hatch shown on every state that happens AFTER sign-in but before
+  // the user is entitled — without it, anyone who signed in with the wrong
+  // Google account or hit the device cap had to uninstall to recover.
+  const switchAccount = (
+    <button
+      onClick={() => void signOut()}
+      style={{
+        marginTop: 16,
+        background: 'transparent',
+        border: 'none',
+        color: 'var(--nope-text-tertiary)',
+        fontSize: 12,
+        cursor: 'pointer',
+        textDecoration: 'underline',
+      }}>
+      Use a different account
+    </button>
+  );
 
   if (auth.status === 'idle' || auth.status === 'signing-in' || auth.status === 'error') {
     return (
@@ -32,11 +51,28 @@ const Gate = ({ children }: { children: ReactNode }) => {
       />
     );
   }
-  if (ent.status === 'loading') return <div style={{ padding: 24 }}>Loading…</div>;
+  if (ent.status === 'loading')
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Loading…</span>
+        {switchAccount}
+      </div>
+    );
   if (ent.status === 'error' && ent.code === 'device_limit_exceeded') {
-    return <div style={{ padding: 24 }}>Device limit reached. Open Settings to manage devices.</div>;
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Device limit reached. Open Settings to manage devices.</span>
+        {switchAccount}
+      </div>
+    );
   }
-  if (ent.status === 'error') return <div style={{ padding: 24 }}>Error: {ent.message}</div>;
+  if (ent.status === 'error')
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Error: {ent.message}</span>
+        {switchAccount}
+      </div>
+    );
   if (ent.claims.status === 'active' || ent.claims.status === 'trialing') return <>{children}</>;
   if (redeeming && accessToken) {
     return (
@@ -52,7 +88,9 @@ const Gate = ({ children }: { children: ReactNode }) => {
       />
     );
   }
-  return <PaywallView email={ent.claims.email} onRedeemKey={() => setRedeeming(true)} />;
+  return (
+    <PaywallView email={ent.claims.email} onRedeemKey={() => setRedeeming(true)} onSignOut={() => void signOut()} />
+  );
 };
 
 export default function SidePanel() {
@@ -84,13 +122,24 @@ export default function SidePanel() {
   const [connectionsReady, setConnectionsReady] = useState(false);
   const [themeVeil, setThemeVeil] = useState(false);
   const [baseTheme, setBaseTheme] = useState<'auto' | 'dark' | 'light'>('auto');
+  // "Use as screenshot/recording tool without connecting a platform" —
+  // once dismissed, skip the Connect-a-platform empty state even when
+  // no tracker is configured. Persisted so the decision survives
+  // reloads; re-appears only if the user explicitly clears it.
+  const [skipConnectorGate, setSkipConnectorGate] = useState(false);
 
-  // Load base theme from storage on mount
+  // Load base theme + skip-connector flag from storage on mount
   useEffect(() => {
-    chrome.storage.local.get('theme', result => {
+    chrome.storage.local.get(['theme', 'skipConnectorGate'], result => {
       const saved = result.theme as 'auto' | 'dark' | 'light' | undefined;
       if (saved) setBaseTheme(saved);
+      if (result.skipConnectorGate === true) setSkipConnectorGate(true);
     });
+  }, []);
+
+  const dismissConnectorGate = useCallback(() => {
+    setSkipConnectorGate(true);
+    void chrome.storage.local.set({ skipConnectorGate: true });
   }, []);
 
   /** Cross-fade the side panel + page when switching themes. applyFn runs at the midpoint. */
@@ -299,7 +348,8 @@ export default function SidePanel() {
           {view === 'home' && !connectionsReady ? null : view === 'home' &&
             !githubConnected &&
             !jiraConnected &&
-            !productiveConnected ? (
+            !productiveConnected &&
+            !skipConnectorGate ? (
             <section className="sidepanel-empty-state">
               <div className="sidepanel-empty-state-icon-wrap">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -312,12 +362,26 @@ export default function SidePanel() {
                   />
                 </svg>
               </div>
-              <h2 className="sidepanel-empty-state-title">Connect a platform</h2>
+              <h2 className="sidepanel-empty-state-title">Connect a platform or use as a screenshot tool</h2>
               <p className="sidepanel-empty-state-text">
-                You need at least one issue tracker connected to start reporting.
+                Connect an issue tracker to file bugs with one click, or skip and use Glitches just for screenshots and
+                screen recordings.
               </p>
               <button onClick={() => openSettings()} className="sidepanel-empty-state-btn">
                 Open Settings
+              </button>
+              <button
+                onClick={dismissConnectorGate}
+                style={{
+                  marginTop: 12,
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--nope-text-tertiary)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}>
+                Use without an issue tracker
               </button>
             </section>
           ) : view === 'home' ? (

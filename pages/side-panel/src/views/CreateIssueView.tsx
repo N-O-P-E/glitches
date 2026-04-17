@@ -1474,14 +1474,17 @@ export default function CreateIssueView({
 
         {error && (
           <div className="create-issue-error-banner" role="alert">
-            <span
-              dangerouslySetInnerHTML={{
-                __html: error.replace(
-                  /(https?:\/\/[^\s]+)/g,
-                  '<a href="$1" target="_blank" rel="noopener noreferrer" class="create-issue-error-link">$1</a>',
+            <span>
+              {error.split(/(https?:\/\/[^\s]+)/g).map((seg, i) =>
+                /^https?:\/\//.test(seg) ? (
+                  <a key={i} href={seg} target="_blank" rel="noopener noreferrer" className="create-issue-error-link">
+                    {seg}
+                  </a>
+                ) : (
+                  <span key={i}>{seg}</span>
                 ),
-              }}
-            />
+              )}
+            </span>
             <button
               type="button"
               onClick={() => {

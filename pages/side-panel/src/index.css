@@ -1730,6 +1730,13 @@ a {
 
 .sidepanel-shell-content {
   flex: 1;
+  /* Chrome side panel width is user-draggable and can't be locked via an
+     API. Cap the content at the design width so dragging the pane wider
+     just adds margins instead of stretching the layout — gives the
+     "fixed size" feel without fighting Chrome. */
+  width: 100%;
+  max-width: 400px;
+  margin-inline: auto;
   transition: opacity 180ms var(--nope-ease-out-cubic), filter 180ms var(--nope-ease-out-cubic);
   position: relative;
   z-index: 2;

@@ -32,7 +32,12 @@ const manifest = {
     type: 'module',
   },
   action: {
-    default_icon: 'icon-34.png',
+    default_icon: {
+      '16': 'icon-16.png',
+      '32': 'icon-32.png',
+      '48': 'icon-48.png',
+      '128': 'icon-128.png',
+    },
   },
   side_panel: {
     default_path: 'side-panel/index.html',
@@ -41,6 +46,9 @@ const manifest = {
   // B2B admin dashboard — opened from the Workspace card in options (admin role only)
   // and via direct URL chrome-extension://<id>/admin/index.html
   icons: {
+    '16': 'icon-16.png',
+    '32': 'icon-32.png',
+    '48': 'icon-48.png',
     '128': 'icon-128.png',
   },
   content_scripts: [

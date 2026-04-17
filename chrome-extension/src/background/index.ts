@@ -265,10 +265,13 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
-// Open onboarding page on fresh install
+// Onboarding is deferred until after Google sign-in — see handleGoogleSignIn
+// in google-oauth.ts. Opening it on install means the user has to sign into
+// Google in the side panel afterwards, which is the opposite of what we want:
+// the paywall/entitlement gate is the first thing that matters.
 chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'install') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
+    // No auto-tab; the extension icon flag in the toolbar signals installation.
   }
 });
 
@@ -539,8 +542,29 @@ chrome.runtime.onMessage.addListener(
 );
 
 // --- External messages from the marketing /invite landing page ---
-// Declared in manifest.externally_connectable.matches.
-chrome.runtime.onMessageExternal.addListener((message, _sender, sendResponse) => {
+// Declared in manifest.externally_connectable.matches. The match pattern
+// whitelists all paths on the marketing origin, so we additionally gate
+// on the exact sender path here — a third-party script or stored XSS
+// anywhere else on the domain must not be able to drive workspace
+// membership changes via `ACCEPT_INVITE_FROM_PAGE`.
+const MARKETING_ORIGIN = 'https://visual-issue-reporter.studionope.nl';
+const ALLOWED_EXTERNAL_PATHS = new Set(['/invite', '/invite.html', '/invite/', '/invite/index.html']);
+
+const isAllowedExternalSender = (sender: chrome.runtime.MessageSender): boolean => {
+  if (!sender.url) return false;
+  try {
+    const u = new URL(sender.url);
+    return u.origin === MARKETING_ORIGIN && ALLOWED_EXTERNAL_PATHS.has(u.pathname);
+  } catch {
+    return false;
+  }
+};
+
+chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => {
+  if (!isAllowedExternalSender(sender)) {
+    sendResponse({ ok: false, error: 'bad_sender' });
+    return false;
+  }
   if (message?.type === 'ACCEPT_INVITE_FROM_PAGE' && typeof message.token === 'string') {
     void activateInvite(message.token).then(result => {
       sendResponse({
@@ -1443,37 +1467,50 @@ const THEME_ICON_COLORS: Record<string, [number, number, number]> = {
   strix: [255, 219, 50], // yellow #FFDB32
 };
 
-const updateIconForTheme = async (themeId: string) => {
-  const targetColor = THEME_ICON_COLORS[themeId] ?? THEME_ICON_COLORS.default;
+const DEFAULT_ICON_PATHS = {
+  '16': 'icon-16.png',
+  '32': 'icon-32.png',
+  '48': 'icon-48.png',
+  '128': 'icon-128.png',
+};
 
+const updateIconForTheme = async (themeId: string) => {
+  // Default theme = the full-color Glitches brand mark. Tinting every
+  // non-transparent pixel to a single RGB would destroy the gradient, so
+  // just hand Chrome the full icon set and let it pick per DPI.
+  const targetColor = THEME_ICON_COLORS[themeId];
+  if (themeId === 'default' || !targetColor) {
+    await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
+    return;
+  }
+
+  // Branded themes (ask-phill, strix) still want a single-color accent —
+  // tint the 128px source so the result looks right even on high-DPI.
   try {
-    const response = await fetch(chrome.runtime.getURL('icon-34.png'));
+    const response = await fetch(chrome.runtime.getURL('icon-128.png'));
     const blob = await response.blob();
     const bitmap = await createImageBitmap(blob);
 
-    const canvas = new OffscreenCanvas(34, 34);
+    const canvas = new OffscreenCanvas(128, 128);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.drawImage(bitmap, 0, 0, 34, 34);
-    const imageData = ctx.getImageData(0, 0, 34, 34);
+    ctx.drawImage(bitmap, 0, 0, 128, 128);
+    const imageData = ctx.getImageData(0, 0, 128, 128);
     const data = imageData.data;
 
-    // Tint: replace non-transparent pixels with the target color, keeping alpha
     for (let i = 0; i < data.length; i += 4) {
       if (data[i + 3] > 0) {
         data[i] = targetColor[0];
         data[i + 1] = targetColor[1];
         data[i + 2] = targetColor[2];
-        // Keep original alpha
       }
     }
 
     ctx.putImageData(imageData, 0, 0);
     await chrome.action.setIcon({ imageData: imageData as unknown as ImageData });
   } catch {
-    // Fallback to default icon
-    await chrome.action.setIcon({ path: 'icon-34.png' });
+    await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
   }
 };
 

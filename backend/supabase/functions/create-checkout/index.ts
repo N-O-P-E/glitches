@@ -1,9 +1,14 @@
 // create-checkout/index.ts
-// Accepts `plan: 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual'` and
-// resolves to a Stripe price id. Agency plans require Agency-tier price ids to
-// be set in Supabase secrets; see QUESTIONS.md §B2B-1 for setup.
+// Starts a Stripe Checkout session. Requires caller auth so `customer_email`
+// is always the verified signed-in identity — attacker cannot force a
+// subscription under someone else's email.
+//
+// Accepts `plan: 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual'`
+// and resolves to a Stripe price id. Agency plans require Agency-tier price
+// ids to be set in Supabase secrets; see QUESTIONS.md §B2B-1 for setup.
 
 import { preflight, corsHeaders } from '../_shared/cors.ts';
+import { verifyGoogleAccessToken } from '../_shared/google.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 
 type Plan = 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual';
@@ -20,8 +25,15 @@ Deno.serve(async req => {
   if (pre) return pre;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const body = (await req.json().catch(() => null)) as { email?: string; plan?: Plan } | null;
-  if (!body?.email || !body.plan) return json({ error: 'missing_fields' }, 400);
+  const body = (await req.json().catch(() => null)) as { googleAccessToken?: string; plan?: Plan } | null;
+  if (!body?.googleAccessToken || !body.plan) return json({ error: 'missing_fields' }, 400);
+
+  let identity;
+  try {
+    identity = await verifyGoogleAccessToken(body.googleAccessToken);
+  } catch (e) {
+    return json({ error: 'google_auth_failed', message: String(e) }, 401);
+  }
 
   const envKey = PRICE_ENV[body.plan];
   if (!envKey) return json({ error: 'invalid_plan' }, 400);
@@ -33,13 +45,13 @@ Deno.serve(async req => {
 
   const session = await stripeClient().checkout.sessions.create({
     mode: 'subscription',
-    customer_email: body.email.toLowerCase(),
+    customer_email: identity.email,
     line_items: [{ price: priceId, quantity: 1 }],
     subscription_data: { trial_period_days: 7 },
     success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl}/cancelled`,
     allow_promotion_codes: true,
-    metadata: { app: 'glitches', plan: body.plan },
+    metadata: { app: 'glitches', plan: body.plan, account_email: identity.email },
   });
 
   return json({ url: session.url });

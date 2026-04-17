@@ -1,6 +1,6 @@
-type Props = { email: string; onRedeemKey: () => void };
+type Props = { email: string; onRedeemKey: () => void; onSignOut: () => void };
 
-export const PaywallView = ({ email, onRedeemKey }: Props) => {
+export const PaywallView = ({ email, onRedeemKey, onSignOut }: Props) => {
   const openPricing = () => {
     chrome.tabs.create({
       url: chrome.runtime.getURL(`pricing/index.html?email=${encodeURIComponent(email)}`),
@@ -43,6 +43,19 @@ export const PaywallView = ({ email, onRedeemKey }: Props) => {
           textDecoration: 'underline',
         }}>
         I have a license key
+      </button>
+      <button
+        onClick={onSignOut}
+        style={{
+          marginTop: 4,
+          background: 'transparent',
+          border: 'none',
+          color: 'var(--nope-text-tertiary)',
+          fontSize: 12,
+          cursor: 'pointer',
+          textDecoration: 'underline',
+        }}>
+        Use a different account
       </button>
     </section>
   );

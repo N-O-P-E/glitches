@@ -62,10 +62,15 @@ Deno.serve(async req => {
     const changedIsAgency = !!changedPriceId && agencyPriceIds.includes(changedPriceId);
 
     if (changedIsAgency) {
+      // Match on stripe_customer_id (immutable, unique per Customer), NOT
+      // customer.email — email is user-settable at Stripe Checkout, so
+      // joining on it would let anyone who creates a Stripe customer with
+      // a victim's email flip the victim's workspace plan_status on
+      // lifecycle events (see 0006_workspace_stripe_customer.sql).
       const { data: ownedWorkspace } = await supa
         .from('workspaces')
         .select('id, plan_status')
-        .eq('owner_email', ownerEmail)
+        .eq('stripe_customer_id', sub.customer as string)
         .is('deleted_at', null)
         .maybeSingle();
 

@@ -50,7 +50,7 @@ Deno.serve(async req => {
 
     const { data: subs, error: subErr } = await supa
       .from('subscriptions')
-      .select('status, price_id')
+      .select('status, price_id, stripe_customer_id')
       .eq('account_email', email)
       .in('status', ['trialing', 'active']);
     if (subErr) throw new WorkspaceError('db_error', 500, subErr.message);
@@ -61,6 +61,9 @@ Deno.serve(async req => {
 
     // Transactional-ish: create workspace, then member, then integration.
     // Supabase JS doesn't expose explicit transactions, so order matters for cleanup on failure.
+    // `stripe_customer_id` is the immutable join key the webhook uses to
+    // locate the workspace on subscription-lifecycle events — never trust
+    // `customer.email` for that, it's user-settable in Stripe Checkout.
     const { data: ws, error: wsErr } = await supa
       .from('workspaces')
       .insert({
@@ -68,6 +71,7 @@ Deno.serve(async req => {
         owner_email: email,
         plan_tier: 'agency',
         plan_status: sub.status,
+        stripe_customer_id: sub.stripe_customer_id ?? null,
       })
       .select('*')
       .single();
