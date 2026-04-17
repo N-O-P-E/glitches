@@ -16,10 +16,13 @@ export interface Workspace {
   id: string;
   name: string;
   owner_email: string;
-  plan_tier: 'agency';
+  // 'agency' is legacy (pre-Solo/Team/Enterprise rename); kept readable so
+  // existing workspaces continue to resolve.
+  plan_tier: 'team' | 'enterprise' | 'agency';
   plan_status: 'trialing' | 'active' | 'past_due' | 'canceled';
   seat_limit: number;
   past_due_since: string | null;
+  stripe_customer_id: string | null;
   created_at: string;
   deleted_at: string | null;
 }

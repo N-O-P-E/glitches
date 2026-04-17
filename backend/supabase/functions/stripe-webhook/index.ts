@@ -51,17 +51,20 @@ Deno.serve(async req => {
       updated_at: new Date().toISOString(),
     });
 
-    // Propagate status to any workspace owned by this email, but only if the
-    // changed subscription is actually the Agency plan (monthly or annual).
-    // Otherwise a personal-plan cancellation would wrongly freeze the workspace.
-    const agencyPriceIds = [
-      Deno.env.get('STRIPE_PRICE_AGENCY_MONTHLY'),
-      Deno.env.get('STRIPE_PRICE_AGENCY_ANNUAL'),
+    // Propagate status to any workspace bound to this Stripe customer, but
+    // only if the changed subscription is a workspace-tier plan (Team or
+    // Enterprise). A Solo cancellation should never freeze a shared
+    // workspace.
+    const workspacePriceIds = [
+      Deno.env.get('STRIPE_PRICE_TEAM_MONTHLY'),
+      Deno.env.get('STRIPE_PRICE_TEAM_ANNUAL'),
+      Deno.env.get('STRIPE_PRICE_ENTERPRISE_MONTHLY'),
+      Deno.env.get('STRIPE_PRICE_ENTERPRISE_ANNUAL'),
     ].filter((x): x is string => !!x);
     const changedPriceId = sub.items.data[0]?.price.id;
-    const changedIsAgency = !!changedPriceId && agencyPriceIds.includes(changedPriceId);
+    const changedIsWorkspacePlan = !!changedPriceId && workspacePriceIds.includes(changedPriceId);
 
-    if (changedIsAgency) {
+    if (changedIsWorkspacePlan) {
       // Match on stripe_customer_id (immutable, unique per Customer), NOT
       // customer.email — email is user-settable at Stripe Checkout, so
       // joining on it would let anyone who creates a Stripe customer with

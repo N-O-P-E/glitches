@@ -1,17 +1,35 @@
 // create-workspace/index.ts
 //
-// First-run setup for an admin who just bought the Agency plan.
+// First-run setup for an admin who just bought a Team or Enterprise plan.
 // Input:  { googleAccessToken, name, cloudId, siteName, siteUrl }
 // Output: { workspace, member }
 //
-// Validates: caller has an agency subscription, caller isn't already in a workspace.
-// Creates:   workspaces row + workspace_integrations row + admin member row (owner).
+// Validates: caller has a workspace-eligible subscription (Team or Enterprise),
+//            caller isn't already in a workspace.
+// Creates:   workspaces row (plan_tier + seat_limit derived from the
+//            subscription's price id) + workspace_integrations row +
+//            admin member row (owner).
 
 import { preflight } from '../_shared/cors.ts';
 import { verifyGoogleAccessToken } from '../_shared/google.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { errorResponse, json } from '../_shared/http.ts';
 import { WorkspaceError, getCallerMembership } from '../_shared/workspaces.ts';
+
+type WorkspaceTier = 'team' | 'enterprise';
+
+const tierByPriceId = (): Map<string, { tier: WorkspaceTier; seatLimit: number }> => {
+  const map = new Map<string, { tier: WorkspaceTier; seatLimit: number }>();
+  const add = (tier: WorkspaceTier, seatLimit: number, envKey: string) => {
+    const id = Deno.env.get(envKey);
+    if (id) map.set(id, { tier, seatLimit });
+  };
+  add('team', 10, 'STRIPE_PRICE_TEAM_MONTHLY');
+  add('team', 10, 'STRIPE_PRICE_TEAM_ANNUAL');
+  add('enterprise', 25, 'STRIPE_PRICE_ENTERPRISE_MONTHLY');
+  add('enterprise', 25, 'STRIPE_PRICE_ENTERPRISE_ANNUAL');
+  return map;
+};
 
 interface Body {
   googleAccessToken?: string;
@@ -39,14 +57,13 @@ Deno.serve(async req => {
     const existing = await getCallerMembership(supa, email);
     if (existing) throw new WorkspaceError('already_in_workspace', 409);
 
-    // Verify caller has an active/trialing Agency subscription (monthly or annual).
-    // Price IDs are set via STRIPE_PRICE_AGENCY_MONTHLY / _ANNUAL secrets; absence of
-    // both disables workspace creation entirely (safer than a permissive default).
-    const agencyPriceIds = [
-      Deno.env.get('STRIPE_PRICE_AGENCY_MONTHLY'),
-      Deno.env.get('STRIPE_PRICE_AGENCY_ANNUAL'),
-    ].filter((x): x is string => !!x);
-    if (agencyPriceIds.length === 0) throw new WorkspaceError('server_misconfig', 500, 'STRIPE_PRICE_AGENCY_* not set');
+    // Verify the caller has an active/trialing workspace-eligible subscription
+    // (Team or Enterprise; Solo doesn't own a workspace). Price IDs come from
+    // per-tier Supabase secrets — absence of all four disables workspace
+    // creation entirely (safer than a permissive default).
+    const priceIdMap = tierByPriceId();
+    if (priceIdMap.size === 0)
+      throw new WorkspaceError('server_misconfig', 500, 'STRIPE_PRICE_TEAM_* / _ENTERPRISE_* not set');
 
     const { data: subs, error: subErr } = await supa
       .from('subscriptions')
@@ -54,8 +71,9 @@ Deno.serve(async req => {
       .eq('account_email', email)
       .in('status', ['trialing', 'active']);
     if (subErr) throw new WorkspaceError('db_error', 500, subErr.message);
-    const sub = (subs ?? []).find(s => agencyPriceIds.includes(s.price_id));
-    if (!sub) throw new WorkspaceError('no_agency_subscription', 402);
+    const sub = (subs ?? []).find(s => priceIdMap.has(s.price_id));
+    if (!sub) throw new WorkspaceError('no_workspace_subscription', 402);
+    const tierConfig = priceIdMap.get(sub.price_id)!;
 
     await supa.from('accounts').upsert({ email });
 
@@ -69,8 +87,9 @@ Deno.serve(async req => {
       .insert({
         name: body.name.trim().slice(0, 120),
         owner_email: email,
-        plan_tier: 'agency',
+        plan_tier: tierConfig.tier,
         plan_status: sub.status,
+        seat_limit: tierConfig.seatLimit,
         stripe_customer_id: sub.stripe_customer_id ?? null,
       })
       .select('*')

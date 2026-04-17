@@ -60,19 +60,31 @@ Deno.serve(async req => {
     .eq('account_email', identity.email);
 
   const subStatus = resolveStatus(subs ?? []);
-  const agencyPriceIds = [
-    Deno.env.get('STRIPE_PRICE_AGENCY_MONTHLY'),
-    Deno.env.get('STRIPE_PRICE_AGENCY_ANNUAL'),
-  ].filter((x): x is string => !!x);
-  const hasActiveAgencySub =
-    agencyPriceIds.length > 0 &&
-    (subs ?? []).some(
-      s =>
-        agencyPriceIds.includes(s.price_id) &&
-        (s.status === 'active' || s.status === 'trialing') &&
-        s.current_period_end &&
-        new Date(s.current_period_end).getTime() > Date.now(),
-    );
+
+  // Map each currently-active subscription price-id back to a tier. Team +
+  // Enterprise are "workspace-eligible" — the admin can create a shared
+  // workspace and invite seats. Solo is single-user.
+  const tierByPriceId = new Map<string, 'solo' | 'team' | 'enterprise'>();
+  const push = (tier: 'solo' | 'team' | 'enterprise', envKey: string) => {
+    const id = Deno.env.get(envKey);
+    if (id) tierByPriceId.set(id, tier);
+  };
+  push('solo', 'STRIPE_PRICE_SOLO_MONTHLY');
+  push('solo', 'STRIPE_PRICE_SOLO_ANNUAL');
+  push('team', 'STRIPE_PRICE_TEAM_MONTHLY');
+  push('team', 'STRIPE_PRICE_TEAM_ANNUAL');
+  push('enterprise', 'STRIPE_PRICE_ENTERPRISE_MONTHLY');
+  push('enterprise', 'STRIPE_PRICE_ENTERPRISE_ANNUAL');
+
+  const activeSub = (subs ?? []).find(
+    s =>
+      (s.status === 'active' || s.status === 'trialing') &&
+      s.current_period_end &&
+      new Date(s.current_period_end).getTime() > Date.now() &&
+      tierByPriceId.has(s.price_id),
+  );
+  const activeSubTier = activeSub ? (tierByPriceId.get(activeSub.price_id) ?? null) : null;
+  const hasWorkspacePlanSub = activeSubTier === 'team' || activeSubTier === 'enterprise';
 
   // Check for redeemed license key
   const { data: redeemedKey } = await supa
@@ -102,16 +114,23 @@ Deno.serve(async req => {
   let effectivePlan: EntitlementClaims['plan'] = null;
 
   if (workspaceCtx && workspaceCtx.workspace.plan_status !== 'canceled') {
+    // Workspace member inherits the workspace's tier (team or enterprise).
     effectiveStatus = workspaceCtx.workspace.plan_status === 'past_due' ? 'active' : workspaceCtx.workspace.plan_status;
-    effectivePlan = 'agency';
-  } else if (hasActiveAgencySub) {
-    // Paid Agency subscription but no workspace yet — surface as 'agency' so the
-    // UI can prompt first-run setup instead of falling back to the personal-plan CTA.
+    effectivePlan = (workspaceCtx.workspace.plan_tier as 'team' | 'enterprise' | 'agency') ?? 'team';
+  } else if (hasWorkspacePlanSub) {
+    // Paid Team / Enterprise subscription but no workspace yet — surface the
+    // tier so the UI can prompt first-run setup instead of falling back to
+    // the Solo CTA.
     effectiveStatus = subStatus;
-    effectivePlan = 'agency';
+    effectivePlan = activeSubTier; // 'team' | 'enterprise'
+  } else if (activeSubTier === 'solo') {
+    effectiveStatus = subStatus;
+    effectivePlan = 'solo';
   } else if (subStatus !== 'none') {
+    // Fallback for legacy subscriptions whose price id isn't in the current
+    // env map — treat as Solo so existing paying users don't get blocked.
     effectiveStatus = subStatus;
-    effectivePlan = 'personal';
+    effectivePlan = 'solo';
   } else if (redeemedKey) {
     effectiveStatus = 'active';
     effectivePlan = 'key';

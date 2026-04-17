@@ -4,8 +4,14 @@ import { useEffect, useState } from 'react';
 const BACKEND = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 
 type Cadence = 'monthly' | 'annual';
-type PlanId = 'personal' | 'agency';
-type CheckoutPlan = 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual';
+type PlanId = 'solo' | 'team' | 'enterprise';
+type CheckoutPlan =
+  | 'solo-monthly'
+  | 'solo-annual'
+  | 'team-monthly'
+  | 'team-annual'
+  | 'enterprise-monthly'
+  | 'enterprise-annual';
 
 interface PlanCopy {
   id: PlanId;
@@ -19,38 +25,58 @@ interface PlanCopy {
 
 const PLANS: PlanCopy[] = [
   {
-    id: 'personal',
-    name: 'Personal',
-    tagline: 'For solo reporters and small projects.',
+    id: 'solo',
+    name: 'Solo',
+    tagline: 'For individual reporters.',
     pricing: {
-      monthly: { price: '$12.99', cadence: '/month', billed: 'Billed monthly' },
-      annual: { price: '$9.99', cadence: '/month', billed: '$119.88 billed yearly' },
+      monthly: { price: '€5.99', cadence: '/month', billed: 'Billed monthly · 1 seat' },
+      annual: { price: '€4.99', cadence: '/month', billed: '€59.88 billed yearly · 1 seat' },
     },
-    features: ['7-day free trial', 'Use on up to 3 devices', 'GitHub, Jira & Productive', 'Cancel anytime'],
+    features: ['7-day free trial', '1 seat', 'GitHub, Jira & Productive', 'Up to 3 devices', 'Cancel anytime'],
     cta: 'Start 7-day free trial',
   },
   {
-    id: 'agency',
-    name: 'Agency',
-    tagline: 'For teams shipping client work together.',
+    id: 'team',
+    name: 'Team',
+    tagline: 'For small teams shipping together.',
     pricing: {
-      monthly: { price: '$49.99', cadence: '/month', billed: 'Billed monthly · 10 seats included' },
-      annual: { price: '$39.99', cadence: '/month', billed: '$479.88 billed yearly · 10 seats included' },
+      monthly: { price: '€23.99', cadence: '/month', billed: 'Billed monthly · 10 seats included' },
+      annual: { price: '€19.99', cadence: '/month', billed: '€239.88 billed yearly · 10 seats included' },
     },
     features: [
       '7-day free trial',
-      'Up to 10 team members',
+      '10 seats included · €2.99 per extra seat',
       'Shared workspace + invite links',
       'Client-facing role (Jira-only)',
+      'Email support',
       'Cancel anytime',
+    ],
+    cta: 'Start 7-day free trial',
+  },
+  {
+    id: 'enterprise',
+    name: 'Enterprise',
+    tagline: 'For agencies with real stakes.',
+    pricing: {
+      monthly: { price: '€59.99', cadence: '/month', billed: 'Billed monthly · 25 seats included' },
+      annual: { price: '€49.99', cadence: '/month', billed: '€599.88 billed yearly · 25 seats included' },
+    },
+    features: [
+      'Everything in Team, plus:',
+      '25 seats included · €2.49 per extra seat',
+      'Google Workspace domain lock',
+      'Audit log export (CSV)',
+      'White-label side panel',
+      '1-year history retention',
+      'Priority Slack support · 4h SLA',
+      'Custom DPA + onboarding call',
     ],
     cta: 'Start 7-day free trial',
     highlight: 'Most popular',
   },
 ];
 
-const toCheckoutPlan = (id: PlanId, cadence: Cadence): CheckoutPlan =>
-  id === 'agency' ? (`agency-${cadence}` as CheckoutPlan) : (cadence as CheckoutPlan);
+const toCheckoutPlan = (id: PlanId, cadence: Cadence): CheckoutPlan => `${id}-${cadence}` as CheckoutPlan;
 
 const PricingApp = () => {
   const [email, setEmail] = useState<string | null>(null);
@@ -59,8 +85,6 @@ const PricingApp = () => {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Email is shown for confirmation only — the backend re-derives it from
-    // the verified access token, so we read it straight from storage.
     chrome.storage.local.get('auth.cachedEmail', result => {
       const cached = result['auth.cachedEmail'] as string | undefined;
       if (cached) setEmail(cached);
@@ -71,10 +95,6 @@ const PricingApp = () => {
     setError(null);
     setPending(plan);
     try {
-      // Fetch the current access token from the background worker. The
-      // backend will reject `create-checkout` calls without a verified
-      // token, so `customer_email` is always the real signed-in identity
-      // — an attacker can't start a session impersonating anyone else.
       const tokenRes = await new Promise<{ success: boolean; accessToken?: string; error?: string }>(resolve => {
         chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive: false }, resolve);
       });
@@ -118,7 +138,7 @@ const PricingApp = () => {
         }}
       />
 
-      <div className="relative" style={{ maxWidth: 960, margin: '0 auto', padding: '64px 24px 120px', zIndex: 2 }}>
+      <div className="relative" style={{ maxWidth: 1120, margin: '0 auto', padding: '64px 24px 120px', zIndex: 2 }}>
         <header style={{ textAlign: 'center', marginBottom: 40 }}>
           <p
             style={{
@@ -146,10 +166,10 @@ const PricingApp = () => {
               fontSize: 14,
               color: 'var(--nope-text-secondary)',
               margin: 0,
-              maxWidth: 440,
+              maxWidth: 480,
               marginInline: 'auto',
             }}>
-            Start with a 7-day free trial. Cancel anytime.
+            Start with a 7-day free trial. Cancel anytime. Annual billing saves 2 months.
           </p>
           {email && (
             <p style={{ marginTop: 16, fontSize: 12, color: 'var(--nope-text-tertiary)' }}>
@@ -206,7 +226,7 @@ const PricingApp = () => {
                         color: active ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
                         letterSpacing: 0.4,
                       }}>
-                      SAVE 20%
+                      2 MONTHS FREE
                     </span>
                   )}
                 </button>
@@ -219,13 +239,13 @@ const PricingApp = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
             gap: 16,
             marginBottom: 32,
           }}>
           {PLANS.map(plan => {
             const price = plan.pricing[cadence];
-            const isFeatured = plan.id === 'agency';
+            const isFeatured = plan.id === 'enterprise';
             const isPending = pending === plan.id;
             return (
               <article
@@ -271,14 +291,7 @@ const PricingApp = () => {
                     }}>
                     {plan.name}
                   </h2>
-                  <p
-                    style={{
-                      margin: '0 0 16px',
-                      fontSize: 13,
-                      color: 'var(--nope-text-tertiary)',
-                    }}>
-                    {plan.tagline}
-                  </p>
+                  <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--nope-text-tertiary)' }}>{plan.tagline}</p>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: 4 }}>
                     <span
                       style={{
@@ -292,14 +305,7 @@ const PricingApp = () => {
                     </span>
                     <span style={{ fontSize: 14, color: 'var(--nope-text-tertiary)' }}>{price.cadence}</span>
                   </div>
-                  <p
-                    style={{
-                      margin: '6px 0 0',
-                      fontSize: 12,
-                      color: 'var(--nope-text-tertiary)',
-                    }}>
-                    {price.billed}
-                  </p>
+                  <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--nope-text-tertiary)' }}>{price.billed}</p>
                 </div>
 
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
@@ -354,13 +360,7 @@ const PricingApp = () => {
         </div>
 
         {error && (
-          <p
-            style={{
-              textAlign: 'center',
-              color: 'var(--nope-accent-red)',
-              fontSize: 13,
-              margin: '0 0 24px',
-            }}>
+          <p style={{ textAlign: 'center', color: 'var(--nope-accent-red)', fontSize: 13, margin: '0 0 24px' }}>
             {error}
           </p>
         )}

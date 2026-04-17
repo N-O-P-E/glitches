@@ -4,7 +4,9 @@ import { SignJWT, jwtVerify } from 'https://deno.land/x/jose@v5.9.6/index.ts';
 export type EntitlementClaims = {
   email: string;
   status: 'active' | 'trialing' | 'expired' | 'none';
-  plan: 'personal' | 'key' | 'agency' | null;
+  // 'personal' / 'agency' are retained as aliases for existing JWTs in the
+  // wild (24h TTL); new issuances use 'solo' / 'team' / 'enterprise'.
+  plan: 'solo' | 'team' | 'enterprise' | 'personal' | 'agency' | 'key' | null;
   deviceId: string;
   // B2B workspace context — all null for B2C users.
   workspace_id: string | null;

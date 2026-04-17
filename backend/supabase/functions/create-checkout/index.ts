@@ -1,23 +1,31 @@
 // create-checkout/index.ts
 // Starts a Stripe Checkout session. Requires caller auth so `customer_email`
-// is always the verified signed-in identity — attacker cannot force a
+// is always the verified signed-in identity — an attacker cannot force a
 // subscription under someone else's email.
 //
-// Accepts `plan: 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual'`
-// and resolves to a Stripe price id. Agency plans require Agency-tier price
-// ids to be set in Supabase secrets; see QUESTIONS.md §B2B-1 for setup.
+// Accepts six plan codes — three tiers (solo / team / enterprise) × two
+// cadences (monthly / annual). Each maps to a Stripe price id via a
+// Supabase secret; absence of the secret makes that plan unreachable.
 
 import { preflight, corsHeaders } from '../_shared/cors.ts';
 import { verifyGoogleAccessToken } from '../_shared/google.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 
-type Plan = 'monthly' | 'annual' | 'agency-monthly' | 'agency-annual';
+type Plan =
+  | 'solo-monthly'
+  | 'solo-annual'
+  | 'team-monthly'
+  | 'team-annual'
+  | 'enterprise-monthly'
+  | 'enterprise-annual';
 
 const PRICE_ENV: Record<Plan, string> = {
-  monthly: 'STRIPE_PRICE_PERSONAL_MONTHLY',
-  annual: 'STRIPE_PRICE_PERSONAL_ANNUAL',
-  'agency-monthly': 'STRIPE_PRICE_AGENCY_MONTHLY',
-  'agency-annual': 'STRIPE_PRICE_AGENCY_ANNUAL',
+  'solo-monthly': 'STRIPE_PRICE_SOLO_MONTHLY',
+  'solo-annual': 'STRIPE_PRICE_SOLO_ANNUAL',
+  'team-monthly': 'STRIPE_PRICE_TEAM_MONTHLY',
+  'team-annual': 'STRIPE_PRICE_TEAM_ANNUAL',
+  'enterprise-monthly': 'STRIPE_PRICE_ENTERPRISE_MONTHLY',
+  'enterprise-annual': 'STRIPE_PRICE_ENTERPRISE_ANNUAL',
 };
 
 Deno.serve(async req => {

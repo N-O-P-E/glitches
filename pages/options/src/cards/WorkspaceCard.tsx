@@ -5,7 +5,7 @@ import type { WorkspaceRole } from '@extension/shared';
 // Reads from cached entitlement JWT claims. Keeps this card independent of the
 // side-panel hook so options can render without side-panel's auth state.
 interface CachedClaims {
-  plan: 'personal' | 'key' | 'agency' | null;
+  plan: 'solo' | 'team' | 'enterprise' | 'personal' | 'agency' | 'key' | null;
   workspace_id: string | null;
   workspace_role: WorkspaceRole | null;
   workspace_site_name: string | null;
@@ -106,14 +106,16 @@ const WorkspaceCard = () => {
     );
   }
 
-  // Agency subscriber without a workspace yet — offer first-run setup.
-  if (claims?.plan === 'agency' && !claims.workspace_role) {
+  // Team/Enterprise subscriber without a workspace yet — offer first-run setup.
+  const isWorkspacePlan = claims?.plan === 'team' || claims?.plan === 'enterprise' || claims?.plan === 'agency';
+  if (isWorkspacePlan && !claims?.workspace_role) {
+    const tierLabel = claims?.plan === 'team' ? 'Team' : 'Enterprise';
     return (
       <section>
         <SettingsCard
           title="Workspace"
           status="orange"
-          headerRight={<span className="text-text-tertiary text-xs">Agency · setup pending</span>}>
+          headerRight={<span className="text-text-tertiary text-xs">{tierLabel} · setup pending</span>}>
           <div className="card-section">
             <FormField
               label="Finish setting up your workspace"

@@ -4,7 +4,9 @@ const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 export type Entitlement = {
   email: string;
   status: 'active' | 'trialing' | 'expired' | 'none';
-  plan: 'personal' | 'key' | 'agency' | null;
+  // 'personal' / 'agency' are retained as backward-compat aliases for
+  // cached JWTs minted before the Solo/Team/Enterprise rename.
+  plan: 'solo' | 'team' | 'enterprise' | 'personal' | 'agency' | 'key' | null;
   deviceId: string;
   // B2B workspace context — all null for B2C users.
   workspace_id: string | null;
