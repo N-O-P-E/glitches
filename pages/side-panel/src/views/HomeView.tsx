@@ -202,32 +202,54 @@ export default function HomeView({
 
   // Load settings from storage
   useEffect(() => {
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean }) => {
-      setPatConnected(!!response?.connected);
-    });
-    // Load JIRA status
-    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
-      setJiraConnected(!!response?.connected);
-    });
-    // Load Productive status
-    chrome.runtime.sendMessage(
-      { type: 'CHECK_PRODUCTIVE_STATUS' },
-      (response: { connected: boolean; displayName?: string }) => {
-        setProductiveConnected(!!response?.connected);
-        if (response?.displayName) setProductiveUser(response.displayName);
-      },
-    );
-    chrome.storage.local.get(
-      ['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain', 'productiveUser'],
-      result => {
-        if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
-        if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
-        if (result.productiveUser) setProductiveUser(result.productiveUser as string);
-        if (result.selectedJiraProject) {
-          setSelectedJiraProject(result.selectedJiraProject as string);
-        }
-      },
-    );
+    const refreshStatuses = () => {
+      chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean }) => {
+        setPatConnected(!!response?.connected);
+      });
+      chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (response: { connected: boolean }) => {
+        setJiraConnected(!!response?.connected);
+      });
+      chrome.runtime.sendMessage(
+        { type: 'CHECK_PRODUCTIVE_STATUS' },
+        (response: { connected: boolean; displayName?: string }) => {
+          setProductiveConnected(!!response?.connected);
+          if (response?.displayName) setProductiveUser(response.displayName);
+        },
+      );
+      chrome.storage.local.get(
+        ['githubPatUser', 'selectedJiraProject', 'jiraProjectList', 'jiraDomain', 'productiveUser'],
+        result => {
+          if (result.githubPatUser) setGithubUsername(result.githubPatUser as string);
+          if (result.jiraDomain) setJiraDomain(result.jiraDomain as string);
+          if (result.productiveUser) setProductiveUser(result.productiveUser as string);
+          if (result.selectedJiraProject) {
+            setSelectedJiraProject(result.selectedJiraProject as string);
+          }
+        },
+      );
+    };
+
+    refreshStatuses();
+
+    const watchedKeys = [
+      'githubPat',
+      'githubToken',
+      'githubPatUser',
+      'jiraToken',
+      'jiraDomain',
+      'jiraEmail',
+      'productiveToken',
+      'productiveOrgId',
+      'productiveUser',
+      'selectedJiraProject',
+    ];
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if (watchedKeys.some(key => key in changes)) {
+        refreshStatuses();
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
   // Listen for tool switch messages from content-UI
