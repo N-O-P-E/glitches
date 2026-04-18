@@ -33,7 +33,39 @@ export interface ValidateJiraLicenseResponse {
   error?: string;
 }
 
-// --- Authentication ---
+// --- OAuth 2.0 (3LO) ---
+//
+// The OAuth handshake happens entirely in the background (service worker)
+// because only that context can call `chrome.identity.launchWebAuthFlow`.
+// The UI sends START_JIRA_OAUTH, the background runs the full flow and
+// resolves when tokens are in storage — no intermediate code round-trip.
+
+export interface StartJiraOauthMessage {
+  type: 'START_JIRA_OAUTH';
+}
+
+export interface StartJiraOauthResponse {
+  success: boolean;
+  displayName?: string;
+  site?: { cloudId: string; name: string; url: string };
+  error?: string;
+}
+
+export interface CheckJiraOauthStatusMessage {
+  type: 'CHECK_JIRA_OAUTH_STATUS';
+}
+
+export interface CheckJiraOauthStatusResponse {
+  connected: boolean;
+  displayName?: string;
+  site?: { cloudId: string; name: string; url: string };
+}
+
+export interface DisconnectJiraOauthMessage {
+  type: 'DISCONNECT_JIRA_OAUTH';
+}
+
+// --- Legacy Authentication (API token — being phased out in favor of OAuth) ---
 
 export interface ValidateJiraTokenMessage {
   type: 'VALIDATE_JIRA_TOKEN';
@@ -160,6 +192,59 @@ export interface CreateJiraIssueResponse {
   error?: string;
 }
 
+// --- Comment on existing issue ---
+
+export interface JiraIssueSummary {
+  key: string;
+  summary: string;
+  issueType?: string;
+}
+
+export interface FetchJiraProjectIssuesMessage {
+  type: 'FETCH_JIRA_PROJECT_ISSUES';
+  payload: { projectKey: string; query?: string };
+}
+
+export interface FetchJiraProjectIssuesResponse {
+  success: boolean;
+  issues?: JiraIssueSummary[];
+  error?: string;
+}
+
+export interface JiraMentionToken {
+  accountId: string;
+  displayName: string;
+}
+
+/** Segments that make up a comment body: plain text or a @mention token. */
+export type JiraCommentSegment =
+  | { type: 'text'; text: string }
+  | { type: 'mention'; accountId: string; displayName: string };
+
+export interface AddJiraCommentMessage {
+  type: 'ADD_JIRA_COMMENT';
+  payload: {
+    issueKey: string;
+    segments: JiraCommentSegment[];
+    screenshotDataUrl?: string;
+    annotatedScreenshotDataUrl?: string;
+    videoDataUrl?: string;
+    videoUrl?: string;
+    videoDurationMs?: number;
+    includeEnvironment?: boolean;
+    pageUrl?: string;
+    browserMetadata?: BrowserMetadata;
+  };
+}
+
+export interface AddJiraCommentResponse {
+  success: boolean;
+  issueUrl?: string;
+  commentUrl?: string;
+  commentId?: string;
+  error?: string;
+}
+
 export type JiraMessage =
   | ValidateJiraLicenseMessage
   | ValidateJiraTokenMessage
@@ -170,5 +255,7 @@ export type JiraMessage =
   | FetchJiraIssueTypesMessage
   | FetchJiraAssigneesMessage
   | FetchJiraPrioritiesMessage
+  | FetchJiraProjectIssuesMessage
   | CreateJiraEpicMessage
-  | CreateJiraIssueMessage;
+  | CreateJiraIssueMessage
+  | AddJiraCommentMessage;

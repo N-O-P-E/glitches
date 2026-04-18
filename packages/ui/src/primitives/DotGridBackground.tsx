@@ -9,7 +9,7 @@ const DotGridBackground = () => {
     const mask = `radial-gradient(300px circle at ${e.clientX}px ${e.clientY}px, black 0%, transparent 100%)`;
     el.style.maskImage = mask;
     (el.style as unknown as Record<string, string>).WebkitMaskImage = mask;
-    el.style.opacity = '0.6';
+    el.style.opacity = '0.35';
   }, []);
 
   const handleMouseLeave = useCallback(() => {
@@ -28,8 +28,12 @@ const DotGridBackground = () => {
   return (
     <>
       <div
-        className="pointer-events-none fixed inset-0 z-0"
+        aria-hidden
         style={{
+          pointerEvents: 'none',
+          position: 'fixed',
+          inset: 0,
+          zIndex: 0,
           opacity: 'var(--nope-grid-opacity)',
           backgroundImage: `radial-gradient(circle, var(--nope-grid-dot-color) var(--nope-grid-dot-size), transparent var(--nope-grid-dot-size))`,
           backgroundSize: 'var(--nope-grid-gap) var(--nope-grid-gap)',
@@ -37,8 +41,13 @@ const DotGridBackground = () => {
       />
       <div
         ref={highlightRef}
-        className="pointer-events-none fixed inset-0 z-0 opacity-0"
+        aria-hidden
         style={{
+          pointerEvents: 'none',
+          position: 'fixed',
+          inset: 0,
+          zIndex: 0,
+          opacity: 0,
           transition: `opacity var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
           backgroundImage: `radial-gradient(circle, var(--nope-grid-dot-highlight) var(--nope-grid-dot-size), transparent var(--nope-grid-dot-size))`,
           backgroundSize: 'var(--nope-grid-gap) var(--nope-grid-gap)',

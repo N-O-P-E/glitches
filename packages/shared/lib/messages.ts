@@ -1,4 +1,5 @@
 import type { JiraMessage } from './jira-types.js';
+import type { ProductiveMessage } from './productive-types.js';
 
 export interface Region {
   x: number;
@@ -47,6 +48,11 @@ export interface OverlayTheme {
   textPrimary: string;
   textSecondary: string;
   border: string;
+  drawDefault?: string;
+  /** Muted controls (e.g. stroke-size dots) — matches side panel tertiary text */
+  textTertiary?: string;
+  /** Toolbar control hover — matches side panel interactive lift surface */
+  interactionHover?: string;
 }
 
 export interface ShowScreenshotMessage {
@@ -301,7 +307,8 @@ export type ExtensionMessage =
   | RecordingCompleteMessage
   | RecordingStatusMessage
   | OffscreenReadyMessage
-  | JiraMessage;
+  | JiraMessage
+  | ProductiveMessage;
 
 export interface MessageResponse {
   success: boolean;

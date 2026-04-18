@@ -1,16 +1,112 @@
+import { useEntitlement } from './auth/useEntitlement';
+import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useTheme } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
+import { PaywallView } from './views/PaywallView';
+import { RedeemKeyView } from './views/RedeemKeyView';
+import { SignInView } from './views/SignInView';
+import { DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { BaseTheme } from './useTheme';
 import type { VideoUploadStatus } from './views/HomeView';
 import type { BrowserMetadata, CaptureCompleteMessage, RecordingCompleteMessage } from '@extension/shared';
+import type { ReactNode } from 'react';
 
 type View = 'home' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
+const Gate = ({ children }: { children: ReactNode }) => {
+  const { state: auth, signIn, signOut } = useGoogleSignIn();
+  const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
+  const { state: ent, refresh } = useEntitlement(accessToken);
+  const [redeeming, setRedeeming] = useState(false);
+
+  // Escape hatch shown on every state that happens AFTER sign-in but before
+  // the user is entitled — without it, anyone who signed in with the wrong
+  // Google account or hit the device cap had to uninstall to recover.
+  const switchAccount = (
+    <button
+      onClick={() => void signOut()}
+      style={{
+        marginTop: 16,
+        background: 'transparent',
+        border: 'none',
+        color: 'var(--nope-text-tertiary)',
+        fontSize: 12,
+        cursor: 'pointer',
+        textDecoration: 'underline',
+      }}>
+      Use a different account
+    </button>
+  );
+
+  if (auth.status === 'idle' || auth.status === 'signing-in' || auth.status === 'error') {
+    return (
+      <SignInView
+        onSignIn={() => signIn(true)}
+        signingIn={auth.status === 'signing-in'}
+        error={auth.status === 'error' ? auth.message : undefined}
+      />
+    );
+  }
+  if (ent.status === 'loading')
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Loading…</span>
+        {switchAccount}
+      </div>
+    );
+  if (ent.status === 'error' && ent.code === 'device_limit_exceeded') {
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Device limit reached. Open Settings to manage devices.</span>
+        {switchAccount}
+      </div>
+    );
+  }
+  if (ent.status === 'error')
+    return (
+      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+        <span>Error: {ent.message}</span>
+        {switchAccount}
+      </div>
+    );
+  if (ent.claims.status === 'active' || ent.claims.status === 'trialing') return <>{children}</>;
+  if (redeeming && accessToken) {
+    return (
+      <RedeemKeyView
+        accessToken={accessToken}
+        onSuccess={async () => {
+          setRedeeming(false);
+          // Invalidate cached JWT — it was minted before the redeem and still says status:'none'.
+          await chrome.storage.local.remove('auth.entitlementCache');
+          await refresh();
+        }}
+        onCancel={() => setRedeeming(false)}
+      />
+    );
+  }
+  return (
+    <PaywallView email={ent.claims.email} onRedeemKey={() => setRedeeming(true)} onSignOut={() => void signOut()} />
+  );
+};
+
 export default function SidePanel() {
+  const applyBaseTheme = (base?: BaseTheme) => {
+    const shouldUseLight =
+      base === 'light' || (base === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+    if (shouldUseLight) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
+  };
+
   const suppressOverlayResetRef = useRef(false);
+  // Tracks whether a submitted issue URL is being shown — prevents tab-switch from clearing it
+  const successUrlRef = useRef('');
   const [view, setView] = useState<View>('home');
   const [captureData, setCaptureData] = useState<CaptureCompleteMessage['payload'] | null>(null);
   const [browserMetadata, setBrowserMetadata] = useState<BrowserMetadata | null>(null);
@@ -22,19 +118,90 @@ export default function SidePanel() {
   const isRecordingRef = useRef(false);
   const [githubConnected, setGithubConnected] = useState(false);
   const [jiraConnected, setJiraConnected] = useState(false);
+  const [productiveConnected, setProductiveConnected] = useState(false);
+  const [connectionsReady, setConnectionsReady] = useState(false);
+  const [themeVeil, setThemeVeil] = useState(false);
+  const [baseTheme, setBaseTheme] = useState<'auto' | 'dark' | 'light'>('auto');
+  // "Use as screenshot/recording tool without connecting a platform" —
+  // once dismissed, skip the Connect-a-platform empty state even when
+  // no tracker is configured. Persisted so the decision survives
+  // reloads; re-appears only if the user explicitly clears it.
+  const [skipConnectorGate, setSkipConnectorGate] = useState(false);
+
+  // Load base theme + skip-connector flag from storage on mount
+  useEffect(() => {
+    chrome.storage.local.get(['theme', 'skipConnectorGate'], result => {
+      const saved = result.theme as 'auto' | 'dark' | 'light' | undefined;
+      if (saved) setBaseTheme(saved);
+      if (result.skipConnectorGate === true) setSkipConnectorGate(true);
+    });
+  }, []);
+
+  const dismissConnectorGate = useCallback(() => {
+    setSkipConnectorGate(true);
+    void chrome.storage.local.set({ skipConnectorGate: true });
+  }, []);
+
+  /** Cross-fade the side panel + page when switching themes. applyFn runs at the midpoint. */
+  const transitionTheme = useCallback((applyFn: () => void) => {
+    setThemeVeil(true);
+    chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+      if (tab?.id)
+        chrome.tabs.sendMessage(tab.id, { type: 'THEME_TRANSITION', payload: { phase: 'out' } }).catch(() => {});
+    });
+    setTimeout(() => {
+      applyFn();
+      setThemeVeil(false);
+      chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+        if (tab?.id)
+          chrome.tabs.sendMessage(tab.id, { type: 'THEME_TRANSITION', payload: { phase: 'in' } }).catch(() => {});
+      });
+    }, 180);
+  }, []);
+
+  const cycleBaseTheme = useCallback(() => {
+    const order: Array<'auto' | 'dark' | 'light'> = ['auto', 'dark', 'light'];
+    const next = order[(order.indexOf(baseTheme) + 1) % order.length];
+    transitionTheme(() => {
+      setBaseTheme(next);
+      chrome.storage.local.set({ theme: next });
+      applyBaseTheme(next);
+      // Also notify background to update overlay theme
+      chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { theme } }).catch(() => {});
+    });
+  }, [baseTheme, transitionTheme, theme]);
 
   const openSettings = (section?: string) => {
-    const url = new URL(chrome.runtime.getURL('options/index.html'));
-    if (section) url.searchParams.set('section', section);
-    chrome.tabs.create({ url: url.toString() });
+    void chrome.runtime.sendMessage({
+      type: 'OPEN_OPTIONS_PAGE',
+      payload: { section },
+    });
   };
 
   const recheckConnections = useCallback(() => {
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setGithubConnected(res.connected);
+    const githubPromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
     });
-    chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
-      if (res) setJiraConnected(res.connected);
+
+    const jiraPromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_JIRA_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
+    });
+
+    const productivePromise = new Promise<boolean>(resolve => {
+      chrome.runtime.sendMessage({ type: 'CHECK_PRODUCTIVE_STATUS' }, (res: { connected: boolean } | undefined) => {
+        resolve(!!res?.connected);
+      });
+    });
+
+    void Promise.all([githubPromise, jiraPromise, productivePromise]).then(([github, jira, productive]) => {
+      setGithubConnected(github);
+      setJiraConnected(jira);
+      setProductiveConnected(productive);
+      setConnectionsReady(true);
     });
   }, []);
 
@@ -49,10 +216,45 @@ export default function SidePanel() {
       if ('githubPat' in changes || 'jiraToken' in changes) {
         recheckConnections();
       }
+      // Re-apply theme when options page changes light/dark or brand theme
+      if ('theme' in changes || 'extensionTheme' in changes || 'unlockedThemes' in changes) {
+        chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
+          const brand = result.extensionTheme as string | undefined;
+          const base = result.theme as BaseTheme | undefined;
+          const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
+          transitionTheme(() => {
+            if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
+              document.documentElement.setAttribute('data-theme', brand);
+            } else {
+              applyBaseTheme(base);
+            }
+          });
+        });
+      }
     };
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
-  }, [recheckConnections]);
+  }, [recheckConnections, transitionTheme]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => {
+      chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
+        const brand = result.extensionTheme as string | undefined;
+        const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
+        const base = result.theme as BaseTheme | undefined;
+
+        if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
+          return;
+        }
+        if (base === 'auto') {
+          applyBaseTheme('auto');
+        }
+      });
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   // Listen for messages from content-UI
   useEffect(() => {
@@ -94,7 +296,8 @@ export default function SidePanel() {
   // Reset to home when switching tabs or navigating (overlay won't survive)
   useEffect(() => {
     const onActivated = () => {
-      if (view === 'create-issue') {
+      // Don't reset if the success screen is showing — user should still be able to see it
+      if (view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);
         setBrowserMetadata(null);
@@ -103,7 +306,7 @@ export default function SidePanel() {
       }
     };
     const onUpdated = (_tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
-      if (changeInfo.url && view === 'create-issue') {
+      if ((changeInfo.url || changeInfo.status === 'loading') && view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);
         setBrowserMetadata(null);
@@ -136,180 +339,126 @@ export default function SidePanel() {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', paddingBottom: 48 }}>
-      {!online && (
-        <div
-          style={{
-            padding: '8px 16px',
-            background: 'var(--status-warning)',
-            color: '#000',
-            fontSize: 13,
-            fontWeight: 500,
-            textAlign: 'center',
-          }}>
-          You are offline. Connect to report issues.
-        </div>
-      )}
-      <div style={{ flex: 1 }}>
-        {view === 'home' && !githubConnected && !jiraConnected ? (
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '48px 24px',
-              textAlign: 'center',
-              minHeight: '60vh',
-            }}>
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: '50%',
-                background: 'var(--nope-bg-tertiary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginBottom: 16,
-              }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path
-                  d="M9.75 15.25L12 12.75M12 12.75L14.25 15.25M12 12.75V19.25M19.25 16.25C20.341 15.489 21 14.267 21 12.916C21 10.803 19.337 9.083 17.245 8.999C16.696 6.552 14.562 4.75 12 4.75C9.112 4.75 6.75 7.112 6.75 10C6.75 10.13 6.755 10.259 6.765 10.387C5.092 10.93 3.75 12.362 3.75 14.25C3.75 16.32 5.43 18 7.5 18"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-            </div>
-            <h2 style={{ fontSize: 16, fontWeight: 600, marginBottom: 4 }}>Connect a platform</h2>
-            <p style={{ fontSize: 13, color: 'var(--nope-text-secondary)', maxWidth: 260, marginBottom: 16 }}>
-              You need at least one issue tracker connected to start reporting.
-            </p>
-            <button
-              onClick={() => openSettings()}
-              style={{
-                height: 36,
-                padding: '0 24px',
-                background: 'var(--nope-text-primary)',
-                color: 'var(--nope-bg)',
-                border: 'none',
-                borderRadius: 'var(--nope-radius-md)',
-                fontSize: 13,
-                fontWeight: 500,
-                cursor: 'pointer',
-              }}>
-              Open Settings
-            </button>
-          </div>
-        ) : view === 'home' ? (
-          <HomeView
-            key={refreshKey}
-            onOpenSettings={(section?: string) => openSettings(section)}
-            themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
-            onMount={() => {
-              // Dismiss any stale overlay when returning to home
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onRecordingComplete={handleRecordingComplete}
-            onRecordingStateChange={(active: boolean) => {
-              isRecordingRef.current = active;
-            }}
-            onVideoUploadUpdate={handleVideoUploadUpdate}
-          />
-        ) : null}
-        {view === 'create-issue' && (
-          <CreateIssueView
-            captureData={captureData}
-            browserMetadata={browserMetadata}
-            recordingData={recordingData}
-            videoUploadStatus={videoUploadStatus}
-            onOpenWizard={() => openSettings()}
-            githubConnected={githubConnected}
-            jiraConnected={jiraConnected}
-            onBack={() => {
-              setView('home');
-              setCaptureData(null);
-              setRecordingData(null);
-              setVideoUploadStatus(null);
-              // Dismiss the overlay on the page
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onDismissOverlay={() => {
-              // Dismiss overlay but suppress the TOOL_SWITCHED reset so success screen stays
-              suppressOverlayResetRef.current = true;
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-            onSuccess={() => {
-              setView('home');
-              setCaptureData(null);
-              setRecordingData(null);
-              setVideoUploadStatus(null);
-              // Dismiss the overlay on the page
-              chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-                if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
-              });
-            }}
-          />
-        )}
+    <div className="sidepanel-shell">
+      <DotGridBackground />
+      <div className="sidepanel-shell-gradient" />
+      {!online && <div className="sidepanel-offline-banner">You are offline. Connect to report issues.</div>}
+      <div className={`sidepanel-shell-content${themeVeil ? 'sidepanel-shell-content--veil' : ''}`}>
+        <Gate>
+          {view === 'home' && !connectionsReady ? null : view === 'home' &&
+            !githubConnected &&
+            !jiraConnected &&
+            !productiveConnected &&
+            !skipConnectorGate ? (
+            <section className="sidepanel-empty-state">
+              <div className="sidepanel-empty-state-icon-wrap">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M9.75 15.25L12 12.75M12 12.75L14.25 15.25M12 12.75V19.25M19.25 16.25C20.341 15.489 21 14.267 21 12.916C21 10.803 19.337 9.083 17.245 8.999C16.696 6.552 14.562 4.75 12 4.75C9.112 4.75 6.75 7.112 6.75 10C6.75 10.13 6.755 10.259 6.765 10.387C5.092 10.93 3.75 12.362 3.75 14.25C3.75 16.32 5.43 18 7.5 18"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </div>
+              <h2 className="sidepanel-empty-state-title">Connect a platform or use as a screenshot tool</h2>
+              <p className="sidepanel-empty-state-text">
+                Connect an issue tracker to file bugs with one click, or skip and use Glitches just for screenshots and
+                screen recordings.
+              </p>
+              <button onClick={() => openSettings()} className="sidepanel-empty-state-btn">
+                Open Settings
+              </button>
+              <button
+                onClick={dismissConnectorGate}
+                style={{
+                  marginTop: 12,
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--nope-text-tertiary)',
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}>
+                Use without an issue tracker
+              </button>
+            </section>
+          ) : view === 'home' ? (
+            <HomeView
+              key={refreshKey}
+              onOpenSettings={(section?: string) => openSettings(section)}
+              themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
+              baseTheme={baseTheme}
+              onCycleBaseTheme={cycleBaseTheme}
+              onMount={() => {
+                // Dismiss any stale overlay when returning to home
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onRecordingComplete={handleRecordingComplete}
+              onRecordingStateChange={(active: boolean) => {
+                isRecordingRef.current = active;
+              }}
+              onVideoUploadUpdate={handleVideoUploadUpdate}
+            />
+          ) : null}
+          {view === 'create-issue' && (
+            <CreateIssueView
+              captureData={captureData}
+              browserMetadata={browserMetadata}
+              recordingData={recordingData}
+              videoUploadStatus={videoUploadStatus}
+              onOpenWizard={() => openSettings()}
+              githubConnected={githubConnected}
+              jiraConnected={jiraConnected}
+              productiveConnected={productiveConnected}
+              onBack={() => {
+                setView('home');
+                setCaptureData(null);
+                setRecordingData(null);
+                setVideoUploadStatus(null);
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onDismissOverlay={(url?: string) => {
+                suppressOverlayResetRef.current = true;
+                if (url) successUrlRef.current = url;
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+              onSuccess={() => {
+                successUrlRef.current = '';
+                setView('home');
+                setCaptureData(null);
+                setRecordingData(null);
+                setVideoUploadStatus(null);
+                chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
+                  if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'DISMISS_OVERLAY' }).catch(() => {});
+                });
+              }}
+            />
+          )}
+        </Gate>
       </div>
-      {/* Footer */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          padding: '12px 20px',
-          textAlign: 'center',
-          fontSize: 18,
-          fontWeight: 600,
-          letterSpacing: 0,
-          fontFamily: "'Instrument Serif', serif",
-          color: 'var(--brand-footer-text)',
-          background: 'var(--brand-footer-bg)',
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 50,
-        }}>
+      <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
         {theme === 'default' ? (
-          <a
-            href="https://studionope.nl"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ color: 'inherit', textDecoration: 'none' }}>
+          <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
             Built by <strong>Studio N.O.P.E.</strong>
           </a>
         ) : (
           <>
-            <a
-              href="https://studionope.nl"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'inherit', textDecoration: 'none' }}>
+            <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
               Studio N.O.P.E.
             </a>
-            <span style={{ opacity: 0.6, fontWeight: 400, fontSize: 13 }}>x</span>
-            <strong
-              style={{
-                fontSize: 20,
-                fontFamily: 'var(--font-heading)',
-                letterSpacing: 'var(--font-heading-tracking)',
-              }}>
-              {availableThemes.find(t => t.id === theme)?.label ?? ''}
-            </strong>
+            <span className="sidepanel-footer-separator">x</span>
+            <strong className="sidepanel-footer-brand">{availableThemes.find(t => t.id === theme)?.label ?? ''}</strong>
           </>
         )}
-      </div>
+      </footer>
     </div>
   );
 }

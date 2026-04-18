@@ -104,7 +104,7 @@ export default function WelcomeStep({ onNext }: WelcomeStepProps) {
             />
           </svg>
         </div>
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Welcome to Visual Issue Reporter</h1>
+        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Welcome to Glitches</h1>
         <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
           Report visual bugs directly from your browser with annotated screenshots, screen recordings, and full context
           — straight to your issue tracker.

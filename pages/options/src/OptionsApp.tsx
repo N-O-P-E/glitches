@@ -1,7 +1,9 @@
 import { AboutCard } from './cards/AboutCard';
+import { AccountCard } from './cards/AccountCard';
 import { AutoFixCard } from './cards/AutoFixCard';
 import { GitHubCard } from './cards/GitHubCard';
 import { JiraCard } from './cards/JiraCard';
+import { ProductiveCard } from './cards/ProductiveCard';
 import { ThemeCard } from './cards/ThemeCard';
 import { WorkspaceCard } from './cards/WorkspaceCard';
 import { DotGridBackground } from './components/DotGridBackground';
@@ -10,8 +12,10 @@ import { useRef, useState, useEffect } from 'react';
 export default function OptionsApp() {
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
 
+  const accountRef = useRef<HTMLElement>(null);
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
+  const productiveRef = useRef<HTMLElement>(null);
   const appearanceRef = useRef<HTMLElement>(null);
   const autofixRef = useRef<HTMLElement>(null);
   const aboutRef = useRef<HTMLElement>(null);
@@ -21,10 +25,12 @@ export default function OptionsApp() {
   useEffect(() => {
     if (!section) return;
     const refs: Record<string, React.RefObject<HTMLElement | null>> = {
+      account: accountRef,
       github: githubRef,
       token: githubRef,
-      repos: githubRef,
+      repos: autofixRef,
       jira: jiraRef,
+      productive: productiveRef,
       theme: appearanceRef,
       appearance: appearanceRef,
       autofix: autofixRef,
@@ -67,8 +73,10 @@ export default function OptionsApp() {
         </div>
 
         <div className="fade-slide-in grid grid-cols-3 items-start gap-[var(--nope-space-xl)]">
+          <AccountCard ref={accountRef} />
           <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
           <JiraCard ref={jiraRef} />
+          <ProductiveCard ref={productiveRef} />
           <ThemeCard ref={appearanceRef} />
           <AutoFixCard
             ref={autofixRef}

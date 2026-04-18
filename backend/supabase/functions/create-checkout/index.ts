@@ -1,0 +1,73 @@
+// create-checkout/index.ts
+// Starts a Stripe Checkout session. Requires caller auth so `customer_email`
+// is always the verified signed-in identity — an attacker cannot force a
+// subscription under someone else's email.
+//
+// Accepts six plan codes — three tiers (solo / team / enterprise) × two
+// cadences (monthly / annual). Each maps to a Stripe price id via a
+// Supabase secret; absence of the secret makes that plan unreachable.
+
+import { preflight, corsHeaders } from '../_shared/cors.ts';
+import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { stripeClient } from '../_shared/stripe.ts';
+
+type Plan =
+  | 'solo-monthly'
+  | 'solo-annual'
+  | 'team-monthly'
+  | 'team-annual'
+  | 'enterprise-monthly'
+  | 'enterprise-annual';
+
+const PRICE_ENV: Record<Plan, string> = {
+  'solo-monthly': 'STRIPE_PRICE_SOLO_MONTHLY',
+  'solo-annual': 'STRIPE_PRICE_SOLO_ANNUAL',
+  'team-monthly': 'STRIPE_PRICE_TEAM_MONTHLY',
+  'team-annual': 'STRIPE_PRICE_TEAM_ANNUAL',
+  'enterprise-monthly': 'STRIPE_PRICE_ENTERPRISE_MONTHLY',
+  'enterprise-annual': 'STRIPE_PRICE_ENTERPRISE_ANNUAL',
+};
+
+Deno.serve(async req => {
+  const pre = preflight(req);
+  if (pre) return pre;
+  if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
+
+  const body = (await req.json().catch(() => null)) as { googleAccessToken?: string; plan?: Plan } | null;
+  if (!body?.googleAccessToken || !body.plan) return json({ error: 'missing_fields' }, 400);
+
+  let identity;
+  try {
+    identity = await verifyGoogleAccessToken(body.googleAccessToken);
+  } catch (e) {
+    return json({ error: 'google_auth_failed', message: String(e) }, 401);
+  }
+
+  const envKey = PRICE_ENV[body.plan];
+  if (!envKey) return json({ error: 'invalid_plan' }, 400);
+
+  const priceId = Deno.env.get(envKey);
+  if (!priceId) return json({ error: 'server_misconfig', message: `${envKey} not set` }, 500);
+
+  const siteUrl = Deno.env.get('MARKETING_SITE_URL') ?? 'https://visual-issue-reporter.studionope.nl';
+
+  const session = await stripeClient().checkout.sessions.create({
+    mode: 'subscription',
+    customer_email: identity.email,
+    line_items: [{ price: priceId, quantity: 1 }],
+    subscription_data: { trial_period_days: 7 },
+    success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${siteUrl}/cancelled`,
+    allow_promotion_codes: true,
+    metadata: { app: 'glitches', plan: body.plan, account_email: identity.email },
+  });
+
+  return json({ url: session.url });
+});
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'content-type': 'application/json' },
+  });
+}

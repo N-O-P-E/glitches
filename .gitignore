@@ -16,6 +16,9 @@ tsconfig.tsbuildinfo
 **/.env.*
 **/.env
 
+# extension signing key — do NOT commit (keep in password manager)
+extension-key.pem
+
 # etc
 .DS_Store
 .idea
@@ -30,6 +33,10 @@ CLAUDE.md
 store-assets/
 .gitguardian.yaml
 packages/env/use-env-example.png
+
+# supabase CLI temp dir (only created if `supabase` is run from the repo root
+# instead of backend/ — the real workspace lives in backend/supabase/)
+/supabase/
 
 # compiled
 **/tailwind-output.css

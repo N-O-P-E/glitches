@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 
 type ThemeId = 'default' | 'ask-phill' | 'strix';
+type BaseTheme = 'dark' | 'light' | 'auto';
 
 interface ThemeInfo {
   id: ThemeId;
@@ -19,9 +20,18 @@ const DEFAULT_THEME: ThemeInfo = { id: 'default', label: 'Studio N.O.P.E.' };
 const STORAGE_KEY = 'extensionTheme';
 const UNLOCKED_KEY = 'unlockedThemes';
 
-const applyTheme = (theme: ThemeId) => {
+/** Apply a brand theme. When brand is 'default', respects the light/dark base setting. */
+const shouldUseLight = (baseTheme?: string) =>
+  baseTheme === 'light' || (baseTheme === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
+
+/** Apply a brand theme. When brand is 'default', respects base light/dark/auto setting. */
+const applyTheme = (theme: ThemeId, baseTheme?: string) => {
   if (theme === 'default') {
-    document.documentElement.removeAttribute('data-theme');
+    if (shouldUseLight(baseTheme)) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+    }
   } else {
     document.documentElement.setAttribute('data-theme', theme);
   }
@@ -34,8 +44,9 @@ const useTheme = () => {
   const [unlockedThemes, setUnlockedThemes] = useState<ThemeInfo[]>([]);
 
   useEffect(() => {
-    chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY], result => {
+    chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
       const saved = result[STORAGE_KEY] as ThemeId | undefined;
+      const base = result['theme'] as BaseTheme | undefined;
       const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
       setUnlockedThemes(unlocked);
       if (saved) {
@@ -43,16 +54,34 @@ const useTheme = () => {
         const isUnlocked = saved === 'default' || unlocked.some(t => t.id === saved);
         if (isUnlocked) {
           setTheme(saved);
-          applyTheme(saved);
+          applyTheme(saved, base);
         } else {
           // Theme was removed, reset to default
           setTheme('default');
-          applyTheme('default');
+          applyTheme('default', base);
           chrome.storage.local.set({ [STORAGE_KEY]: 'default' });
         }
+      } else {
+        // No brand theme saved — apply base light/dark
+        applyTheme('default', base);
       }
     });
   }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => {
+      if (theme !== 'default') return;
+      chrome.storage.local.get('theme', result => {
+        const base = result.theme as BaseTheme | undefined;
+        if (base === 'auto') {
+          applyTheme('default', 'auto');
+        }
+      });
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, [theme]);
 
   const changeTheme = (newTheme: ThemeId) => {
     setTheme(newTheme);
@@ -80,19 +109,27 @@ const useTheme = () => {
   return { theme, changeTheme, availableThemes, unlockedThemes, tryActivateCode };
 };
 
-/** Apply saved theme on load (call once at app startup) */
+/** Apply saved theme on load (call once at app startup).
+ *  Reads both extensionTheme (brand) and theme (light/dark) — same logic as options page. */
 const initTheme = () => {
-  chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY], result => {
+  chrome.storage.local.get([STORAGE_KEY, UNLOCKED_KEY, 'theme'], result => {
     const saved = result[STORAGE_KEY] as ThemeId | undefined;
+    const base = result['theme'] as BaseTheme | undefined;
     const unlocked = (result[UNLOCKED_KEY] as ThemeInfo[] | undefined) ?? [];
     if (saved && saved !== 'default') {
       const isUnlocked = unlocked.some(t => t.id === saved);
       if (isUnlocked) {
         document.documentElement.setAttribute('data-theme', saved);
+        return;
       }
+    }
+    if (shouldUseLight(base)) {
+      document.documentElement.setAttribute('data-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
     }
   });
 };
 
-export type { ThemeId, ThemeInfo };
+export type { BaseTheme, ThemeId, ThemeInfo };
 export { useTheme, initTheme };

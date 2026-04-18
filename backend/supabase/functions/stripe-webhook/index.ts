@@ -1,0 +1,94 @@
+// stripe-webhook/index.ts
+import { stripeClient } from '../_shared/stripe.ts';
+import { serviceClient } from '../_shared/supabase.ts';
+
+Deno.serve(async req => {
+  if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
+
+  const sig = req.headers.get('stripe-signature');
+  const secret = Deno.env.get('STRIPE_WEBHOOK_SECRET');
+  if (!sig || !secret) return new Response('misconfig', { status: 500 });
+
+  const raw = await req.text();
+  const stripe = stripeClient();
+  let event;
+  try {
+    event = await stripe.webhooks.constructEventAsync(raw, sig, secret);
+  } catch (e) {
+    return new Response(`bad_signature: ${e}`, { status: 400 });
+  }
+
+  const supa = serviceClient();
+
+  if (
+    event.type === 'customer.subscription.created' ||
+    event.type === 'customer.subscription.updated' ||
+    event.type === 'customer.subscription.deleted'
+  ) {
+    const sub = event.data.object as {
+      id: string;
+      customer: string;
+      status: string;
+      items: { data: Array<{ price: { id: string } }> };
+      current_period_end: number;
+      trial_end: number | null;
+      cancel_at_period_end: boolean;
+    };
+    const customer = (await stripe.customers.retrieve(sub.customer as string)) as { email?: string };
+    if (!customer.email) return new Response('no_email', { status: 200 });
+
+    const ownerEmail = customer.email.toLowerCase();
+    await supa.from('accounts').upsert({ email: ownerEmail });
+    await supa.from('subscriptions').upsert({
+      stripe_subscription_id: sub.id,
+      account_email: ownerEmail,
+      stripe_customer_id: sub.customer as string,
+      status: sub.status,
+      price_id: sub.items.data[0]?.price.id ?? '',
+      current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
+      trial_end: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
+      cancel_at_period_end: sub.cancel_at_period_end,
+      updated_at: new Date().toISOString(),
+    });
+
+    // Propagate status to any workspace bound to this Stripe customer, but
+    // only if the changed subscription is a workspace-tier plan (Team or
+    // Enterprise). A Solo cancellation should never freeze a shared
+    // workspace.
+    const workspacePriceIds = [
+      Deno.env.get('STRIPE_PRICE_TEAM_MONTHLY'),
+      Deno.env.get('STRIPE_PRICE_TEAM_ANNUAL'),
+      Deno.env.get('STRIPE_PRICE_ENTERPRISE_MONTHLY'),
+      Deno.env.get('STRIPE_PRICE_ENTERPRISE_ANNUAL'),
+    ].filter((x): x is string => !!x);
+    const changedPriceId = sub.items.data[0]?.price.id;
+    const changedIsWorkspacePlan = !!changedPriceId && workspacePriceIds.includes(changedPriceId);
+
+    if (changedIsWorkspacePlan) {
+      // Match on stripe_customer_id (immutable, unique per Customer), NOT
+      // customer.email — email is user-settable at Stripe Checkout, so
+      // joining on it would let anyone who creates a Stripe customer with
+      // a victim's email flip the victim's workspace plan_status on
+      // lifecycle events (see 0006_workspace_stripe_customer.sql).
+      const { data: ownedWorkspace } = await supa
+        .from('workspaces')
+        .select('id, plan_status')
+        .eq('stripe_customer_id', sub.customer as string)
+        .is('deleted_at', null)
+        .maybeSingle();
+
+      if (ownedWorkspace) {
+        const patch: Record<string, unknown> = { plan_status: sub.status };
+        if (sub.status === 'past_due' && ownedWorkspace.plan_status !== 'past_due') {
+          patch.past_due_since = new Date().toISOString();
+        }
+        if (sub.status !== 'past_due') {
+          patch.past_due_since = null;
+        }
+        await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
+      }
+    }
+  }
+
+  return new Response('ok', { status: 200 });
+});

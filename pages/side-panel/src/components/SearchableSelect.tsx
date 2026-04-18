@@ -1,43 +1,102 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import type { ReactNode } from 'react';
 
 interface SearchableSelectOption {
   value: string;
   label: string;
+  searchText?: string;
 }
 
 interface SearchableSelectProps {
-  value: string;
-  onChange: (value: string) => void;
+  value?: string;
+  onChange?: (value: string) => void;
+  values?: string[];
+  onChangeValues?: (values: string[]) => void;
+  multiple?: boolean;
   options: SearchableSelectOption[];
   placeholder?: string;
   loading?: boolean;
   label?: string;
+  disabled?: boolean;
+  emptyMessage?: string;
+  renderOption?: (option: SearchableSelectOption) => ReactNode;
+  renderValue?: (selectedOptions: SearchableSelectOption[]) => ReactNode;
 }
+
+const DROPDOWN_GAP_PX = 4;
 
 export default function SearchableSelect({
   value,
   onChange,
+  values,
+  onChangeValues,
+  multiple = false,
   options,
   placeholder = 'Select...',
   loading = false,
   label,
+  disabled = false,
+  emptyMessage = 'No options',
+  renderOption,
+  renderValue,
 }: SearchableSelectProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const [menuPos, setMenuPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const selectedValues = multiple ? (values ?? []) : value ? [value] : [];
 
-  // Close on click outside
+  const updateMenuPosition = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const top = r.bottom + DROPDOWN_GAP_PX;
+    const maxHeight = Math.max(80, Math.min(200, window.innerHeight - top - 8));
+    setMenuPos({ top, left: r.left, width: r.width, maxHeight });
+  }, []);
+
+  // Close on click outside (include portaled menu)
   useEffect(() => {
     const handler = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-        setSearch('');
-      }
+      const t = e.target as Node;
+      if (containerRef.current?.contains(t)) return;
+      if (dropdownRef.current?.contains(t)) return;
+      setOpen(false);
+      setSearch('');
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setMenuPos(null);
+      return;
+    }
+    updateMenuPosition();
+    const ro = new ResizeObserver(updateMenuPosition);
+    if (containerRef.current) {
+      ro.observe(containerRef.current);
+    }
+
+    const scrollables: Element[] = [];
+    let p: Element | null = containerRef.current;
+    while (p) {
+      scrollables.push(p);
+      p = p.parentElement;
+    }
+    scrollables.forEach(el => el.addEventListener('scroll', updateMenuPosition, { passive: true }));
+    window.addEventListener('resize', updateMenuPosition);
+
+    return () => {
+      ro.disconnect();
+      scrollables.forEach(el => el.removeEventListener('scroll', updateMenuPosition));
+      window.removeEventListener('resize', updateMenuPosition);
+    };
+  }, [open, updateMenuPosition]);
 
   // Focus input when opening
   useEffect(() => {
@@ -46,62 +105,73 @@ export default function SearchableSelect({
     }
   }, [open]);
 
-  const selectedOption = options.find(o => o.value === value);
-  const filtered = search ? options.filter(o => o.label.toLowerCase().includes(search.toLowerCase())) : options;
+  const selectedOptions = options.filter(o => selectedValues.includes(o.value));
+  const filtered = search
+    ? options.filter(o => (o.searchText ?? o.label).toLowerCase().includes(search.toLowerCase()))
+    : options;
 
   const handleSelect = (val: string) => {
-    onChange(val);
+    if (multiple) {
+      const currentValues = values ?? [];
+      const nextValues = currentValues.includes(val) ? currentValues.filter(v => v !== val) : [...currentValues, val];
+      onChangeValues?.(nextValues);
+      return;
+    }
+
+    onChange?.(val);
     setOpen(false);
     setSearch('');
   };
 
-  const CHEVRON_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`;
+  const hasSelection = selectedOptions.length > 0;
+  const triggerValue =
+    renderValue?.(selectedOptions) ??
+    (multiple
+      ? selectedOptions.length === 0
+        ? placeholder
+        : selectedOptions.length === 1
+          ? selectedOptions[0].label
+          : `${selectedOptions.length} selected`
+      : (selectedOptions[0]?.label ?? placeholder));
+
+  const dropdownBody =
+    filtered.length === 0 ? (
+      <div className="searchable-select-empty">{search ? 'No matches' : emptyMessage}</div>
+    ) : (
+      filtered.map(option => {
+        const isSelected = selectedValues.includes(option.value);
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => handleSelect(option.value)}
+            title={option.label}
+            className={`searchable-select-option ${isSelected ? 'searchable-select-option--selected' : ''}`}>
+            {renderOption ? (
+              renderOption(option)
+            ) : (
+              <span className="searchable-select-option-text">{option.label}</span>
+            )}
+            {isSelected && <span className="searchable-select-check">&#10003;</span>}
+          </button>
+        );
+      })
+    );
 
   return (
-    <div ref={containerRef} style={{ position: 'relative' }}>
-      {label && (
-        <span
-          style={{
-            fontSize: 12,
-            color: 'var(--text-secondary)',
-            marginBottom: 4,
-            display: 'block',
-          }}>
-          {label}
-        </span>
-      )}
+    <div ref={containerRef} className="searchable-select">
+      {label && <span className="searchable-select-label">{label}</span>}
 
-      {/* Trigger button */}
       {!open ? (
         <button
           type="button"
           onClick={() => {
-            if (!loading) setOpen(true);
+            if (!loading && !disabled) setOpen(true);
           }}
-          style={{
-            width: '100%',
-            backgroundColor: 'var(--bg-input)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 8,
-            padding: '8px 10px',
-            color: loading ? 'var(--text-secondary)' : selectedOption ? 'var(--text-primary)' : 'var(--text-secondary)',
-            fontSize: 13,
-            outline: 'none',
-            cursor: loading ? 'default' : 'pointer',
-            textAlign: 'left',
-            backgroundImage: CHEVRON_SVG,
-            backgroundRepeat: 'no-repeat',
-            backgroundPosition: 'right 8px center',
-            backgroundSize: '10px 10px',
-            paddingRight: 26,
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-            boxSizing: 'border-box',
-            lineHeight: '1.4',
-            fontFamily: 'var(--font-body)',
-          }}>
-          {loading ? 'Loading...' : selectedOption ? selectedOption.label : placeholder}
+          disabled={disabled}
+          title={typeof triggerValue === 'string' ? triggerValue : undefined}
+          className={`searchable-select-trigger ${loading || !hasSelection ? 'searchable-select-trigger--muted' : ''} ${disabled ? 'searchable-select-trigger--disabled' : ''}`}>
+          {loading ? 'Loading...' : triggerValue}
         </button>
       ) : (
         <input
@@ -115,93 +185,30 @@ export default function SearchableSelect({
               setSearch('');
             } else if (e.key === 'Enter' && filtered.length === 1) {
               handleSelect(filtered[0].value);
+              if (multiple) setSearch('');
             }
           }}
-          placeholder={selectedOption ? selectedOption.label : placeholder}
-          style={{
-            width: '100%',
-            backgroundColor: 'var(--bg-input)',
-            border: '1px solid var(--accent-link)',
-            borderRadius: 8,
-            padding: '8px 10px',
-            color: 'var(--text-primary)',
-            fontSize: 13,
-            outline: 'none',
-            boxSizing: 'border-box',
-            lineHeight: '1.4',
-            fontFamily: 'var(--font-body)',
-          }}
+          placeholder={multiple ? 'Search...' : (selectedOptions[0]?.label ?? placeholder)}
+          className="searchable-select-input"
         />
       )}
 
-      {/* Dropdown */}
-      {open && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            minWidth: '100%',
-            width: 'max-content',
-            maxWidth: 320,
-            marginTop: 4,
-            backgroundColor: 'var(--bg-secondary, #1e293b)',
-            border: '1px solid var(--border-default)',
-            borderRadius: 8,
-            maxHeight: 200,
-            overflowY: 'auto',
-            zIndex: 9999,
-            boxShadow: '0 4px 12px var(--shadow-dropdown, rgba(0,0,0,0.4))',
-          }}>
-          {filtered.length === 0 ? (
-            <div
-              style={{
-                padding: '10px 12px',
-                fontSize: 13,
-                color: 'var(--text-secondary)',
-              }}>
-              {search ? 'No matches' : 'No options'}
-            </div>
-          ) : (
-            filtered.map(option => {
-              const isSelected = option.value === value;
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => handleSelect(option.value)}
-                  style={{
-                    width: '100%',
-                    display: 'block',
-                    padding: '8px 12px',
-                    fontSize: 13,
-                    color: isSelected ? 'var(--accent-link)' : 'var(--text-primary)',
-                    backgroundColor: isSelected ? 'var(--accent-10)' : 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    lineHeight: '1.4',
-                    fontFamily: 'var(--font-body)',
-                    transition: 'background 0.1s',
-                  }}
-                  onMouseEnter={e => {
-                    if (!isSelected) (e.currentTarget as HTMLElement).style.backgroundColor = 'var(--bg-hover)';
-                  }}
-                  onMouseLeave={e => {
-                    (e.currentTarget as HTMLElement).style.backgroundColor = isSelected
-                      ? 'var(--accent-10)'
-                      : 'transparent';
-                  }}>
-                  {option.label}
-                </button>
-              );
-            })
-          )}
-        </div>
-      )}
+      {open &&
+        menuPos &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            className="searchable-select-dropdown searchable-select-dropdown--portal"
+            style={{
+              top: menuPos.top,
+              left: menuPos.left,
+              width: menuPos.width,
+              maxHeight: menuPos.maxHeight,
+            }}>
+            {dropdownBody}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

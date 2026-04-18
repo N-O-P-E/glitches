@@ -69,16 +69,11 @@ export const MultiPicker = ({
       {/* Selected pills */}
       {selected.length > 0 && (
         <div className="mb-[var(--nope-space-sm)] flex flex-wrap gap-[var(--nope-space-xs)]">
-          {selected.map((item, i) => (
+          {selected.map(item => (
             <span
               key={item}
               className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs"
               style={{ minWidth: 0 }}>
-              {i === 0 && (
-                <span className="text-accent text-micro flex-shrink-0 font-semibold uppercase tracking-wider">
-                  Default
-                </span>
-              )}
               <span className="truncate">{label(item)}</span>
               <button
                 onClick={() => remove(item)}

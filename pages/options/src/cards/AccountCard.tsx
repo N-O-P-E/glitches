@@ -1,0 +1,188 @@
+import { SettingsCard, StatusDot } from '@extension/ui';
+import { forwardRef, useEffect, useState, useCallback } from 'react';
+
+const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
+const DEVICE_ID_KEY = 'auth.deviceId';
+const EMAIL_KEY = 'auth.cachedEmail';
+
+type Device = { id: string; label: string | null; last_seen_at: string };
+
+const getOrCreateDeviceId = async (): Promise<string> => {
+  const stored = await chrome.storage.local.get(DEVICE_ID_KEY);
+  if (stored[DEVICE_ID_KEY]) return stored[DEVICE_ID_KEY] as string;
+  const id = crypto.randomUUID();
+  await chrome.storage.local.set({ [DEVICE_ID_KEY]: id });
+  return id;
+};
+
+interface GoogleSignInResult {
+  success: boolean;
+  email?: string;
+  accessToken?: string;
+  error?: string;
+}
+
+const requestGoogleToken = (interactive: boolean): Promise<string> =>
+  new Promise((resolve, reject) => {
+    chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive }, (response: GoogleSignInResult) => {
+      if (chrome.runtime.lastError) {
+        reject(new Error(chrome.runtime.lastError.message ?? 'no_response'));
+        return;
+      }
+      if (!response?.success || !response.accessToken) {
+        reject(new Error(response?.error ?? 'sign_in_failed'));
+        return;
+      }
+      resolve(response.accessToken);
+    });
+  });
+
+const AccountCard = forwardRef<HTMLElement>((_, ref) => {
+  const [email, setEmail] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [devices, setDevices] = useState<Device[]>([]);
+  const [currentId, setCurrentId] = useState<string>('');
+  const [loading, setLoading] = useState(true);
+  const [removing, setRemoving] = useState<string | null>(null);
+
+  // Load email + token from storage / identity
+  useEffect(() => {
+    chrome.storage.local.get(EMAIL_KEY, result => {
+      const cached = result[EMAIL_KEY] as string | undefined;
+      if (cached) setEmail(cached);
+    });
+    requestGoogleToken(false)
+      .then(token => setAccessToken(token))
+      .catch(() => {
+        /* not signed in */
+      });
+    getOrCreateDeviceId().then(setCurrentId);
+  }, []);
+
+  const refresh = useCallback(async (token: string) => {
+    try {
+      setLoading(true);
+      const res = await fetch(`${BASE}/list-devices`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ googleAccessToken: token }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { devices: Device[] };
+        setDevices(data.devices ?? []);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (accessToken) void refresh(accessToken);
+    else setLoading(false);
+  }, [accessToken, refresh]);
+
+  const handleRemove = async (deviceId: string) => {
+    if (!accessToken) return;
+    setRemoving(deviceId);
+    try {
+      await fetch(`${BASE}/remove-device`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ googleAccessToken: accessToken, deviceId }),
+      });
+      await refresh(accessToken);
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await new Promise<void>(resolve => {
+      chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
+    });
+    await chrome.storage.local.remove(EMAIL_KEY);
+    setEmail(null);
+    setAccessToken(null);
+    setDevices([]);
+  };
+
+  // Not signed in — render nothing (card only visible when signed in)
+  if (!email) return null;
+
+  return (
+    <section ref={ref}>
+      <SettingsCard
+        title="Account"
+        status="green"
+        statusLabel="Signed in"
+        headerRight={
+          <button
+            onClick={() => void handleSignOut()}
+            className="text-text-tertiary hover:text-accent-red text-micro cursor-pointer border-none bg-transparent transition-colors">
+            Sign out
+          </button>
+        }>
+        <div className="card-section space-y-[var(--nope-space-lg)]">
+          {/* Email */}
+          <div>
+            <span className="text-text-primary mb-0.5 block text-xs font-medium">Signed in as</span>
+            <span className="text-text-secondary text-xs">{email}</span>
+          </div>
+
+          {/* Devices */}
+          <div>
+            <span className="text-text-primary mb-0.5 block text-xs font-medium">Devices ({devices.length}/3)</span>
+            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+              Your license is active on these devices. Remove a device to free up a slot.
+            </span>
+
+            {loading ? (
+              <span className="text-text-tertiary text-xxs">Loading devices…</span>
+            ) : devices.length === 0 ? (
+              <span className="text-text-tertiary text-xxs">No devices found.</span>
+            ) : (
+              <div className="space-y-[var(--nope-space-sm)]">
+                {devices.map(d => {
+                  const isCurrent = d.id === currentId;
+                  return (
+                    <div
+                      key={d.id}
+                      className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                      style={{ background: 'var(--nope-bg-secondary)' }}>
+                      {isCurrent ? (
+                        <StatusDot status="green" size={7} className="flex-shrink-0" />
+                      ) : (
+                        <div
+                          className="flex-shrink-0 rounded-full"
+                          style={{ width: 7, height: 7, background: 'var(--nope-border)' }}
+                        />
+                      )}
+                      <span className="text-text-primary flex-1 text-xs font-medium">{d.label ?? 'Unknown'}</span>
+                      <span className="text-text-tertiary text-micro flex-shrink-0">
+                        {new Date(d.last_seen_at).toLocaleDateString()}
+                      </span>
+                      {isCurrent ? (
+                        <span className="text-text-tertiary text-micro flex-shrink-0 italic">this device</span>
+                      ) : (
+                        <button
+                          onClick={() => void handleRemove(d.id)}
+                          disabled={removing === d.id}
+                          className="text-text-tertiary hover:text-accent-red text-micro flex-shrink-0 cursor-pointer border-none bg-transparent transition-colors disabled:opacity-50">
+                          {removing === d.id ? 'Removing…' : 'Remove'}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      </SettingsCard>
+    </section>
+  );
+});
+
+AccountCard.displayName = 'AccountCard';
+
+export { AccountCard };
