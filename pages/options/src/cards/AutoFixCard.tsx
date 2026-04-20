@@ -21,9 +21,7 @@ The issue body follows this structure — read EVERY section before touching any
 A screen recording showing the bug in action. You cannot watch video, but note it exists and that the reporter's description likely describes what they recorded.
 
 ## Screenshot
-An annotated screenshot: \`![Screenshot](<url>)\`. The URL is a private GitHub release asset — download it:
-  curl -sL -H "Authorization: token $GITHUB_TOKEN" "<url>" -o /tmp/issue-screenshot.jpg
-Then use the Read tool to view /tmp/issue-screenshot.jpg.
+The annotated screenshot has already been downloaded to \`/tmp/issue-screenshot.jpg\` by the workflow (resized to fit within 1920px on the longest edge and normalized to JPEG q90). Use the Read tool on that exact path to view it. If the file does not exist, the screenshot could not be fetched — proceed with text-only analysis based on the issue description, HTML snippet, and console errors. Do NOT try to curl the URL from the issue body yourself; it points at a private release asset and will return 404.
 
 The reporter annotates using these tools, all sharing the same 8-color palette (purple, red, amber, green, blue, pink, white, black):
 - **Selection rectangles** — dashed border with semi-transparent fill, drawn over the problem area
@@ -77,7 +75,7 @@ Do not refactor surrounding code. Do not add unrelated features. Fix only what w
 
 const buildWorkflowYaml = (systemPrompt: string, model: string): string => {
   const escaped = systemPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-  return `# visual-issue-reporter: v10
+  return `# visual-issue-reporter: v11
 name: Claude Code
 
 on:
@@ -125,6 +123,55 @@ jobs:
             echo "Deleting stale branch: $branch"
             git push origin --delete "$branch" 2>/dev/null || true
           done
+
+      - name: Download issue screenshot
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          ISSUE_BODY: \${{ github.event.issue.body }}
+          PR_BODY: \${{ github.event.pull_request.body }}
+          COMMENT_BODY: \${{ github.event.comment.body }}
+        run: |
+          set -e
+          BODY="\${ISSUE_BODY}\${PR_BODY}\${COMMENT_BODY}"
+          URL=$(printf '%s' "$BODY" | grep -oE 'https://github\\.com/[^)"[:space:]]+/releases/download/[^)"[:space:]]+\\.(jpg|jpeg|png|webp|gif)' | head -1 || true)
+          if [ -z "$URL" ]; then
+            echo "No screenshot URL found in event body"
+            exit 0
+          fi
+          echo "Screenshot URL: $URL"
+
+          # Parse: https://github.com/OWNER/REPO/releases/download/TAG/ASSET_NAME
+          REST=\${URL#https://github.com/}
+          OWNER=\${REST%%/*}; REST=\${REST#*/}
+          REPO=\${REST%%/*}; REST=\${REST#*/}
+          REST=\${REST#releases/download/}
+          TAG=\${REST%%/*}
+          NAME=\${REST#*/}
+
+          RAW="/tmp/issue-screenshot-raw"
+          FINAL="/tmp/issue-screenshot.jpg"
+          if ! gh release download "$TAG" --repo "$OWNER/$REPO" --pattern "$NAME" --output "$RAW" --clobber; then
+            echo "::warning::Failed to download screenshot from $URL"
+            exit 0
+          fi
+
+          FILE_TYPE=$(file -b --mime-type "$RAW")
+          case "$FILE_TYPE" in
+            image/*) ;;
+            *)
+              echo "::warning::Downloaded file is not an image (MIME: $FILE_TYPE)"
+              rm -f "$RAW"
+              exit 0
+              ;;
+          esac
+
+          echo "Downloaded: $(file -b "$RAW"), $(stat -c%s "$RAW") bytes"
+          # Resize to fit within 1920px on the longest edge (shrink only) and
+          # normalize to JPEG q90. Anthropic downsamples to ~1568px server-side
+          # and has a 5MB per-image limit, so anything larger is wasted bytes.
+          convert "$RAW" -resize '1920x1920>' -quality 90 "$FINAL"
+          rm -f "$RAW"
+          echo "Final: $(stat -c%s "$FINAL") bytes at $FINAL ($(identify -format '%wx%h' "$FINAL"))"
 
       - name: Run Claude Code
         id: claude
