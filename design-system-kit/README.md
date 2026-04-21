@@ -1,6 +1,6 @@
 # Design System Kit
 
-Portable design-system files for implementing the Visual Issue Reporter UI language in another app.
+Portable design-system files for implementing the Glitches UI language in another app.
 
 ## Included Files
 

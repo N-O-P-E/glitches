@@ -2,7 +2,7 @@
 
 ## Overview
 
-Visual Issue Reporter is a paid Chrome extension. Access is granted via:
+Glitches is a paid Chrome extension. Access is granted via:
 1. **Stripe subscription** — 7-day free trial, then $12.99/mo or $9.99/mo billed annually ($119.88/yr).
 2. **License key** — single-use `NOPE-XXXX-XXXX-XXXX` codes that grant lifetime access (for legacy users, partners, and press).
 

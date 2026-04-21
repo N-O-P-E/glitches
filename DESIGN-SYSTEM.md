@@ -1,6 +1,6 @@
 # Design System
 
-This document is the source-of-truth map for design tokens, theme settings, and styling layers in the Visual Issue Reporter codebase.
+This document is the source-of-truth map for design tokens, theme settings, and styling layers in the Glitches codebase.
 
 ## Canonical Token Sources
 

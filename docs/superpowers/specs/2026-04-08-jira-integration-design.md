@@ -5,7 +5,7 @@
 
 ## Overview
 
-Add JIRA Cloud integration to Visual Issue Reporter, allowing users to create JIRA tickets from visual issues alongside (or instead of) GitHub issues. JIRA integration is a paid "Pro" feature, unlocked via license key validated against a server-side API.
+Add JIRA Cloud integration to Glitches, allowing users to create JIRA tickets from visual issues alongside (or instead of) GitHub issues. JIRA integration is a paid "Pro" feature, unlocked via license key validated against a server-side API.
 
 ## 1. Settings — Connections Page
 

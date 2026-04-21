@@ -333,7 +333,7 @@ export default withPageConfig({
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <title>Visual Issue Reporter — Setup</title>
+    <title>Glitches — Setup</title>
   </head>
   <body>
     <div id="app-container"></div>
@@ -404,7 +404,7 @@ export default function OnboardingApp() {
         <div className="w-full max-w-lg">
           {/* Steps will be added in subsequent tasks */}
           <h1 className="text-2xl font-semibold text-text-primary tracking-tight">
-            Welcome to Visual Issue Reporter
+            Welcome to Glitches
           </h1>
         </div>
       </div>

@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest a feature for Visual Issue Reporter
+about: Suggest a feature for Glitches
 title: "[Feature] "
 labels: enhancement
 assignees: ''

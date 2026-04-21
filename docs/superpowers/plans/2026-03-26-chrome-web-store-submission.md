@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Make Visual Issue Reporter ready for Chrome Web Store submission by optimizing permissions, improving error handling, adding offline detection, and preparing Dutch store listing text.
+**Goal:** Make Glitches ready for Chrome Web Store submission by optimizing permissions, improving error handling, adding offline detection, and preparing Dutch store listing text.
 
 **Architecture:** Move sensitive permissions (`cookies`, `declarativeNetRequest`) to optional, add fetch timeouts and error classification to the background service worker, add offline detection hook to the side panel, and prepare store listing copy in a docs file.
 
@@ -33,17 +33,17 @@
 - [ ] **Step 1: Create the Dutch store listing document**
 
 ```markdown
-# Chrome Web Store Listing — Visual Issue Reporter
+# Chrome Web Store Listing — Glitches
 
 ## Naam
-Visual Issue Reporter by Studio N.O.P.E.
+Glitches by Studio N.O.P.E.
 
 ## Korte omschrijving (132 tekens max)
 Meld visuele bugs op elke website rechtstreeks in GitHub met screenshots, annotaties en schermopnames.
 
 ## Gedetailleerde omschrijving
 
-Visual Issue Reporter maakt het makkelijk om visuele problemen op elke website te melden, rechtstreeks in GitHub.
+Glitches maakt het makkelijk om visuele problemen op elke website te melden, rechtstreeks in GitHub.
 
 **Wat kun je ermee?**
 - Maak screenshots en teken erop met annotaties om precies aan te geven wat er mis is

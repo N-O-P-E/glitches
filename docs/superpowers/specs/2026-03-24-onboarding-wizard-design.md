@@ -2,7 +2,7 @@
 
 ## Overview
 
-A multi-step onboarding wizard for the Visual Issue Reporter Chrome extension. Two logical "chapters" in a single component: **Chapter 1 (Basics)** covers GitHub token and repo setup; **Chapter 2 (Claude Code)** covers Anthropic API key, repo secrets, and workflow file setup. Chapter 2 is optional and independently re-enterable.
+A multi-step onboarding wizard for the Glitches Chrome extension. Two logical "chapters" in a single component: **Chapter 1 (Basics)** covers GitHub token and repo setup; **Chapter 2 (Claude Code)** covers Anthropic API key, repo secrets, and workflow file setup. Chapter 2 is optional and independently re-enterable.
 
 ## Presentation
 

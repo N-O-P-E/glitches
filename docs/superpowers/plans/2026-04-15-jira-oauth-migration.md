@@ -27,7 +27,7 @@ API tokens are not going away immediately — classic tokens remain until May 20
 
 **After:**
 1. Settings → Jira → click **Sign in with Atlassian**.
-2. Atlassian consent page opens in a new tab: "Visual Issue Reporter wants to access your Jira site…"
+2. Atlassian consent page opens in a new tab: "Glitches wants to access your Jira site…"
 3. User clicks Allow → redirected back → extension has tokens.
 4. No fields to fill in. Domain is discovered from the accessible-resources endpoint.
 
@@ -106,7 +106,7 @@ On every `jiraFetch`: if `Date.now() >= expiresAt - 60s`, refresh before issuing
 **Owner:** one person (Bas) does this once.
 
 1. Go to `https://developer.atlassian.com/console/myapps/`
-2. Create app → "OAuth 2.0 integration" → name: "Visual Issue Reporter"
+2. Create app → "OAuth 2.0 integration" → name: "Glitches"
 3. Set **permissions**: Jira API with the scopes listed in §3.3
 4. Set **Callback URL** to the extension redirect: `https://<extension-id>.chromiumapp.org/`
    - Chrome provides this via `chrome.identity.getRedirectURL()`

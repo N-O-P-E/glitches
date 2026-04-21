@@ -1,4 +1,4 @@
-# Contributing to Visual Issue Reporter
+# Contributing to Glitches
 
 Thanks for your interest in contributing! Here's how to get started.
 

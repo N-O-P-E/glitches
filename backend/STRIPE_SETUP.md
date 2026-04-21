@@ -13,7 +13,7 @@ To go live:
 
 | Resource | ID | Notes |
 |---|---|---|
-| Product | `prod_UKCIDBUTMq6Ke4` | Visual Issue Reporter — Personal |
+| Product | `prod_UKCIDBUTMq6Ke4` | Glitches — Personal |
 | Monthly price | `price_1TLXuRQjx6kIN0NYGMUnJvSc` | $12.99/mo recurring |
 | Annual price | `price_1TLXucQjx6kIN0NYTL8gcFFw` | $119.88/yr recurring (shown to users as "$9.99/mo billed annually") |
 

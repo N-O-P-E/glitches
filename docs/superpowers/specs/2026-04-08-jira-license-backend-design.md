@@ -6,14 +6,14 @@
 
 ## Overview
 
-Server-side backend for selling and validating JIRA integration licenses for the Visual Issue Reporter Chrome extension. Handles Stripe payments, license key generation, storage, and validation.
+Server-side backend for selling and validating JIRA integration licenses for the Glitches Chrome extension. Handles Stripe payments, license key generation, storage, and validation.
 
 ## 1. Stripe Setup
 
 ### Product
 
 Create in Stripe Dashboard:
-- **Product name:** Visual Issue Reporter — JIRA Integration
+- **Product name:** Glitches — JIRA Integration
 - **Pricing:** One-time payment (you decide the price)
 - **Metadata key:** `feature: jira`
 
@@ -126,7 +126,7 @@ This page:
 1. Calls Stripe API to retrieve the session by `session_id`
 2. Looks up the generated license key by `stripeSessionId` in the database
 3. Displays the key prominently with a "Copy" button
-4. Shows instructions: "Paste this key in the Visual Issue Reporter extension under Settings → JIRA → Enter license key"
+4. Shows instructions: "Paste this key in the Glitches extension under Settings → JIRA → Enter license key"
 5. Also sends the key via email as a backup
 
 ### Cancelled Page

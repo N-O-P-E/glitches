@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build a two-chapter onboarding wizard modal for the Visual Issue Reporter Chrome extension — Chapter 1 (GitHub setup) auto-triggers on first launch, Chapter 2 (Claude Code setup) is independently re-enterable.
+**Goal:** Build a two-chapter onboarding wizard modal for the Glitches Chrome extension — Chapter 1 (GitHub setup) auto-triggers on first launch, Chapter 2 (Claude Code setup) is independently re-enterable.
 
 **Architecture:** Single `OnboardingWizard.tsx` component renders as a center modal overlay. `SidePanel.tsx` manages wizard open/close state and passes `onOpenWizard`/`onCloseWizard` callbacks to child views. Each step is a function component within the wizard file, selected by a `currentStep` state variable. Progress persists to `chrome.storage.local`.
 
@@ -80,7 +80,7 @@ Implement the 4 step content components for Chapter 1.
 
 Center-aligned content:
 - Robot logo (reuse the icon or a simple purple icon container)
-- Title: "Welcome to Visual Issue Reporter"
+- Title: "Welcome to Glitches"
 - Subtitle: "Report visual issues directly from any website. Let's get you connected in 2 minutes."
 - "Get Started" button (purple gradient) that calls `goNext()`
 - Hide the bottom navigation bar on this step (the CTA replaces it)

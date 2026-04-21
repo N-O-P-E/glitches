@@ -455,7 +455,7 @@ export function buildAdfBody(payload: {
   content.push(
     paragraph(
       textNode('Reported via '),
-      link('Visual Issue Reporter', 'https://github.com/nicely-gg/visual-issue-reporter'),
+      link('Glitches', 'https://github.com/nicely-gg/visual-issue-reporter'),
     ),
   );
 

@@ -328,7 +328,7 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
   }
 
   lines.push('---');
-  lines.push('*Reported via [Visual Issue Reporter](https://visual-issue-reporter.studionope.nl)*');
+  lines.push('*Reported via [Glitches](https://visual-issue-reporter.studionope.nl)*');
 
   return lines.join('\n');
 };

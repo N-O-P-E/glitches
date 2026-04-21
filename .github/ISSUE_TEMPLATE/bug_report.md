@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug in Visual Issue Reporter
+about: Report a bug in Glitches
 title: "[Bug] "
 labels: bug
 assignees: ''

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Put the Visual Issue Reporter extension behind a Stripe-powered paywall with a 7-day free trial, personal monthly/annual plans, single-use license keys, and a 3-device cap per account.
+**Goal:** Put the Glitches extension behind a Stripe-powered paywall with a 7-day free trial, personal monthly/annual plans, single-use license keys, and a 3-device cap per account.
 
 **Architecture:** Supabase project hosts Postgres + Edge Functions. Chrome extension signs users in with their Google account via `chrome.identity.getAuthToken`, sends the access token to a Supabase Edge Function, which verifies the token against Google's userinfo endpoint to get a trusted email. Backend checks Stripe subscription status (kept fresh via webhooks) and returns a signed entitlement JWT the extension caches for 24h. Stripe Checkout lives on `visual-issue-reporter.studionope.nl` and creates subscriptions linked to the buyer's Google email. Team plan is explicitly out of scope for this phase.
 
@@ -540,7 +540,7 @@ Paste into manifest as `key`.
 const manifest = {
   manifest_version: 3,
   default_locale: 'en',
-  name: 'Visual Issue Reporter by Studio N.O.P.E.',
+  name: 'Glitches by Studio N.O.P.E.',
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   key: 'PASTE_BASE64_PUBLIC_KEY_HERE', // pins extension ID in dev
@@ -931,7 +931,7 @@ git commit -m "feat(backend): remove-device endpoint"
 
 Do the following in the Stripe Dashboard (live or test mode — use test first):
 
-1. **Products → New**: name `Visual Issue Reporter — Personal`.
+1. **Products → New**: name `Glitches — Personal`.
 2. Add two recurring prices:
    - Monthly: **$12.99 / month**. Copy price ID → `price_monthly_...`.
    - Annual: **$119.88 / year**. In the UI, set "Billing period: Yearly" and the displayed comparison to `$9.99/mo`. Copy price ID → `price_annual_...`.
@@ -944,7 +944,7 @@ Do the following in the Stripe Dashboard (live or test mode — use test first):
 # Stripe Setup
 
 ## Products & Prices
-1. Create product "Visual Issue Reporter — Personal"
+1. Create product "Glitches — Personal"
 2. Add monthly price $12.99/mo → set env var STRIPE_PRICE_PERSONAL_MONTHLY
 3. Add annual price $119.88/yr → set env var STRIPE_PRICE_PERSONAL_ANNUAL
 
@@ -1260,9 +1260,9 @@ Assumes the marketing site is a plain-HTML or similar codebase in a separate rep
 ```html
 <!doctype html>
 <html>
-<head><meta charset="utf-8"><title>Pricing — Visual Issue Reporter</title></head>
+<head><meta charset="utf-8"><title>Pricing — Glitches</title></head>
 <body>
-  <h1>Visual Issue Reporter</h1>
+  <h1>Glitches</h1>
   <div class="plan">
     <h2>Monthly</h2>
     <p>$12.99 / month</p>
@@ -1303,7 +1303,7 @@ Assumes the marketing site is a plain-HTML or similar codebase in a separate rep
 <head><meta charset="utf-8"><title>Welcome!</title></head>
 <body>
   <h1>You're in.</h1>
-  <p>Open the Visual Issue Reporter extension and sign in with the same Google account. Your 7-day free trial is active.</p>
+  <p>Open the Glitches extension and sign in with the same Google account. Your 7-day free trial is active.</p>
 </body>
 </html>
 ```
@@ -1349,7 +1349,7 @@ export function SignInView({ onSignIn, signingIn, error }: Props) {
   return (
     <div style={{ padding: 24, display: 'flex', flexDirection: 'column', gap: 12 }}>
       <h1>Sign in to continue</h1>
-      <p>Visual Issue Reporter uses your Google account to manage your subscription.</p>
+      <p>Glitches uses your Google account to manage your subscription.</p>
       <button onClick={onSignIn} disabled={signingIn}>
         {signingIn ? 'Signing in…' : 'Continue with Google'}
       </button>

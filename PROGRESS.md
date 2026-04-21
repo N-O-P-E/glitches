@@ -132,7 +132,7 @@
 ## Deployed state
 
 ### Stripe (test mode)
-- Product `prod_ULPCaCHlkurf5q` — "Visual Issue Reporter — Agency"
+- Product `prod_ULPCaCHlkurf5q` — "Glitches — Agency"
 - Price `price_1TMiOnQjx6kIN0NYkSPsp5AC` — $49/mo, `lookup_key=agency_monthly`, `metadata.bundled_seats=10`
 - Supabase secret `STRIPE_AGENCY_PRICE_ID` set
 

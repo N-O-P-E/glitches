@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="vir-gh-image.jpg" alt="Visual Issue Reporter — Create Visual Issues, Made by Studio N.O.P.E." />
+  <img src="vir-gh-image.jpg" alt="Glitches — Create Visual Issues, Made by Studio N.O.P.E." />
 </p>
 
-# Visual Issue Reporter
+# Glitches
 
 > Report visual issues without switching context. Shorter dev cycles, everyone can contribute, not just developers.
 
@@ -14,7 +14,7 @@ Chrome extension that captures annotated screenshots, records screen videos with
 
 **Creative Solution Engineers using AI's infinite possibilities to help humans realise their dreams.**
 
-We're [@tijsluitse](https://github.com/tijsluitse) and [@basfijneman](https://github.com/basfijneman) — two guys who believe the best tools are the ones that get out of your way. We built Visual Issue Reporter because reporting bugs shouldn't require a 12-step process and a screenshot tool. It should be one click, some context, done.
+We're [@tijsluitse](https://github.com/tijsluitse) and [@basfijneman](https://github.com/basfijneman) — two guys who believe the best tools are the ones that get out of your way. We built Glitches because reporting bugs shouldn't require a 12-step process and a screenshot tool. It should be one click, some context, done.
 
 We made this open source because we think every team deserves better dev tools, not just the ones that can afford them. When you fix a bug faster, everyone wins — developers, designers, clients, and the people using the product. Open source means the community can shape this into exactly what they need.
 
@@ -59,7 +59,7 @@ We made this open source because we think every team deserves better dev tools, 
 
 ## Theming
 
-Visual Issue Reporter supports custom branded themes. Themes change the entire look and feel of the extension — colors, accents, footer branding, and even the extension icon.
+Glitches supports custom branded themes. Themes change the entire look and feel of the extension — colors, accents, footer branding, and even the extension icon.
 
 ### Activating a theme
 
@@ -71,7 +71,7 @@ Visual Issue Reporter supports custom branded themes. Themes change the entire l
 
 We build custom white-label themes for agencies and teams. Your brand colors, your fonts, your logo. To get one:
 
-1. Share Visual Issue Reporter — post on X, Reddit, or star the repo on GitHub
+1. Share Glitches — post on X, Reddit, or star the repo on GitHub
 2. Email **makemytheme@studionope.nl** with proof of sharing and your brand details
 3. We'll send your activation code within 48 hours
 

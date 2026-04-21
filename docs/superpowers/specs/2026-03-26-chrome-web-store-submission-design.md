@@ -6,7 +6,7 @@
 
 ## Context
 
-Visual Issue Reporter is a Chrome MV3 extension that lets anyone report visual issues directly to GitHub with annotated screenshots and screen recordings. It's ready for public distribution via the Chrome Web Store. This spec covers the code and content changes needed to pass Google's review process.
+Glitches is a Chrome MV3 extension that lets anyone report visual issues directly to GitHub with annotated screenshots and screen recordings. It's ready for public distribution via the Chrome Web Store. This spec covers the code and content changes needed to pass Google's review process.
 
 The developer account is set up, promotional assets are ready, and a privacy policy is hosted at https://visual-issue-reporter.studionope.nl/privacy.
 

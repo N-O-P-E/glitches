@@ -1,4 +1,4 @@
-# Marketing site — Visual Issue Reporter pricing pages
+# Marketing site — Glitches pricing pages
 
 Content and wiring brief for whoever builds the production pages at `visual-issue-reporter.studionope.nl`. The extension expects three pages at these paths:
 
@@ -37,7 +37,7 @@ Redirect the user to `url`. That's it. Stripe handles the rest.
 
 ### Hero
 
-**H1:** Visual Issue Reporter
+**H1:** Glitches
 **Subhead:** Ship better bug reports. Capture annotated screenshots, record screen videos, and open GitHub issues without leaving the tab.
 
 ### Pricing
@@ -120,7 +120,7 @@ User lands here after completing Checkout. Stripe appends `?session_id={CHECKOUT
 
 **H1:** You're in. 🎉
 **Body:**
-> Your 7-day free trial is active. Open the Visual Issue Reporter extension and sign in with **the same Google account you just used**.
+> Your 7-day free trial is active. Open the Glitches extension and sign in with **the same Google account you just used**.
 >
 > Didn't install the extension yet? [Add it from the Chrome Web Store →](https://chrome.google.com/webstore/detail/visual-issue-reporter/ielbfjojgjecgfkhojnmlcmfgfldjaji)
 >

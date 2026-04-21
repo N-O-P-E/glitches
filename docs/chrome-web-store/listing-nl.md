@@ -1,14 +1,14 @@
-# Chrome Web Store Listing — Visual Issue Reporter
+# Chrome Web Store Listing — Glitches
 
 ## Naam
-Visual Issue Reporter by Studio N.O.P.E.
+Glitches by Studio N.O.P.E.
 
 ## Korte omschrijving (132 tekens max)
 Meld visuele bugs op elke website rechtstreeks in GitHub met screenshots, annotaties en schermopnames.
 
 ## Gedetailleerde omschrijving
 
-Visual Issue Reporter maakt het makkelijk om visuele problemen op elke website te melden, rechtstreeks in GitHub.
+Glitches maakt het makkelijk om visuele problemen op elke website te melden, rechtstreeks in GitHub.
 
 **Wat kun je ermee?**
 - Maak screenshots en teken erop met annotaties om precies aan te geven wat er mis is
