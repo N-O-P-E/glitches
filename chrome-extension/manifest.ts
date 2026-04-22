@@ -1,15 +1,19 @@
+import { baseEnv, IS_DEV } from '@extension/env';
 import { readFileSync } from 'node:fs';
 import type { ManifestType } from '@extension/shared';
 
 const packageJson = JSON.parse(readFileSync('./package.json', 'utf8'));
 
+// `key` pins the extension ID for unpacked/local dev so OAuth redirect URIs match
+// production (`ielbfjojgjecgfkhojnmlcmfgfldjaji`). MUST NOT ship in Chrome Web Store
+// uploads — CWS rejects with "key doesn't match current item". Only included when
+// both (a) `CLI_CEB_DEV=true` (i.e. `pnpm dev`) and (b) `CEB_EXTENSION_KEY` is set
+// in your local `.env`. `pnpm build` / `pnpm zip` always strip it.
+const extensionKey = IS_DEV ? baseEnv.CEB_EXTENSION_KEY || process.env.CEB_EXTENSION_KEY : undefined;
+
 const manifest = {
   manifest_version: 3,
-  // NOTE: `key` intentionally omitted. Chrome Web Store manages the production extension ID
-  // (`ielbfjojgjecgfkhojnmlcmfgfldjaji`) from the listing itself; including a local `key`
-  // here causes CWS to reject the upload with "key doesn't match current item". For local
-  // unpacked dev where the ID must be pinned (OAuth redirect URIs etc.), add the key back
-  // temporarily — do not commit it.
+  ...(extensionKey ? { key: extensionKey } : {}),
   default_locale: 'en',
   name: 'Glitches by Studio N.O.P.E.',
   version: packageJson.version,
@@ -75,6 +79,7 @@ const manifest = {
   side_panel: { default_path: string };
   content_security_policy: { extension_pages: string };
   externally_connectable: { matches: string[] };
+  key?: string;
 };
 
 export default manifest;
