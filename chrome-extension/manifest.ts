@@ -5,11 +5,11 @@ const packageJson = JSON.parse(readFileSync('./package.json', 'utf8'));
 
 const manifest = {
   manifest_version: 3,
-  // Pinned `key` locks the extension ID to `ielbfjojgjecgfkhojnmlcmfgfldjaji` (paywall's
-  // pre-existing pin — the one Google OAuth and Stripe know about). The other key that
-  // briefly lived on feature/jira-integration (`edkooloob...`) is NOT used here; the
-  // Atlassian OAuth callback URL must match this ID — see QUESTIONS.md §B2B-3.
-  key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzDVpBU1BjQY0GJeldZkGGhoRsGih5JARtqruRffTqLX0vPQdAGpWmAoxK9UTikqgmGlLt9mrQbsJkmXzH2I54TksT8+ZQHuqGcTrRB1IuYTcBCahtNHvgShk7+tN4cVD4B6iOs7X1EvKSXpPqS5LZhK85GKcZgWDv2vtoDZwUT6JjIsebuQsO4+uVIrs7gm78WuV5oQk/aHNbeiVkiXoxBqAKcVBGI0KZZXFfrPEymIub9ZfzsgfMiEUEIKV8ykja3tgBjabbRwvJHa4neYOpRmSXiU/4exsVaMV124ICQ6FTmIE33XtEdU9HdfIygiaGMQY30/hgClC2nFBNKTksQIDAQAB',
+  // NOTE: `key` intentionally omitted. Chrome Web Store manages the production extension ID
+  // (`ielbfjojgjecgfkhojnmlcmfgfldjaji`) from the listing itself; including a local `key`
+  // here causes CWS to reject the upload with "key doesn't match current item". For local
+  // unpacked dev where the ID must be pinned (OAuth redirect URIs etc.), add the key back
+  // temporarily — do not commit it.
   default_locale: 'en',
   name: 'Glitches by Studio N.O.P.E.',
   version: packageJson.version,
@@ -74,7 +74,6 @@ const manifest = {
 } as ManifestType & {
   side_panel: { default_path: string };
   content_security_policy: { extension_pages: string };
-  key: string;
   externally_connectable: { matches: string[] };
 };
 

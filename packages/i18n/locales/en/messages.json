@@ -1,7 +1,7 @@
 {
   "extensionDescription": {
     "description": "Extension description",
-    "message": "Report visual bugs directly to GitHub with screenshots, screen recordings, annotations and auto-fix using Claude Code. No bug tracker needed — issues go straight to your repo."
+    "message": "Report visual bugs to GitHub with screenshots, screen recordings, annotations and Claude Code auto-fix. Straight to your repo."
   },
   "extensionName": {
     "description": "Extension name",
