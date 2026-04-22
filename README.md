@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="vir-gh-image.jpg" alt="Glitches — Create Visual Issues, Made by Studio N.O.P.E." />
+  <img src="glitches-seo-image.jpg" alt="Glitches — Report visual issues without the hassle" />
 </p>
 
 # Glitches

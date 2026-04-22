@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
 ## Project overview
 
 Glitches is a Chrome MV3 extension that lets anyone report visual issues directly to GitHub. It captures annotated screenshots, records screen videos with mic narration, and creates issues with full browser context.
@@ -10,9 +12,10 @@ Built by [Studio N.O.P.E.](https://studionope.nl) — [@tijsluitse](https://gith
 
 - **Monorepo** managed with pnpm workspaces and Turborepo
 - **Chrome MV3** extension with service worker, side panel, content scripts, and content-UI overlay
-- **React 18** for the side panel and content-UI overlay
+- **React 19** for the side panel, content-UI overlay, and other React pages
 - **Vite** for building all packages
-- **TypeScript** throughout
+- **TypeScript** throughout (strict mode)
+- Also supports a **Firefox** build via `CLI_CEB_FIREFOX=true`
 
 ### Key packages
 
@@ -22,7 +25,17 @@ Built by [Studio N.O.P.E.](https://studionope.nl) — [@tijsluitse](https://gith
 | `pages/side-panel/` | Side panel React app — repo selector, issue form, settings, recording controls |
 | `pages/content-ui/` | Content-UI overlay — screenshot canvas, drawing tools, recording overlay, inspect mode |
 | `pages/content/` | Content script — DOM inspection, main-world script injection |
+| `pages/onboarding/` | First-run onboarding wizard |
+| `pages/options/` | Options page |
+| `pages/popup/` | Toolbar popup |
+| `pages/pricing/` | In-extension pricing/paywall view |
+| `pages/admin/` | Internal admin view |
 | `packages/shared/` | Shared types (`messages.ts`), browser metadata, console capture, Shopify detection |
+| `packages/ui/`, `packages/i18n/`, `packages/env/`, `packages/hmr/`, `packages/vite-config/`, `packages/tsconfig/`, `packages/tailwindcss-config/`, `packages/dev-utils/`, `packages/module-manager/`, `packages/zipper/` | Shared UI, i18n (English), env loading, HMR, build configs, and tooling |
+| `backend/` | Supabase Edge Functions (paywall / entitlement / Stripe) — see `docs/paywall.md`, `backend/STRIPE_SETUP.md` |
+| `marketing-site/` | Public marketing site (separate app) |
+| `design-system-kit/` | Design tokens / kit reference (see `DESIGN-SYSTEM.md`) |
+| `tests/e2e/` | WebdriverIO end-to-end tests |
 
 ### Message flow
 
@@ -55,23 +68,40 @@ Themes are defined in `pages/side-panel/src/useTheme.ts` and applied via CSS cus
 
 ## Development commands
 
+Prerequisites: Node.js >= 22.15.1, pnpm 10.11.0 (`corepack enable && corepack prepare pnpm@latest --activate`).
+
 ```bash
-pnpm dev           # dev build with HMR
-pnpm build         # production build
-pnpm zip           # build + zip for distribution
-pnpm lint          # eslint across all workspaces
-pnpm format        # prettier
-pnpm type-check    # tsc --noEmit across all workspaces
+pnpm install        # first-time setup — also runs `copy-env` to seed .env from .example.env
+pnpm dev            # dev build with HMR (Chrome)
+pnpm dev:firefox    # dev build with HMR (Firefox)
+pnpm build          # production build (Chrome)
+pnpm build:firefox  # production build (Firefox)
+pnpm zip            # build + zip for distribution
+pnpm lint           # eslint across all workspaces
+pnpm lint:fix       # eslint --fix
+pnpm format         # prettier
+pnpm type-check     # tsc --noEmit across all workspaces
+pnpm e2e            # end-to-end tests (WebdriverIO — runs `pnpm zip` then `turbo e2e`)
+pnpm update-version # bump version across workspaces via bash-scripts/update_version.sh
 ```
+
+Turbo orchestrates per-package `dev`/`build`/`lint`/`type-check`/`e2e` tasks — see `turbo.json`. To run a task in a single workspace, use `pnpm -F <workspace-name> <script>` (e.g. `pnpm -F side-panel lint`).
 
 ## Build & test
 
 ```bash
 pnpm build         # must pass before committing
 pnpm lint          # must have 0 errors (warnings OK)
+pnpm type-check    # must pass
 ```
 
-Load `dist/` as unpacked extension in `chrome://extensions` (Developer mode).
+Load `dist/` as unpacked extension in `chrome://extensions` (Developer mode). `pnpm dev` hot-reloads changes into the loaded extension.
+
+## Commit & PR conventions
+
+- Feature branches off `main`; PRs target `main`.
+- Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/) — `feat:`, `fix:`, `docs:`, `chore:`, etc.
+- Pre-commit hooks run lint-staged (prettier + eslint --fix) on staged `*.{js,jsx,ts,tsx,json}` files.
 
 ## Code style
 
