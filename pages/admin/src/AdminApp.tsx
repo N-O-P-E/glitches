@@ -1,6 +1,9 @@
+import { Footer } from './components/Footer';
+import { GreetingHeader } from './components/GreetingHeader';
 import { Dashboard } from './Dashboard';
 import { FirstRunSetup } from './FirstRunSetup';
 import { useWorkspace } from './lib/useWorkspace';
+import { DotGridBackground } from '@extension/ui';
 
 const StatusText = ({ children, tone }: { children: React.ReactNode; tone?: 'error' }) => (
   <div
@@ -16,29 +19,64 @@ const StatusText = ({ children, tone }: { children: React.ReactNode; tone?: 'err
   </div>
 );
 
+const goBackToSettings = () => {
+  window.location.href = chrome.runtime.getURL('options/index.html');
+};
+
 const AdminApp = () => {
   const { state, refresh } = useWorkspace();
 
   return (
-    <div
-      className="min-h-screen"
-      style={{ background: 'var(--nope-bg)', color: 'var(--nope-text-primary)', padding: '40px 24px' }}>
-      <div className="mx-auto" style={{ maxWidth: 720 }}>
-        <header style={{ marginBottom: 32 }}>
-          <h1 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>Workspace admin</h1>
-          <p className="text-text-tertiary" style={{ margin: '4px 0 0', fontSize: 13 }}>
-            Manage your team, invites, and Jira connection.
-          </p>
-        </header>
+    <div className="bg-bg relative min-h-screen font-sans" style={{ paddingBottom: 72 }}>
+      <DotGridBackground />
+      <div className="relative z-[1] mx-auto max-w-5xl px-6 pb-6 pt-12">
+        <button
+          onClick={goBackToSettings}
+          className="mb-[var(--nope-space-md)] inline-flex cursor-pointer items-center gap-[6px] border-none bg-transparent px-0"
+          style={{ color: 'var(--nope-text-tertiary)', fontSize: 12 }}
+          onMouseEnter={e => ((e.currentTarget as HTMLButtonElement).style.color = 'var(--nope-text-primary)')}
+          onMouseLeave={e => ((e.currentTarget as HTMLButtonElement).style.color = 'var(--nope-text-tertiary)')}>
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden>
+            <path
+              d="M14 6l-6 6 6 6"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+          Back to settings
+        </button>
 
-        {state.phase === 'loading' && <StatusText>Loading workspace…</StatusText>}
-        {state.phase === 'error' && <StatusText tone="error">{state.message}</StatusText>}
-        {state.phase === 'signed-out' && (
-          <StatusText>Open the extension side panel first and sign in with Google, then refresh this page.</StatusText>
-        )}
-        {state.phase === 'no-workspace' && <FirstRunSetup onCreated={refresh} />}
-        {state.phase === 'ready' && <Dashboard config={state.config} onChange={refresh} />}
+        <GreetingHeader />
+
+        <section
+          className="fade-slide-in"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 'var(--nope-space-xl)',
+            maxWidth: 720,
+          }}>
+          <div className="flex flex-col gap-[2px]">
+            <span className="text-text-primary text-xs font-semibold uppercase tracking-[0.1em]">Workspace admin</span>
+            <span className="text-text-tertiary text-xxs leading-relaxed">
+              Manage your team, invites, and Jira connection.
+            </span>
+          </div>
+
+          {state.phase === 'loading' && <StatusText>Loading workspace…</StatusText>}
+          {state.phase === 'error' && <StatusText tone="error">{state.message}</StatusText>}
+          {state.phase === 'signed-out' && (
+            <StatusText>
+              Open the extension side panel first and sign in with Google, then refresh this page.
+            </StatusText>
+          )}
+          {state.phase === 'no-workspace' && <FirstRunSetup onCreated={refresh} />}
+          {state.phase === 'ready' && <Dashboard config={state.config} onChange={refresh} />}
+        </section>
       </div>
+      <Footer />
     </div>
   );
 };

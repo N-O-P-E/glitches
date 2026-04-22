@@ -1,13 +1,532 @@
+/* ─────────────────────────────────────────────────────────────
+   Theme families (ported from Studio N.O.P.E. Operations).
+   Each family has a dark + light variant. Classic uses the bare
+   `dark` / `light` ids for backwards compatibility; all others
+   are `<family>-dark` / `<family>-light`.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── Classic (default) ── */
+/* Dark is already defined in tokens.css via `:root,[data-theme="dark"]`. */
+
 [data-theme="light"] {
   --nope-bg: #ffffff;
-  --nope-bg-secondary: #fafafa;
-  --nope-bg-tertiary: #f5f5f5;
+  --nope-bg-secondary: #f4f4f3;
+  --nope-bg-tertiary: #eaeae8;
   --nope-border: #e5e5e5;
   --nope-border-hover: #cccccc;
   --nope-text-primary: #171717;
   --nope-text-secondary: #525252;
   --nope-text-tertiary: #a3a3a3;
+  --nope-accent-blue: #0070f3;
+  --nope-accent-green: #00a67e;
+  --nope-accent-purple: #7c3aed;
+  --nope-accent-orange: #d97706;
+  --nope-accent-red: #dc2626;
+
+  --nope-accent: var(--nope-accent-blue);
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+
+  /* Bridges for existing side-panel grid tokens */
   --nope-grid-dot-color: rgba(23, 23, 23, 0.2);
   --nope-grid-dot-highlight: rgba(23, 23, 23, 0.36);
   --nope-grid-opacity: 0.72;
+}
+
+/* ── Mission Control — console DNA, phosphor-cyan accent ── */
+[data-theme="mission-control-dark"] {
+  --nope-bg: #0b0f1a;
+  --nope-bg-secondary: #161c30;
+  --nope-bg-tertiary: #1f2742;
+  --nope-border: rgba(120, 180, 230, 0.1);
+  --nope-border-hover: rgba(120, 200, 255, 0.25);
+  --nope-text-primary: #e6eeff;
+  --nope-text-secondary: #8c9bbd;
+  --nope-text-tertiary: #5b6a8a;
+  --nope-accent-blue: #5cead4;
+  --nope-accent-green: #4ade80;
+  --nope-accent-purple: #a78bfa;
+  --nope-accent-orange: #fbbf24;
+  --nope-accent-red: #fb7185;
+
+  --nope-accent: #5cead4;
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+  --nope-grid-color: rgba(120, 180, 230, 0.05);
+  --nope-grid-strong: rgba(120, 180, 230, 0.1);
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(120, 180, 230, 0.2);
+  --nope-grid-dot-highlight: rgba(120, 200, 255, 0.4);
+  --nope-grid-opacity: 0.9;
+}
+
+[data-theme="mission-control-light"] {
+  --nope-bg: #f4f3ee;
+  --nope-bg-secondary: #e6e3d7;
+  --nope-bg-tertiary: #d9d5c4;
+  --nope-border: rgba(20, 40, 80, 0.12);
+  --nope-border-hover: rgba(20, 40, 80, 0.25);
+  --nope-text-primary: #0f1828;
+  --nope-text-secondary: #425068;
+  --nope-text-tertiary: #7a8499;
+  --nope-accent-blue: #0e8f87;
+  --nope-accent-green: #059669;
+  --nope-accent-purple: #6d28d9;
+  --nope-accent-orange: #b45309;
+  --nope-accent-red: #dc2626;
+
+  --nope-accent: #0e8f87;
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+  --nope-grid-color: rgba(20, 40, 80, 0.06);
+  --nope-grid-strong: rgba(20, 40, 80, 0.12);
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(20, 40, 80, 0.22);
+  --nope-grid-dot-highlight: rgba(20, 40, 80, 0.38);
+  --nope-grid-opacity: 0.72;
+}
+
+/* ── Field Manual — editorial, warm, serif display ── */
+[data-theme="field-manual-light"] {
+  --nope-bg: #f7f1e4;
+  --nope-bg-secondary: #ebe2cb;
+  --nope-bg-tertiary: #ddd0b1;
+  --nope-border: rgba(80, 50, 20, 0.14);
+  --nope-border-hover: rgba(80, 50, 20, 0.28);
+  --nope-text-primary: #1a1410;
+  --nope-text-secondary: #5b4835;
+  --nope-text-tertiary: #8a7558;
+  --nope-accent-blue: #3a5a8c;
+  --nope-accent-green: #4f6d2a;
+  --nope-accent-purple: #8b3a62;
+  --nope-accent-orange: #b86e1d;
+  --nope-accent-red: #a8342a;
+
+  --nope-accent: #b86e1d;
+  --nope-font-display: "Instrument Serif", Georgia, serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: rgba(80, 50, 20, 0.11);
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(80, 50, 20, 0.26);
+  --nope-grid-dot-highlight: rgba(80, 50, 20, 0.42);
+  --nope-grid-opacity: 0.75;
+}
+
+[data-theme="field-manual-dark"] {
+  --nope-bg: #1c1816;
+  --nope-bg-secondary: #2a2420;
+  --nope-bg-tertiary: #36302a;
+  --nope-border: rgba(220, 190, 140, 0.12);
+  --nope-border-hover: rgba(220, 190, 140, 0.25);
+  --nope-text-primary: #f3ead8;
+  --nope-text-secondary: #b8a890;
+  --nope-text-tertiary: #7a6b57;
+  --nope-accent-blue: #7ca8d9;
+  --nope-accent-green: #9db96b;
+  --nope-accent-purple: #c77d9a;
+  --nope-accent-orange: #e8a33d;
+  --nope-accent-red: #e05a4f;
+
+  --nope-accent: #e8a33d;
+  --nope-font-display: "Instrument Serif", Georgia, serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: rgba(220, 190, 140, 0.1);
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(220, 190, 140, 0.22);
+  --nope-grid-dot-highlight: rgba(220, 190, 140, 0.4);
+  --nope-grid-opacity: 0.9;
+}
+
+/* ── Observatory — stargazing, violet aurora ── */
+[data-theme="observatory-dark"] {
+  --nope-bg: #0e0e14;
+  --nope-bg-secondary: #1b1b28;
+  --nope-bg-tertiary: #242438;
+  --nope-border: rgba(200, 200, 240, 0.08);
+  --nope-border-hover: rgba(200, 200, 240, 0.18);
+  --nope-text-primary: #ececf5;
+  --nope-text-secondary: #8f8fa8;
+  --nope-text-tertiary: #5d5d74;
+  --nope-accent-blue: #7fb4ff;
+  --nope-accent-green: #86d572;
+  --nope-accent-purple: #a78bfa;
+  --nope-accent-orange: #f5b047;
+  --nope-accent-red: #f06b9a;
+
+  --nope-accent: #a78bfa;
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: rgba(167, 139, 250, 0.22);
+  --nope-aurora-2: rgba(52, 212, 184, 0.14);
+  --nope-aurora-3: rgba(245, 176, 71, 0.11);
+  --nope-dots-color: transparent;
+  --nope-star-color: rgba(255, 255, 255, 0.55);
+  --nope-grid-dot-color: rgba(200, 200, 240, 0.16);
+  --nope-grid-dot-highlight: rgba(200, 200, 240, 0.36);
+  --nope-grid-opacity: 0.9;
+}
+
+[data-theme="observatory-light"] {
+  --nope-bg: #fafaff;
+  --nope-bg-secondary: #ececf6;
+  --nope-bg-tertiary: #dedee8;
+  --nope-border: rgba(30, 20, 60, 0.1);
+  --nope-border-hover: rgba(30, 20, 60, 0.22);
+  --nope-text-primary: #14141f;
+  --nope-text-secondary: #55556f;
+  --nope-text-tertiary: #8888a3;
+  --nope-accent-blue: #2563eb;
+  --nope-accent-green: #3f8a2a;
+  --nope-accent-purple: #7c3aed;
+  --nope-accent-orange: #c77a0f;
+  --nope-accent-red: #c2326e;
+
+  --nope-accent: #7c3aed;
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: rgba(124, 58, 237, 0.09);
+  --nope-aurora-2: rgba(15, 157, 139, 0.07);
+  --nope-aurora-3: rgba(199, 122, 15, 0.06);
+  --nope-dots-color: transparent;
+  --nope-star-color: rgba(30, 20, 60, 0.3);
+  --nope-grid-dot-color: rgba(30, 20, 60, 0.22);
+  --nope-grid-dot-highlight: rgba(30, 20, 60, 0.4);
+  --nope-grid-opacity: 0.75;
+}
+
+/* ── Ask Phill — editorial, signature red, Inter, warm cream / near-black ── */
+[data-theme="ask-phill-light"] {
+  --nope-bg: #f5f1e8;
+  --nope-bg-secondary: #ffffff;
+  --nope-bg-tertiary: #ece6d6;
+  --nope-border: rgba(20, 18, 14, 0.14);
+  --nope-border-hover: rgba(20, 18, 14, 0.3);
+  --nope-text-primary: #0a0a0a;
+  --nope-text-secondary: #2a2824;
+  --nope-text-tertiary: #635f55;
+  --nope-accent-blue: #3a5a9c;
+  --nope-accent-green: #6b9b78;
+  --nope-accent-purple: #7a4fcf;
+  --nope-accent-orange: #c86a2c;
+  --nope-accent-red: #e5202c;
+
+  --nope-accent: #e5202c;
+  --nope-font-display: "Inter", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(20, 18, 14, 0.2);
+  --nope-grid-dot-highlight: rgba(20, 18, 14, 0.4);
+  --nope-grid-opacity: 0.75;
+}
+
+[data-theme="ask-phill-dark"] {
+  --nope-bg: #080808;
+  --nope-bg-secondary: #141414;
+  --nope-bg-tertiary: #1e1e1e;
+  --nope-border: rgba(255, 255, 255, 0.07);
+  --nope-border-hover: rgba(255, 255, 255, 0.18);
+  --nope-text-primary: #f4f2ef;
+  --nope-text-secondary: #c8c5c0;
+  --nope-text-tertiary: #6a6762;
+  --nope-accent-blue: #6b92d4;
+  --nope-accent-green: #80b48c;
+  --nope-accent-purple: #9f74e4;
+  --nope-accent-orange: #e88b4b;
+  --nope-accent-red: #f03a3f;
+
+  --nope-accent: #f03a3f;
+  --nope-font-display: "Inter", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(255, 255, 255, 0.12);
+  --nope-grid-dot-highlight: rgba(255, 255, 255, 0.3);
+  --nope-grid-opacity: 0.9;
+}
+
+/* ── Strix — high-contrast yellow, Poppins ── */
+[data-theme="strix-dark"] {
+  --nope-bg: #0a0a0a;
+  --nope-bg-secondary: #141414;
+  --nope-bg-tertiary: #1e1e1e;
+  --nope-border: rgba(255, 219, 50, 0.1);
+  --nope-border-hover: rgba(255, 219, 50, 0.22);
+  --nope-text-primary: #f5f5f5;
+  --nope-text-secondary: #a3a3a3;
+  --nope-text-tertiary: #666666;
+  --nope-accent-blue: #60a5fa;
+  --nope-accent-green: #34d399;
+  --nope-accent-purple: #a78bfa;
+  --nope-accent-orange: #fbbf24;
+  --nope-accent-red: #f87171;
+
+  --nope-accent: #ffdb32;
+  --nope-font-display: "Poppins", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(255, 219, 50, 0.22);
+  --nope-grid-dot-highlight: rgba(255, 219, 50, 0.42);
+  --nope-grid-opacity: 0.85;
+}
+
+[data-theme="strix-light"] {
+  --nope-bg: #fffdf0;
+  --nope-bg-secondary: #f7f3dc;
+  --nope-bg-tertiary: #ebe4c3;
+  --nope-border: rgba(50, 40, 10, 0.14);
+  --nope-border-hover: rgba(50, 40, 10, 0.28);
+  --nope-text-primary: #1a1510;
+  --nope-text-secondary: #4a4330;
+  --nope-text-tertiary: #8a7a40;
+  --nope-accent-blue: #2563eb;
+  --nope-accent-green: #059669;
+  --nope-accent-purple: #7c3aed;
+  --nope-accent-orange: #d97706;
+  --nope-accent-red: #dc2626;
+
+  --nope-accent: #d9a400;
+  --nope-font-display: "Poppins", system-ui, sans-serif;
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
+  --nope-grid-dot-color: rgba(50, 40, 10, 0.26);
+  --nope-grid-dot-highlight: rgba(50, 40, 10, 0.44);
+  --nope-grid-opacity: 0.75;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   Per-theme typographic character
+   ───────────────────────────────────────────────────────────── */
+
+/* Base greeting — matches operations' default (text-4xl/text-5xl font-bold tracking-tight).
+   Ask Phill overrides this with the signature huge/900 treatment; Field Manual goes italic-serif. */
+.greeting {
+  margin: 0;
+  font-family: var(--nope-font-display, var(--nope-font-sans));
+  font-size: clamp(32px, 4.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  color: var(--nope-text-primary);
+}
+/* Greeting name always picks up the active theme's accent */
+.greeting-name {
+  color: var(--nope-accent);
+}
+
+.theme-label {
+  display: none;
+}
+[data-theme^="mission-control"] .theme-label,
+[data-theme^="field-manual"] .theme-label,
+[data-theme^="observatory"] .theme-label {
+  display: block;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+/* Ask Phill — Inter everywhere, heavy weights, tight tracking, rounder corners */
+[data-theme^="ask-phill"] {
+  font-family: "Inter", system-ui, sans-serif;
+  letter-spacing: -0.012em;
+}
+[data-theme^="ask-phill"] input,
+[data-theme^="ask-phill"] button,
+[data-theme^="ask-phill"] select,
+[data-theme^="ask-phill"] textarea {
+  font-family: "Inter", system-ui, sans-serif;
+}
+[data-theme^="ask-phill"] .font-mono,
+[data-theme^="ask-phill"] [style*="var(--nope-font-mono)"] {
+  letter-spacing: 0;
+  font-family: var(--nope-font-mono);
+}
+[data-theme^="ask-phill"] .font-medium {
+  font-weight: 600;
+}
+[data-theme^="ask-phill"] .font-semibold {
+  font-weight: 700;
+}
+[data-theme^="ask-phill"] .font-bold {
+  font-weight: 800;
+}
+[data-theme^="ask-phill"] h1,
+[data-theme^="ask-phill"] h2,
+[data-theme^="ask-phill"] h3,
+[data-theme^="ask-phill"] .card-header-title,
+[data-theme^="ask-phill"] .sidepanel-footer-brand,
+[data-theme^="ask-phill"] .home-title {
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+[data-theme^="ask-phill"] .greeting {
+  font-family: "Inter", system-ui, sans-serif;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-size: clamp(44px, 7vw, 84px);
+  line-height: 0.92;
+}
+/* Bigger, rounder corners on every Tailwind radius utility */
+[data-theme^="ask-phill"] .rounded-md {
+  border-radius: 0.625rem;
+}
+[data-theme^="ask-phill"] .rounded-lg {
+  border-radius: 1rem;
+}
+[data-theme^="ask-phill"] .rounded-xl {
+  border-radius: 1.25rem;
+}
+
+/* Strix — Poppins for everything */
+[data-theme^="strix"] {
+  font-family: "Poppins", system-ui, sans-serif;
+}
+[data-theme^="strix"] input,
+[data-theme^="strix"] button,
+[data-theme^="strix"] select,
+[data-theme^="strix"] textarea {
+  font-family: "Poppins", system-ui, sans-serif;
+}
+[data-theme^="strix"] h1,
+[data-theme^="strix"] h2,
+[data-theme^="strix"] h3,
+[data-theme^="strix"] .card-header-title,
+[data-theme^="strix"] .sidepanel-footer-brand,
+[data-theme^="strix"] .home-title {
+  font-family: "Poppins", system-ui, sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+[data-theme^="strix"] .greeting {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* Field Manual — Instrument Serif for display + headings, Geist for body */
+[data-theme^="field-manual"] h1,
+[data-theme^="field-manual"] h2,
+[data-theme^="field-manual"] h3,
+[data-theme^="field-manual"] .card-header-title,
+[data-theme^="field-manual"] .sidepanel-footer-brand,
+[data-theme^="field-manual"] .home-title {
+  font-family: "Instrument Serif", Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+[data-theme^="field-manual"] .greeting {
+  font-family: var(--nope-font-display);
+  font-style: italic;
+  font-weight: 500;
+  font-size: clamp(40px, 6vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+}
+[data-theme^="field-manual"] .theme-label::before {
+  content: "VOL. VII · " attr(data-dateline);
+  font-family: var(--nope-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--nope-text-tertiary);
+}
+
+/* Mission Control — mono headings + status tag */
+[data-theme^="mission-control"] h2,
+[data-theme^="mission-control"] h3,
+[data-theme^="mission-control"] .card-header-title,
+[data-theme^="mission-control"] .sidepanel-footer-brand,
+[data-theme^="mission-control"] [data-section-header] {
+  font-family: var(--nope-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+[data-theme^="mission-control"] .theme-label::before {
+  content: "[ STATION · ONLINE ]";
+  font-family: var(--nope-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--nope-text-tertiary);
+}
+[data-theme^="mission-control"] .theme-label::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  margin-left: 8px;
+  background: var(--nope-accent);
+  box-shadow: 0 0 6px var(--nope-accent);
+  vertical-align: middle;
+}
+[data-theme^="mission-control"] [data-footer] {
+  font-family: var(--nope-font-mono);
+}
+[data-theme^="mission-control"] [data-footer] a {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Observatory — calm, unadorned + dateline tag */
+[data-theme^="observatory"] h1,
+[data-theme^="observatory"] h2,
+[data-theme^="observatory"] h3,
+[data-theme^="observatory"] .card-header-title,
+[data-theme^="observatory"] .sidepanel-footer-brand,
+[data-theme^="observatory"] .home-title {
+  letter-spacing: -0.01em;
+  font-weight: 700;
+}
+[data-theme^="observatory"] .theme-label::before {
+  content: "GLITCHES OBSERVATORY";
+  font-family: var(--nope-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--nope-text-tertiary);
+}
+[data-theme^="observatory"] [data-footer] a:hover {
+  color: var(--nope-accent);
 }

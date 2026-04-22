@@ -1,7 +1,7 @@
 import { useEntitlement } from './auth/useEntitlement';
 import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
-import { useTheme } from './useTheme';
+import { useTheme, THEME_FAMILIES } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
 import { PaywallView } from './views/PaywallView';
@@ -9,7 +9,6 @@ import { RedeemKeyView } from './views/RedeemKeyView';
 import { SignInView } from './views/SignInView';
 import { DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { BaseTheme } from './useTheme';
 import type { VideoUploadStatus } from './views/HomeView';
 import type { BrowserMetadata, CaptureCompleteMessage, RecordingCompleteMessage } from '@extension/shared';
 import type { ReactNode } from 'react';
@@ -94,16 +93,6 @@ const Gate = ({ children }: { children: ReactNode }) => {
 };
 
 export default function SidePanel() {
-  const applyBaseTheme = (base?: BaseTheme) => {
-    const shouldUseLight =
-      base === 'light' || (base === 'auto' && window.matchMedia('(prefers-color-scheme: light)').matches);
-    if (shouldUseLight) {
-      document.documentElement.setAttribute('data-theme', 'light');
-    } else {
-      document.documentElement.removeAttribute('data-theme');
-    }
-  };
-
   const suppressOverlayResetRef = useRef(false);
   // Tracks whether a submitted issue URL is being shown — prevents tab-switch from clearing it
   const successUrlRef = useRef('');
@@ -111,7 +100,8 @@ export default function SidePanel() {
   const [captureData, setCaptureData] = useState<CaptureCompleteMessage['payload'] | null>(null);
   const [browserMetadata, setBrowserMetadata] = useState<BrowserMetadata | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
-  const { theme, availableThemes } = useTheme();
+  const { family, mode, cycleFamily, cycleMode } = useTheme();
+  const baseTheme = mode; // Legacy alias used throughout the component + child props
   const online = useOnlineStatus();
   const [recordingData, setRecordingData] = useState<RecordingData | null>(null);
   const [videoUploadStatus, setVideoUploadStatus] = useState<VideoUploadStatus | null>(null);
@@ -121,20 +111,24 @@ export default function SidePanel() {
   const [productiveConnected, setProductiveConnected] = useState(false);
   const [connectionsReady, setConnectionsReady] = useState(false);
   const [themeVeil, setThemeVeil] = useState(false);
-  const [baseTheme, setBaseTheme] = useState<'auto' | 'dark' | 'light'>('auto');
   // "Use as screenshot/recording tool without connecting a platform" —
   // once dismissed, skip the Connect-a-platform empty state even when
   // no tracker is configured. Persisted so the decision survives
   // reloads; re-appears only if the user explicitly clears it.
   const [skipConnectorGate, setSkipConnectorGate] = useState(false);
+  const [hideThemeBranding, setHideThemeBranding] = useState(false);
 
-  // Load base theme + skip-connector flag from storage on mount
+  // Load skip-connector + hide-branding flags from storage on mount
   useEffect(() => {
-    chrome.storage.local.get(['theme', 'skipConnectorGate'], result => {
-      const saved = result.theme as 'auto' | 'dark' | 'light' | undefined;
-      if (saved) setBaseTheme(saved);
+    chrome.storage.local.get(['skipConnectorGate', 'hideThemeBranding'], result => {
       if (result.skipConnectorGate === true) setSkipConnectorGate(true);
+      setHideThemeBranding(result.hideThemeBranding === true);
     });
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if ('hideThemeBranding' in changes) setHideThemeBranding(changes.hideThemeBranding.newValue === true);
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
   const dismissConnectorGate = useCallback(() => {
@@ -160,16 +154,12 @@ export default function SidePanel() {
   }, []);
 
   const cycleBaseTheme = useCallback(() => {
-    const order: Array<'auto' | 'dark' | 'light'> = ['auto', 'dark', 'light'];
-    const next = order[(order.indexOf(baseTheme) + 1) % order.length];
-    transitionTheme(() => {
-      setBaseTheme(next);
-      chrome.storage.local.set({ theme: next });
-      applyBaseTheme(next);
-      // Also notify background to update overlay theme
-      chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { theme } }).catch(() => {});
-    });
-  }, [baseTheme, transitionTheme, theme]);
+    transitionTheme(() => cycleMode());
+  }, [cycleMode, transitionTheme]);
+
+  const cycleThemeFamily = useCallback(() => {
+    transitionTheme(() => cycleFamily());
+  }, [cycleFamily, transitionTheme]);
 
   const openSettings = (section?: string) => {
     void chrome.runtime.sendMessage({
@@ -216,45 +206,16 @@ export default function SidePanel() {
       if ('githubPat' in changes || 'jiraToken' in changes) {
         recheckConnections();
       }
-      // Re-apply theme when options page changes light/dark or brand theme
-      if ('theme' in changes || 'extensionTheme' in changes || 'unlockedThemes' in changes) {
-        chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
-          const brand = result.extensionTheme as string | undefined;
-          const base = result.theme as BaseTheme | undefined;
-          const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
-          transitionTheme(() => {
-            if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
-              document.documentElement.setAttribute('data-theme', brand);
-            } else {
-              applyBaseTheme(base);
-            }
-          });
-        });
-      }
+      // The new useTheme hook writes the `data-theme` attribute itself whenever
+      // themeFamily/theme changes in storage — no need to re-apply here. The
+      // storage listener in useTheme keeps the DOM in sync with other surfaces
+      // (options page, other side-panel instances).
     };
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
   }, [recheckConnections, transitionTheme]);
 
-  useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    const handleChange = () => {
-      chrome.storage.local.get(['extensionTheme', 'unlockedThemes', 'theme'], result => {
-        const brand = result.extensionTheme as string | undefined;
-        const unlocked = (result.unlockedThemes as Array<{ id: string }> | undefined) ?? [];
-        const base = result.theme as BaseTheme | undefined;
-
-        if (brand && brand !== 'default' && unlocked.some(t => t.id === brand)) {
-          return;
-        }
-        if (base === 'auto') {
-          applyBaseTheme('auto');
-        }
-      });
-    };
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, []);
+  // useTheme handles the prefers-color-scheme listener internally when mode === 'auto'.
 
   // Listen for messages from content-UI
   useEffect(() => {
@@ -388,9 +349,11 @@ export default function SidePanel() {
             <HomeView
               key={refreshKey}
               onOpenSettings={(section?: string) => openSettings(section)}
-              themeLabel={theme === 'default' ? 'Default' : (availableThemes.find(t => t.id === theme)?.label ?? theme)}
+              themeLabel={THEME_FAMILIES.find(f => f.value === family)?.label ?? 'Classic'}
               baseTheme={baseTheme}
               onCycleBaseTheme={cycleBaseTheme}
+              onCycleThemeFamily={cycleThemeFamily}
+              themeFamily={family}
               onMount={() => {
                 // Dismiss any stale overlay when returning to home
                 chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
@@ -445,7 +408,7 @@ export default function SidePanel() {
         </Gate>
       </div>
       <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
-        {theme === 'default' ? (
+        {family === 'classic' || hideThemeBranding ? (
           <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
             Built by <strong>Studio N.O.P.E.</strong>
           </a>
@@ -455,7 +418,9 @@ export default function SidePanel() {
               Studio N.O.P.E.
             </a>
             <span className="sidepanel-footer-separator">x</span>
-            <strong className="sidepanel-footer-brand">{availableThemes.find(t => t.id === theme)?.label ?? ''}</strong>
+            <strong className="sidepanel-footer-brand">
+              {THEME_FAMILIES.find(f => f.value === family)?.label ?? ''}
+            </strong>
           </>
         )}
       </footer>

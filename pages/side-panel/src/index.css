@@ -1,6 +1,31 @@
 @import '@extension/ui/global.css';
-/* Poppins — loaded for Strix theme */
+/* Theme fonts loaded via Google Fonts */
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+
+@font-face {
+  font-family: 'Geist Sans';
+  src: url('./fonts/Geist-Variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('./fonts/DMMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'DM Mono';
+  src: url('./fonts/DMMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
 
 @font-face {
   font-family: 'Instrument Serif';
@@ -71,12 +96,13 @@
   --error-10: var(--nope-accent-red-10);
   --error-30: var(--nope-accent-red-40);
 
-  /* Typography */
-  --font-heading: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* Typography — driven by the active theme's --nope-font-display.
+     Body stays on the sans stack; headings adopt the theme's display font. */
+  --font-heading: var(--nope-font-display, var(--nope-font-sans));
   --font-heading-weight: 600;
-  --font-heading-tracking: -0.03em;
-  --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body-tracking: -0.02em;
+  --font-heading-tracking: -0.02em;
+  --font-body: var(--nope-font-sans);
+  --font-body-tracking: -0.01em;
 
   /* Tool buttons */
   --tool-border: var(--nope-accent-15);
@@ -99,83 +125,37 @@
   --brand-footer-text: var(--nope-text-tertiary);
 }
 
-/* Ask Phill theme — keep red accent, update base colors */
-[data-theme='ask-phill'] {
-  --bg-primary: #0a0a0a;
-  --bg-secondary: #111111;
-  --bg-hover: #1a1a1a;
-  --bg-input: #111111;
-  --bg-input-hover: #1a1a1a;
-  --accent-primary: #de0015;
-  --accent-hover: #b80011;
-  --accent-subtle: #d8ccb5;
-  --accent-link: #d8ccb5;
-  --accent-gradient: linear-gradient(135deg, #de0015, #b80011);
-  --accent-gradient-disabled: rgba(222, 0, 21, 0.35);
-  --accent-10: rgba(222, 0, 21, 0.1);
-  --accent-15: rgba(222, 0, 21, 0.15);
-  --accent-20: rgba(222, 0, 21, 0.2);
-  --text-primary: #faf8f7;
-  --text-secondary: rgba(250, 248, 247, 0.5);
-  --text-muted: rgba(250, 248, 247, 0.3);
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --border-input: rgba(255, 255, 255, 0.08);
-  --font-heading: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading-weight: 700;
-  --font-heading-tracking: -0.08em;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body-tracking: -0.08em;
-  --tool-border: rgba(216, 204, 181, 0.2);
-  --tool-border-hover: rgba(216, 204, 181, 0.4);
-  --tool-bg-active: rgba(216, 204, 181, 0.15);
-  --tool-bg-hover: #1a1a1a;
-  --heading-color: #faf8f7;
-  --badge-bg: rgba(255, 255, 255, 0.1);
-  --badge-text: #faf8f7;
-  --brand-footer-bg: #de0015;
+/* Per-theme semantic-alias overrides.
+   The base --nope-* tokens flip automatically via packages/shared/lib/themes.css.
+   Only aliases that can't be derived directly from --nope-* need explicit rules here. */
+
+/* Ask Phill — signature red footer, warm brand accents */
+[data-theme^='ask-phill'] {
+  --accent-hover: color-mix(in srgb, var(--nope-accent) 80%, #000);
+  --brand-footer-bg: var(--nope-accent);
   --brand-footer-text: #faf8f7;
-  --status-success: #25b845;
-  --status-error: #de0015;
 }
 
-/* Strix theme — keep yellow accent, update base colors */
-[data-theme='strix'] {
-  --bg-primary: #111111;
-  --bg-secondary: #1a1a1a;
-  --bg-hover: #222222;
-  --bg-input: #1a1a1a;
-  --bg-input-hover: #222222;
-  --accent-primary: #ffdb32;
-  --accent-hover: #e6c52d;
-  --accent-subtle: rgba(255, 219, 50, 0.7);
-  --accent-link: rgba(255, 219, 50, 0.7);
-  --accent-gradient: linear-gradient(135deg, #ffdb32, #e6c52d);
-  --accent-gradient-disabled: rgba(255, 219, 50, 0.3);
-  --accent-10: rgba(255, 219, 50, 0.1);
-  --accent-15: rgba(255, 219, 50, 0.15);
-  --accent-20: rgba(255, 219, 50, 0.2);
-  --text-primary: #ffffff;
-  --text-secondary: rgba(255, 255, 255, 0.55);
-  --text-muted: rgba(255, 255, 255, 0.3);
-  --border-default: rgba(255, 255, 255, 0.08);
-  --border-subtle: rgba(255, 255, 255, 0.05);
-  --border-input: rgba(255, 255, 255, 0.08);
-  --font-heading: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-heading-weight: 600;
-  --font-heading-tracking: -0.03em;
-  --font-body: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body-tracking: -0.02em;
-  --tool-border: rgba(255, 219, 50, 0.2);
-  --tool-border-hover: rgba(255, 219, 50, 0.4);
-  --tool-bg-active: rgba(255, 219, 50, 0.1);
-  --tool-bg-hover: #222222;
-  --heading-color: #ffffff;
-  --badge-bg: #ffdb32;
-  --badge-text: #1a1a1a;
-  --brand-footer-bg: #ffdb32;
-  --brand-footer-text: #1a1a1a;
-  --status-warning: #ffdb32;
+/* Strix — yellow badge + footer */
+[data-theme^='strix'] {
+  --accent-hover: color-mix(in srgb, var(--nope-accent) 85%, #000);
+  --badge-bg: var(--nope-accent);
+  --badge-text: #1a1510;
+  --brand-footer-bg: var(--nope-accent);
+  --brand-footer-text: #1a1510;
+}
+
+/* Field Manual — italic serif headings */
+[data-theme^='field-manual'] {
+  --font-heading-weight: 500;
+  --font-heading-tracking: -0.005em;
+}
+
+/* Mission Control — mono headers */
+[data-theme^='mission-control'] {
+  --font-heading: var(--nope-font-mono);
+  --font-heading-weight: 500;
+  --font-heading-tracking: 0.1em;
 }
 
 /* ============================================
@@ -1815,10 +1795,11 @@ a {
   gap: 8px;
   padding: 12px 20px;
   text-align: center;
-  font-family: 'Instrument Serif', serif;
-  font-size: 18px;
+  /* Font inherits from the body's theme-driven stack. */
+  font-family: var(--font-heading, inherit);
+  font-size: 13px;
   font-weight: var(--nope-font-semibold);
-  letter-spacing: 0;
+  letter-spacing: var(--font-heading-tracking, 0);
   color: var(--brand-footer-text);
   background: var(--brand-footer-bg);
 }

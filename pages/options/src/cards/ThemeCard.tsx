@@ -1,15 +1,47 @@
-import { Icon, SettingsCard, StatusDot } from '@extension/ui';
+import { SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
-// Theme activation codes (same registry as side panel useTheme.ts)
-const THEME_CODES: Record<string, { id: string; label: string }> = {
-  askphillanything: { id: 'ask-phill', label: 'Ask Phill' },
-  pushboundaries: { id: 'strix', label: 'Strix' },
-};
+// Mirror of THEME_FAMILIES / THEME_MODES from pages/side-panel/src/useTheme.ts.
+// Duplicated here because the options page does not depend on the side-panel package.
+type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
+type ThemeMode = 'auto' | 'light' | 'dark';
 
-const baseThemes = [
+const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; preview: string; accent: string }[] = [
+  { value: 'classic', label: 'Classic', blurb: 'Neutral Nope default', preview: 'dark', accent: '#0070f3' },
   {
-    id: 'auto',
+    value: 'ask-phill',
+    label: 'Ask Phill',
+    blurb: 'Editorial, cream & signature red',
+    preview: 'ask-phill-light',
+    accent: '#e5202c',
+  },
+  {
+    value: 'mission-control',
+    label: 'Mission Control',
+    blurb: 'Console, phosphor cyan',
+    preview: 'mission-control-dark',
+    accent: '#5cead4',
+  },
+  {
+    value: 'field-manual',
+    label: 'Field Manual',
+    blurb: 'Editorial, serif, amber',
+    preview: 'field-manual-light',
+    accent: '#b86e1d',
+  },
+  {
+    value: 'observatory',
+    label: 'Observatory',
+    blurb: 'Calm space, violet aurora',
+    preview: 'observatory-dark',
+    accent: '#a78bfa',
+  },
+  { value: 'strix', label: 'Strix', blurb: 'High-contrast yellow, Poppins', preview: 'strix-dark', accent: '#ffdb32' },
+];
+
+const THEME_MODES: { value: ThemeMode; label: string; icon: JSX.Element }[] = [
+  {
+    value: 'auto',
     label: 'Auto',
     icon: (
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -22,7 +54,7 @@ const baseThemes = [
     ),
   },
   {
-    id: 'dark',
+    value: 'dark',
     label: 'Dark',
     icon: (
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -37,7 +69,7 @@ const baseThemes = [
     ),
   },
   {
-    id: 'light',
+    value: 'light',
     label: 'Light',
     icon: (
       <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -53,124 +85,144 @@ const baseThemes = [
   },
 ];
 
-type BaseTheme = 'dark' | 'light' | 'auto';
 const isSystemLight = () => window.matchMedia('(prefers-color-scheme: light)').matches;
-const applyBaseThemeToDocument = (baseTheme: BaseTheme) => {
-  const shouldUseLight = baseTheme === 'light' || (baseTheme === 'auto' && isSystemLight());
-  if (shouldUseLight) {
-    document.documentElement.setAttribute('data-theme', 'light');
-    localStorage.setItem('vir-theme', baseTheme === 'light' ? 'light' : 'auto');
-  } else {
-    document.documentElement.removeAttribute('data-theme');
-    localStorage.setItem('vir-theme', baseTheme === 'auto' ? 'auto' : 'dark');
-  }
+
+const resolveDataTheme = (family: ThemeFamily, mode: ThemeMode): string => {
+  const resolved = mode === 'auto' ? (isSystemLight() ? 'light' : 'dark') : mode;
+  return family === 'classic' ? resolved : `${family}-${resolved}`;
+};
+
+const applyThemeToDocument = (family: ThemeFamily, mode: ThemeMode) => {
+  document.documentElement.setAttribute('data-theme', resolveDataTheme(family, mode));
+};
+
+const migrateLegacy = (extensionTheme?: string): ThemeFamily => {
+  if (extensionTheme === 'ask-phill' || extensionTheme === 'strix') return extensionTheme;
+  return 'classic';
 };
 
 const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
-  const [baseTheme, setBaseTheme] = useState<BaseTheme>('dark');
-  const [activeBrandTheme, setActiveBrandTheme] = useState<string>('default');
-  const [unlockedThemes, setUnlockedThemes] = useState<Array<{ id: string; label: string }>>([]);
-  const [themeCode, setThemeCode] = useState('');
-  const [themeCodeStatus, setThemeCodeStatus] = useState<'idle' | 'success' | 'error' | 'already'>('idle');
+  const [family, setFamily] = useState<ThemeFamily>('classic');
+  const [mode, setMode] = useState<ThemeMode>('auto');
+  const [hideBranding, setHideBranding] = useState(false);
 
-  // Load from storage
   useEffect(() => {
-    chrome.storage.local.get(['theme', 'extensionTheme', 'unlockedThemes'], result => {
-      const savedBrand = result.extensionTheme as string | undefined;
-      const savedBase = result.theme as string | undefined;
-      if (savedBrand && savedBrand !== 'default') {
-        setActiveBrandTheme(savedBrand);
-        localStorage.setItem('vir-theme', savedBrand);
-      } else if (savedBase === 'auto') {
-        setBaseTheme('auto');
-        applyBaseThemeToDocument('auto');
-      } else if (savedBase === 'light') {
-        setBaseTheme('light');
-        applyBaseThemeToDocument('light');
-      } else {
-        setBaseTheme('dark');
-        applyBaseThemeToDocument('dark');
-      }
-      if (Array.isArray(result.unlockedThemes)) {
-        setUnlockedThemes(result.unlockedThemes as Array<{ id: string; label: string }>);
-      }
+    chrome.storage.local.get(['themeFamily', 'theme', 'extensionTheme', 'hideThemeBranding'], result => {
+      const storedFamily = result.themeFamily as ThemeFamily | undefined;
+      const storedMode = (result.theme as ThemeMode | undefined) ?? 'auto';
+      const resolvedFamily = storedFamily ?? migrateLegacy(result.extensionTheme as string | undefined);
+      setFamily(resolvedFamily);
+      setMode(storedMode);
+      setHideBranding(result.hideThemeBranding === true);
+      applyThemeToDocument(resolvedFamily, storedMode);
     });
+
+    // Sync with storage changes (e.g. side-panel paintbrush cycling the family)
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      if ('themeFamily' in changes) {
+        const next = (changes.themeFamily.newValue as ThemeFamily) ?? 'classic';
+        setFamily(next);
+        // applyThemeToDocument is handled by the other effect that depends on `family`/`mode`
+      }
+      if ('theme' in changes) {
+        const next = (changes.theme.newValue as ThemeMode) ?? 'auto';
+        setMode(next);
+      }
+      if ('hideThemeBranding' in changes) {
+        setHideBranding(changes.hideThemeBranding.newValue === true);
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
+  // Re-apply to document whenever family/mode changes (keeps page + panel in sync)
   useEffect(() => {
-    if (activeBrandTheme !== 'default' || baseTheme !== 'auto') return;
-    const mediaQuery = window.matchMedia('(prefers-color-scheme: light)');
-    const handleChange = () => applyBaseThemeToDocument('auto');
-    mediaQuery.addEventListener('change', handleChange);
-    return () => mediaQuery.removeEventListener('change', handleChange);
-  }, [activeBrandTheme, baseTheme]);
+    applyThemeToDocument(family, mode);
+  }, [family, mode]);
 
-  const applyTheme = (themeId: string) => {
-    if (themeId === 'auto' || themeId === 'light') {
-      const nextBase = themeId as BaseTheme;
-      setBaseTheme(nextBase);
-      setActiveBrandTheme('default');
-      applyBaseThemeToDocument(nextBase);
-      chrome.storage.local.set({ theme: nextBase, extensionTheme: 'default' });
-    } else if (themeId === 'dark') {
-      setBaseTheme('dark');
-      setActiveBrandTheme('default');
-      applyBaseThemeToDocument('dark');
-      chrome.storage.local.set({ theme: 'dark', extensionTheme: 'default' });
-    } else {
-      setActiveBrandTheme(themeId);
-      document.documentElement.setAttribute('data-theme', themeId);
-      localStorage.setItem('vir-theme', themeId);
-      chrome.storage.local.set({ extensionTheme: themeId });
-    }
+  const toggleHideBranding = (next: boolean) => {
+    setHideBranding(next);
+    chrome.storage.local.set({ hideThemeBranding: next });
   };
 
-  const handleActivateThemeCode = () => {
-    const normalized = themeCode.trim().toLowerCase();
-    const match = THEME_CODES[normalized];
-    if (!match) {
-      setThemeCodeStatus('error');
-      return;
-    }
-    const already = unlockedThemes.find(t => t.id === match.id);
-    if (already) {
-      setThemeCodeStatus('already');
-      return;
-    }
-    const updated = [...unlockedThemes, match];
-    setUnlockedThemes(updated);
-    chrome.storage.local.set({ unlockedThemes: updated });
-    applyTheme(match.id);
-    setThemeCodeStatus('success');
-    setThemeCode('');
-    setTimeout(() => setThemeCodeStatus('idle'), 3000);
+  useEffect(() => {
+    if (mode !== 'auto') return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const handleChange = () => applyThemeToDocument(family, 'auto');
+    mq.addEventListener('change', handleChange);
+    return () => mq.removeEventListener('change', handleChange);
+  }, [family, mode]);
+
+  const selectFamily = (next: ThemeFamily) => {
+    setFamily(next);
+    applyThemeToDocument(next, mode);
+    chrome.storage.local.set({ themeFamily: next });
+    chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { family: next, mode } }).catch(() => {});
   };
 
-  const handleRemoveTheme = (id: string) => {
-    const updated = unlockedThemes.filter(t => t.id !== id);
-    setUnlockedThemes(updated);
-    chrome.storage.local.set({ unlockedThemes: updated });
-    if (activeBrandTheme === id) applyTheme('dark');
+  const selectMode = (next: ThemeMode) => {
+    setMode(next);
+    applyThemeToDocument(family, next);
+    chrome.storage.local.set({ theme: next });
+    chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { family, mode: next } }).catch(() => {});
   };
-
-  const activeThemeId = activeBrandTheme !== 'default' ? activeBrandTheme : baseTheme;
 
   return (
     <section ref={ref}>
       <SettingsCard title="Theme">
         <div className="card-section">
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">Theme</span>
+          <span className="text-text-primary mb-0.5 block text-xs font-medium">Theme family</span>
           <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
-            Switch between dark and light mode, or unlock a branded theme.
+            Pick a visual identity. Each family has its own palette, typography, and accent.
           </span>
-          <div className="mb-[var(--nope-space-lg)] flex flex-wrap gap-[var(--nope-space-sm)]">
-            {/* Base themes */}
-            {baseThemes.map(t => {
-              const active = activeThemeId === t.id;
+          <div
+            className="mb-[var(--nope-space-lg)] grid gap-[var(--nope-space-sm)]"
+            style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
+            {THEME_FAMILIES.map(f => {
+              const active = family === f.value;
               return (
                 <button
-                  key={t.id}
-                  onClick={() => applyTheme(t.id)}
+                  key={f.value}
+                  onClick={() => selectFamily(f.value)}
+                  title={f.blurb}
+                  className="group flex cursor-pointer items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-left transition-colors"
+                  style={{
+                    background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
+                    borderColor: active ? f.accent : 'var(--nope-border)',
+                    boxShadow: active ? `0 0 0 1px ${f.accent}33` : 'none',
+                    minWidth: 0,
+                  }}>
+                  <span
+                    aria-hidden
+                    style={{
+                      width: 9,
+                      height: 9,
+                      borderRadius: 999,
+                      background: f.accent,
+                      boxShadow: `0 0 6px ${f.accent}`,
+                      flex: 'none',
+                    }}
+                  />
+                  <span className="text-text-primary truncate text-xs font-semibold" style={{ minWidth: 0, flex: 1 }}>
+                    {f.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <span className="text-text-primary mb-0.5 block text-xs font-medium">Mode</span>
+          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+            Light, dark, or match your system setting.
+          </span>
+          <div className="flex flex-wrap gap-[var(--nope-space-sm)]">
+            {THEME_MODES.map(m => {
+              const active = mode === m.value;
+              return (
+                <button
+                  key={m.value}
+                  onClick={() => selectMode(m.value)}
                   className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
                   style={{
                     background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
@@ -178,141 +230,47 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                     boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
                     color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
                   }}>
-                  {active && (
-                    <div
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        background: 'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
-                      }}
-                    />
-                  )}
-                  <span className="relative z-[1]">{t.icon}</span>
-                  <span className="relative z-[1] text-xs font-medium">{t.label}</span>
-                </button>
-              );
-            })}
-
-            {/* Unlocked branded themes */}
-            {unlockedThemes.map(t => {
-              const active = activeThemeId === t.id;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => applyTheme(t.id)}
-                  className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
-                  style={{
-                    background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
-                    borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-accent-15)',
-                    boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
-                    color: active ? 'var(--nope-text-primary)' : 'var(--nope-text-secondary)',
-                  }}>
-                  {active && (
-                    <div
-                      className="pointer-events-none absolute inset-0"
-                      style={{
-                        background: 'radial-gradient(circle at 50% 50%, rgba(91,108,247,0.08) 0%, transparent 70%)',
-                      }}
-                    />
-                  )}
-                  <StatusDot status="green" size={8} className="relative z-[1] flex-shrink-0" />
-                  <span className="relative z-[1] text-xs font-medium">{t.label}</span>
-                  <button
-                    onClick={e => {
-                      e.stopPropagation();
-                      handleRemoveTheme(t.id);
-                    }}
-                    aria-label={`Remove ${t.label} theme`}
-                    className="relative z-[1] -mr-1 flex h-5 w-5 cursor-pointer items-center justify-center rounded-full border-none bg-transparent transition-colors hover:bg-[rgba(255,255,255,0.1)]">
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-                      <path
-                        d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </button>
+                  <span className="relative z-[1]">{m.icon}</span>
+                  <span className="relative z-[1] text-xs font-medium">{m.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {/* Branded theme code input */}
-          <div>
-            <span className="text-text-primary mb-0.5 block text-xs font-medium">Branded themes</span>
-            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
-              Unlock a branded theme with an activation code.{' '}
-              <a
-                href="mailto:makemytheme@studionope.nl?subject=Custom%20theme%20request%20%E2%80%94%20Visual%20Issue%20Reporter"
-                className="text-text-secondary underline-offset-2 hover:underline">
-                Request your own
-              </a>
-              .
-            </span>
-            <div className="flex gap-[var(--nope-space-sm)]">
-              <input
-                type="text"
-                value={themeCode}
-                onChange={e => {
-                  setThemeCode(e.target.value);
-                  if (themeCodeStatus !== 'idle') setThemeCodeStatus('idle');
-                }}
-                onKeyDown={e => e.key === 'Enter' && handleActivateThemeCode()}
-                placeholder="Enter activation code"
-                className="input flex-1"
-                style={themeCodeStatus === 'error' ? { borderColor: 'var(--nope-input-border-error)' } : undefined}
-              />
-              <button
-                onClick={handleActivateThemeCode}
-                disabled={!themeCode.trim()}
-                title="Activate"
-                className="flex cursor-pointer items-center justify-center disabled:cursor-not-allowed"
-                style={{
-                  height: 32,
-                  width: 32,
-                  padding: 0,
-                  flexShrink: 0,
-                  borderRadius: 'var(--nope-input-radius)',
-                  background: themeCode.trim() ? 'var(--nope-text-primary)' : 'var(--nope-input-bg)',
-                  border: themeCode.trim() ? 'none' : '1px solid var(--nope-input-border)',
-                  color: themeCode.trim() ? 'var(--nope-bg)' : 'var(--nope-text-tertiary)',
-                }}>
-                <Icon name="check" size="sm" />
-              </button>
+          {/* Hide theme branding toggle */}
+          <div
+            className="mt-[var(--nope-space-lg)] flex items-start gap-[var(--nope-space-md)] border-t pt-[var(--nope-space-lg)]"
+            style={{ borderColor: 'var(--nope-border)' }}>
+            <div className="min-w-0 flex-1">
+              <span className="text-text-primary block text-xs font-medium">Hide theme branding</span>
+              <span className="text-text-tertiary text-xxs mt-0.5 block leading-relaxed">
+                Show the Studio N.O.P.E. mark in the footer instead of the active theme name.
+              </span>
             </div>
-            {themeCodeStatus === 'error' && (
-              <span className="text-accent-red text-xxs mt-[var(--nope-space-sm)] block">
-                Invalid code — check for typos or contact your administrator.
-              </span>
-            )}
-            {themeCodeStatus === 'already' && (
-              <span className="text-accent-orange text-xxs mt-[var(--nope-space-sm)] block">
-                This theme is already unlocked.
-              </span>
-            )}
-            {themeCodeStatus === 'success' && (
-              <span className="text-accent-green text-xxs mt-[var(--nope-space-sm)] block">
-                Theme unlocked and activated.
-              </span>
-            )}
-            {unlockedThemes.length > 0 && (
-              <div className="mt-[var(--nope-space-sm)] space-y-[var(--nope-space-sm)]">
-                {unlockedThemes.map(t => (
-                  <div
-                    key={t.id}
-                    className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
-                    style={{ background: 'var(--nope-bg-secondary)' }}>
-                    <StatusDot status="green" size={7} className="flex-shrink-0" />
-                    <span className="text-text-primary flex-1 text-xs font-medium">{t.label}</span>
-                    <button
-                      onClick={() => handleRemoveTheme(t.id)}
-                      className="text-text-tertiary hover:text-accent-red text-micro cursor-pointer border-none bg-transparent transition-colors">
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={hideBranding}
+              onClick={() => toggleHideBranding(!hideBranding)}
+              className="relative flex-shrink-0 cursor-pointer rounded-full transition-colors"
+              style={{
+                width: 34,
+                height: 20,
+                background: hideBranding ? 'var(--nope-accent)' : 'var(--nope-bg-tertiary)',
+                border: '1px solid var(--nope-border)',
+                padding: 1,
+              }}>
+              <span
+                aria-hidden
+                className="block rounded-full transition-transform"
+                style={{
+                  width: 14,
+                  height: 14,
+                  background: hideBranding ? '#fff' : 'var(--nope-text-tertiary)',
+                  transform: hideBranding ? 'translateX(14px)' : 'translateX(0)',
+                }}
+              />
+            </button>
           </div>
         </div>
       </SettingsCard>

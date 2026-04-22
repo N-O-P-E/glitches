@@ -24,7 +24,13 @@ import {
   JIRA_OAUTH_SCOPE_STRING,
   JIRA_OAUTH_TOKEN_EXCHANGE_PROXY_URL,
 } from '@extension/shared';
-import type { CheckJiraOauthStatusResponse, StartJiraOauthResponse, MessageResponse } from '@extension/shared';
+import type {
+  CheckJiraOauthStatusResponse,
+  StartJiraOauthResponse,
+  SelectJiraSiteMessage,
+  SelectJiraSiteResponse,
+  MessageResponse,
+} from '@extension/shared';
 
 const CLIENT_ID = process.env.CEB_JIRA_OAUTH_CLIENT_ID ?? '';
 
@@ -61,6 +67,24 @@ const generateCodeVerifier = (): string => {
 const generateCodeChallenge = async (verifier: string): Promise<string> => {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   return base64UrlEncode(new Uint8Array(hash));
+};
+
+/** Fetch the Atlassian user's display name + accountId for a given site.
+ *  Non-fatal on failure — the connection is still usable. */
+const fetchJiraSelfInfo = async (
+  accessToken: string,
+  cloudId: string,
+): Promise<{ displayName?: string; accountId?: string }> => {
+  try {
+    const meRes = await fetch(`${JIRA_OAUTH_API_BASE}/${cloudId}/rest/api/3/myself`, {
+      headers: { Authorization: `Bearer ${accessToken}`, Accept: 'application/json' },
+    });
+    if (!meRes.ok) return {};
+    const me = (await meRes.json()) as { displayName: string; accountId: string; emailAddress?: string };
+    return { displayName: me.displayName, accountId: me.accountId };
+  } catch {
+    return {};
+  }
 };
 
 const generateState = (): string => {
@@ -143,6 +167,9 @@ const refreshAccessToken = async (): Promise<string> => {
 // ---------------------------------------------------------------------------
 
 const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthResponse) => void): Promise<void> => {
+  const log = (step: string, extra?: unknown) => {
+    console.log(`[jira-oauth] ${step}`, extra ?? '');
+  };
   try {
     if (!CLIENT_ID) {
       sendResponse({ success: false, error: 'Jira OAuth client ID missing (CEB_JIRA_OAUTH_CLIENT_ID)' });
@@ -153,6 +180,7 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
     const challenge = await generateCodeChallenge(verifier);
     const state = generateState();
     const redirectUri = chrome.identity.getRedirectURL();
+    log('built PKCE pair', { redirectUri, clientIdSuffix: CLIENT_ID.slice(-6) });
 
     const authorizeUrl = new URL(JIRA_OAUTH_AUTHORIZE_URL);
     authorizeUrl.searchParams.set('audience', JIRA_OAUTH_AUDIENCE);
@@ -165,12 +193,24 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
     authorizeUrl.searchParams.set('code_challenge', challenge);
     authorizeUrl.searchParams.set('code_challenge_method', 'S256');
 
-    const responseUrl = await chrome.identity.launchWebAuthFlow({
-      url: authorizeUrl.toString(),
-      interactive: true,
-    });
+    log('opening launchWebAuthFlow', authorizeUrl.toString());
+    let responseUrl: string | undefined;
+    try {
+      responseUrl = await chrome.identity.launchWebAuthFlow({
+        url: authorizeUrl.toString(),
+        interactive: true,
+      });
+    } catch (err) {
+      log('launchWebAuthFlow threw', err);
+      sendResponse({
+        success: false,
+        error: `launchWebAuthFlow: ${err instanceof Error ? err.message : String(err)}`,
+      });
+      return;
+    }
+    log('launchWebAuthFlow returned', responseUrl);
     if (!responseUrl) {
-      sendResponse({ success: false, error: 'No response from Atlassian' });
+      sendResponse({ success: false, error: 'No response from Atlassian (user may have closed the popup)' });
       return;
     }
 
@@ -178,14 +218,18 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
     const returnedState = parsed.searchParams.get('state');
     const code = parsed.searchParams.get('code');
     const errorParam = parsed.searchParams.get('error');
+    const errorDesc = parsed.searchParams.get('error_description');
     if (errorParam) {
-      sendResponse({ success: false, error: `Atlassian returned: ${errorParam}` });
+      log('atlassian returned error', { errorParam, errorDesc });
+      sendResponse({ success: false, error: `Atlassian: ${errorParam}${errorDesc ? ' — ' + errorDesc : ''}` });
       return;
     }
     if (!code || returnedState !== state) {
+      log('state/code check failed', { hasCode: !!code, stateMatches: returnedState === state });
       sendResponse({ success: false, error: 'OAuth state mismatch' });
       return;
     }
+    log('exchanging code via supabase');
 
     // Exchange code for tokens — proxied through Supabase so the Atlassian
     // client_secret never ships to the extension.
@@ -201,10 +245,12 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
     });
     if (!tokenRes.ok) {
       const text = await tokenRes.text();
+      log('token exchange HTTP error', { status: tokenRes.status, body: text });
       sendResponse({ success: false, error: `Token exchange failed: ${tokenRes.status} ${text}` });
       return;
     }
     const tokens = (await tokenRes.json()) as TokenResponse;
+    log('tokens received', { hasRefresh: !!tokens.refresh_token, expiresIn: tokens.expires_in });
 
     // Fetch accessible resources (Jira sites this user granted us)
     const resourcesRes = await fetch(JIRA_OAUTH_ACCESSIBLE_RESOURCES_URL, {
@@ -215,53 +261,119 @@ const handleStartJiraOauth = async (sendResponse: (response: StartJiraOauthRespo
       return;
     }
     const resources = (await resourcesRes.json()) as AccessibleResource[];
+    log('accessible-resources', { count: resources.length, sites: resources.map(r => r.name) });
     if (!resources.length) {
       sendResponse({ success: false, error: 'No accessible Jira sites for this account' });
       return;
     }
 
-    // v1: pick the first site. Multi-site picker lands in a later step.
-    const site = resources[0];
-
-    // Fetch current user for the "Connected as X" label
-    let displayName: string | undefined;
-    let accountId: string | undefined;
-    try {
-      const meRes = await fetch(`${JIRA_OAUTH_API_BASE}/${site.id}/rest/api/3/myself`, {
-        headers: { Authorization: `Bearer ${tokens.access_token}`, Accept: 'application/json' },
-      });
-      if (meRes.ok) {
-        const me = (await meRes.json()) as { displayName: string; accountId: string; emailAddress?: string };
-        displayName = me.displayName;
-        accountId = me.accountId;
-      }
-    } catch {
-      // non-fatal — connection still works
-    }
-
+    // Always persist the tokens first so a subsequent SELECT_JIRA_SITE call
+    // (after the user picks from the multi-site dropdown) can use them.
     await chrome.storage.local.set({
       jiraOauthAccessToken: tokens.access_token,
       jiraOauthRefreshToken: tokens.refresh_token,
       jiraOauthExpiresAt: Date.now() + tokens.expires_in * 1000,
+    });
+    // Clear legacy API-token credentials — OAuth is now the source of truth
+    await chrome.storage.local.remove(['jiraDomain', 'jiraEmail', 'jiraToken']);
+
+    // MV3 service workers can be torn down between the time we call
+    // sendResponse and the time the UI receives it, especially after a long
+    // interactive OAuth flow. Mirror the final result to storage so the UI
+    // can fall back to reading it if the message response is lost.
+    const storeOauthResult = async (result: StartJiraOauthResponse) => {
+      await chrome.storage.local.set({
+        __lastJiraOauthResult: { ...result, ts: Date.now() },
+      });
+    };
+
+    // If the user has multiple accessible Jira sites, return the list and let
+    // the UI ask which to use. Without this step we would silently pick whichever
+    // site Atlassian returns first, which may not match the one the user chose
+    // in the consent screen's "Use app on" dropdown.
+    if (resources.length > 1) {
+      await chrome.storage.local.remove(['jiraCloudId', 'jiraCloudUrl', 'jiraCloudName', 'jiraOauthUser']);
+      const result: StartJiraOauthResponse = {
+        success: true,
+        sites: resources.map(r => ({ cloudId: r.id, name: r.name, url: r.url, avatarUrl: r.avatarUrl })),
+      };
+      await storeOauthResult(result);
+      log('sendResponse multi-site', { count: result.sites?.length });
+      sendResponse(result);
+      return;
+    }
+
+    // Exactly one accessible site — auto-select.
+    const site = resources[0];
+    const { displayName, accountId } = await fetchJiraSelfInfo(tokens.access_token, site.id);
+    await chrome.storage.local.set({
       jiraCloudId: site.id,
       jiraCloudUrl: site.url,
       jiraCloudName: site.name,
       jiraOauthUser: { accountId, displayName },
     });
 
-    // Clear legacy API-token credentials — OAuth is now the source of truth
-    await chrome.storage.local.remove(['jiraDomain', 'jiraEmail', 'jiraToken']);
-
-    sendResponse({
+    const result: StartJiraOauthResponse = {
       success: true,
       displayName,
       site: { cloudId: site.id, name: site.name, url: site.url },
-    });
+    };
+    await storeOauthResult(result);
+    log('sendResponse single-site', { name: site.name });
+    sendResponse(result);
   } catch (err) {
     sendResponse({
       success: false,
       error: err instanceof Error ? err.message : 'OAuth flow failed',
     });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// SELECT_JIRA_SITE — finalise the OAuth connection by picking a site from
+// the accessible-resources list (used when the user has access to >1 site).
+// ---------------------------------------------------------------------------
+
+const handleSelectJiraSite = async (
+  message: SelectJiraSiteMessage,
+  sendResponse: (response: SelectJiraSiteResponse) => void,
+): Promise<void> => {
+  try {
+    const { jiraOauthAccessToken } = await chrome.storage.local.get(['jiraOauthAccessToken']);
+    if (!jiraOauthAccessToken) {
+      sendResponse({ success: false, error: 'No Jira OAuth tokens in storage — sign in again.' });
+      return;
+    }
+
+    const resourcesRes = await fetch(JIRA_OAUTH_ACCESSIBLE_RESOURCES_URL, {
+      headers: { Authorization: `Bearer ${jiraOauthAccessToken}`, Accept: 'application/json' },
+    });
+    if (!resourcesRes.ok) {
+      sendResponse({ success: false, error: `Could not re-list Jira sites: ${resourcesRes.status}` });
+      return;
+    }
+    const resources = (await resourcesRes.json()) as AccessibleResource[];
+    const match = resources.find(r => r.id === message.payload.cloudId);
+    if (!match) {
+      sendResponse({ success: false, error: 'Selected site is no longer accessible for this account.' });
+      return;
+    }
+
+    const { displayName, accountId } = await fetchJiraSelfInfo(jiraOauthAccessToken as string, match.id);
+    await chrome.storage.local.set({
+      jiraCloudId: match.id,
+      jiraCloudUrl: match.url,
+      jiraCloudName: match.name,
+      jiraOauthUser: { accountId, displayName },
+    });
+
+    sendResponse({
+      success: true,
+      displayName,
+      site: { cloudId: match.id, name: match.name, url: match.url },
+    });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Site selection failed' });
   }
 };
 
@@ -322,4 +434,10 @@ const handleDisconnectJiraOauth = async (sendResponse: (response: MessageRespons
   sendResponse({ success: true });
 };
 
-export { getValidJiraAccessToken, handleStartJiraOauth, handleCheckJiraOauthStatus, handleDisconnectJiraOauth };
+export {
+  getValidJiraAccessToken,
+  handleStartJiraOauth,
+  handleSelectJiraSite,
+  handleCheckJiraOauthStatus,
+  handleDisconnectJiraOauth,
+};

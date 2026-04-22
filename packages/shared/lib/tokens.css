@@ -47,6 +47,16 @@
 
   --nope-font-sans: "Geist Sans", system-ui, sans-serif;
   --nope-font-mono: "DM Mono", monospace;
+  --nope-font-display: "Geist Sans", system-ui, sans-serif;
+
+  /* Theme-driven decorative surfaces (classic = transparent) */
+  --nope-grid-color: transparent;
+  --nope-grid-strong: transparent;
+  --nope-aurora-1: transparent;
+  --nope-aurora-2: transparent;
+  --nope-aurora-3: transparent;
+  --nope-dots-color: transparent;
+  --nope-star-color: transparent;
 
   /* Font sizes — micro scale */
   --nope-text-micro: 10px;

@@ -44,10 +44,33 @@ export interface StartJiraOauthMessage {
   type: 'START_JIRA_OAUTH';
 }
 
+export interface JiraSite {
+  cloudId: string;
+  name: string;
+  url: string;
+  avatarUrl?: string;
+}
+
 export interface StartJiraOauthResponse {
   success: boolean;
   displayName?: string;
-  site?: { cloudId: string; name: string; url: string };
+  /** Set when exactly one accessible site was found and auto-selected. */
+  site?: JiraSite;
+  /** Set when multiple accessible sites were returned — the UI must ask the
+   *  user which to use via SELECT_JIRA_SITE before the connection is usable. */
+  sites?: JiraSite[];
+  error?: string;
+}
+
+export interface SelectJiraSiteMessage {
+  type: 'SELECT_JIRA_SITE';
+  payload: { cloudId: string };
+}
+
+export interface SelectJiraSiteResponse {
+  success: boolean;
+  displayName?: string;
+  site?: JiraSite;
   error?: string;
 }
 
@@ -258,4 +281,5 @@ export type JiraMessage =
   | FetchJiraProjectIssuesMessage
   | CreateJiraEpicMessage
   | CreateJiraIssueMessage
-  | AddJiraCommentMessage;
+  | AddJiraCommentMessage
+  | SelectJiraSiteMessage;

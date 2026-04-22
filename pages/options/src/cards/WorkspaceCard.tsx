@@ -38,7 +38,9 @@ const WorkspaceCard = () => {
   }, []);
 
   const openAdminDashboard = () => {
-    chrome.tabs.create({ url: chrome.runtime.getURL('admin/index.html') });
+    // Route in the same tab so the header/footer carry over without
+    // fragmenting the user across multiple settings tabs.
+    window.location.href = chrome.runtime.getURL('admin/index.html');
   };
 
   if (!loaded) return null;
