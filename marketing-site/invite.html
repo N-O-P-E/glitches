@@ -112,9 +112,10 @@
     </div>
 
     <script>
-      // Extension ID is pinned via the manifest `key` field so this value is stable
-      // across dev and production. Keep in sync with chrome-extension/manifest.ts.
-      const EXTENSION_ID = 'ielbfjojgjecgfkhojnmlcmfgfldjaji';
+      // Production extension ID from the Chrome Web Store listing. Unpacked dev
+      // installs will have a different ID — cross-extension messaging from this
+      // page to a dev build won't work unless you also list the dev ID here.
+      const EXTENSION_ID = 'elmkfbjmlbphimnmggmlmbggpjfajnha';
       const WEB_STORE_URL = `https://chromewebstore.google.com/detail/${EXTENSION_ID}`;
 
       const params = new URLSearchParams(location.search);

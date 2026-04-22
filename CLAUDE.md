@@ -140,4 +140,4 @@ Key entry points:
 - **Background gate (tool activation):** `isEntitled()` in `chrome-extension/src/background/index.ts`
 - **Backend:** Supabase project `glitches` (ref `hbieoplhrwygajqripla`), Edge Functions in `backend/supabase/functions/`
 
-Extension ID is pinned via the `key` field in `manifest.ts` — production ID is `ielbfjojgjecgfkhojnmlcmfgfldjaji`.
+Production extension ID (Chrome Web Store): `elmkfbjmlbphimnmggmlmbggpjfajnha`. This is assigned by CWS and is the ID all production OAuth redirect URIs (Google, Atlassian) must target. The `key` field in `manifest.ts` is stripped from CWS uploads and only used for unpacked local dev — set `CEB_EXTENSION_KEY` in `.env` to pin a local ID across dev sessions.

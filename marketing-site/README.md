@@ -122,7 +122,7 @@ User lands here after completing Checkout. Stripe appends `?session_id={CHECKOUT
 **Body:**
 > Your 7-day free trial is active. Open the Glitches extension and sign in with **the same Google account you just used**.
 >
-> Didn't install the extension yet? [Add it from the Chrome Web Store →](https://chrome.google.com/webstore/detail/visual-issue-reporter/ielbfjojgjecgfkhojnmlcmfgfldjaji)
+> Didn't install the extension yet? [Add it from the Chrome Web Store →](https://chromewebstore.google.com/detail/elmkfbjmlbphimnmggmlmbggpjfajnha)
 >
 > Questions? Reply to the receipt email or email `support@studionope.nl`.
 

@@ -4,11 +4,14 @@ import type { ManifestType } from '@extension/shared';
 
 const packageJson = JSON.parse(readFileSync('./package.json', 'utf8'));
 
-// `key` pins the extension ID for unpacked/local dev so OAuth redirect URIs match
-// production (`ielbfjojgjecgfkhojnmlcmfgfldjaji`). MUST NOT ship in Chrome Web Store
-// uploads — CWS rejects with "key doesn't match current item". Only included when
-// both (a) `CLI_CEB_DEV=true` (i.e. `pnpm dev`) and (b) `CEB_EXTENSION_KEY` is set
-// in your local `.env`. `pnpm build` / `pnpm zip` always strip it.
+// `key` pins the extension ID for unpacked/local dev. The production CWS ID is
+// `elmkfbjmlbphimnmggmlmbggpjfajnha` — `CEB_EXTENSION_KEY` is only useful here if
+// it's the keypair that derives to that ID (otherwise dev still won't match prod,
+// but at least stays stable so you can allowlist it in OAuth consoles).
+// MUST NOT ship in Chrome Web Store uploads — CWS rejects with "key doesn't match
+// current item". Only included when both (a) `CLI_CEB_DEV=true` (i.e. `pnpm dev`)
+// and (b) `CEB_EXTENSION_KEY` is set in your local `.env`. `pnpm build` / `pnpm
+// zip` always strip it.
 const extensionKey = IS_DEV ? baseEnv.CEB_EXTENSION_KEY || process.env.CEB_EXTENSION_KEY : undefined;
 
 const manifest = {
