@@ -40,7 +40,14 @@ const builds = configs.map(async ({ name, config }) => {
     ['--config']: resolve(rootDir, 'tailwind.config.ts'),
     ['--watch']: IS_DEV,
   };
-  await buildTW(args);
+  if (IS_DEV) {
+    // Do an initial non-watch build so vite has the CSS on disk to inline,
+    // then spawn the watcher in the background (processor.watch() never resolves).
+    await buildTW({ ...args, ['--watch']: false });
+    void buildTW(args);
+  } else {
+    await buildTW(args);
+  }
   //@ts-expect-error This is hidden property into vite's resolveConfig()
   config.configFile = false;
   await build(config);

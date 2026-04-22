@@ -2,8 +2,10 @@ import { useWorkspaceRole } from '../auth/useWorkspaceRole';
 import ConnectorRow from '../components/ConnectorRow';
 import IssueCard from '../components/IssueCard';
 import ToolButton from '../components/ToolButton';
+import { THEME_FAMILIES } from '../useTheme';
 import { Icon } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { ThemeFamily } from '../useTheme';
 import type { PageIssue, RecordingCompleteMessage } from '@extension/shared';
 
 interface VideoUploadStatus {
@@ -19,6 +21,8 @@ interface HomeViewProps {
   themeLabel?: string;
   baseTheme?: 'auto' | 'dark' | 'light';
   onCycleBaseTheme?: () => void;
+  onCycleThemeFamily?: () => void;
+  themeFamily?: ThemeFamily;
   onRecordingComplete?: (data: RecordingCompleteMessage['payload']) => void;
   onRecordingStateChange?: (active: boolean) => void;
   onVideoUploadUpdate?: (status: VideoUploadStatus) => void;
@@ -158,6 +162,8 @@ export default function HomeView({
   onMount,
   baseTheme = 'auto',
   onCycleBaseTheme,
+  onCycleThemeFamily,
+  themeFamily = 'classic',
   onRecordingComplete,
   onRecordingStateChange,
   onVideoUploadUpdate,
@@ -583,8 +589,30 @@ export default function HomeView({
           <div className="home-header-actions">
             <button
               className="home-settings-btn icon-btn"
+              onClick={onCycleThemeFamily}
+              title={`${THEME_FAMILIES.find(f => f.value === themeFamily)?.label ?? 'Classic'} · click to cycle`}
+              style={{ color: 'var(--nope-accent)' }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M19.25 12.75V3.75C19.25 3.19772 18.8023 2.75 18.25 2.75H11.5L10 4.75L8.5 2.75H5.75C5.19772 2.75 4.75 3.19771 4.75 3.75V12.75C4.75 13.3023 5.19772 13.75 5.75 13.75H9.75L9.42705 18.7557C9.33117 20.2419 10.5107 21.5 12 21.5C13.4893 21.5 14.6688 20.2419 14.5729 18.7557L14.25 13.75H18.25C18.8023 13.75 19.25 13.3023 19.25 12.75Z"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M4.75 10.25H19.25"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </button>
+            <button
+              className="home-settings-btn icon-btn"
               onClick={onCycleBaseTheme}
-              title={`Theme: ${baseTheme} (click to cycle)`}
+              title={`Mode: ${baseTheme} (click to cycle)`}
               style={{ color: 'var(--nope-accent)' }}>
               {baseTheme === 'dark' ? (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none">

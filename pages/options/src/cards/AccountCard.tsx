@@ -44,12 +44,14 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
   const [currentId, setCurrentId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [firstName, setFirstName] = useState('');
 
   // Load email + token from storage / identity
   useEffect(() => {
-    chrome.storage.local.get(EMAIL_KEY, result => {
+    chrome.storage.local.get([EMAIL_KEY, 'firstName'], result => {
       const cached = result[EMAIL_KEY] as string | undefined;
       if (cached) setEmail(cached);
+      setFirstName((result.firstName as string | undefined) ?? '');
     });
     requestGoogleToken(false)
       .then(token => setAccessToken(token))
@@ -58,6 +60,15 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
       });
     getOrCreateDeviceId().then(setCurrentId);
   }, []);
+
+  // Persist first name on every keystroke — greeting picks up the change via its
+  // own storage listener, so no extra save button needed.
+  const handleFirstNameChange = (value: string) => {
+    setFirstName(value);
+    const trimmed = value.trim();
+    if (trimmed) chrome.storage.local.set({ firstName: trimmed });
+    else chrome.storage.local.remove('firstName');
+  };
 
   const refresh = useCallback(async (token: string) => {
     try {
@@ -100,10 +111,13 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
     await new Promise<void>(resolve => {
       chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
     });
-    await chrome.storage.local.remove(EMAIL_KEY);
+    await chrome.storage.local.remove([EMAIL_KEY, 'auth.entitlementCache']);
     setEmail(null);
     setAccessToken(null);
     setDevices([]);
+    // Match operations: once signed out, the options page has nothing to show —
+    // redirect to the bundled pricing page so the user can sign back in / resubscribe.
+    window.location.replace(chrome.runtime.getURL('pricing/index.html'));
   };
 
   // Not signed in — render nothing (card only visible when signed in)
@@ -127,6 +141,26 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
           <div>
             <span className="text-text-primary mb-0.5 block text-xs font-medium">Signed in as</span>
             <span className="text-text-secondary text-xs">{email}</span>
+          </div>
+
+          {/* First name — used in the themed greeting header */}
+          <div>
+            <label htmlFor="first-name-input" className="text-text-primary mb-0.5 block text-xs font-medium">
+              First name
+            </label>
+            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
+              Used in your greeting. Leave blank to fall back to your email.
+            </span>
+            <input
+              id="first-name-input"
+              type="text"
+              value={firstName}
+              onChange={e => handleFirstNameChange(e.target.value)}
+              placeholder="Bas"
+              autoComplete="given-name"
+              className="input"
+              style={{ width: '100%' }}
+            />
           </div>
 
           {/* Devices */}

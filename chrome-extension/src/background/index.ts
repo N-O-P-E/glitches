@@ -1,6 +1,11 @@
 import 'webextension-polyfill';
 import { handleGoogleSignIn, handleGoogleSignOut } from './google-oauth.js';
-import { handleStartJiraOauth, handleCheckJiraOauthStatus, handleDisconnectJiraOauth } from './jira-oauth.js';
+import {
+  handleStartJiraOauth,
+  handleSelectJiraSite,
+  handleCheckJiraOauthStatus,
+  handleDisconnectJiraOauth,
+} from './jira-oauth.js';
 import {
   handleValidateJiraLicense,
   handleValidateJiraToken,
@@ -94,74 +99,195 @@ const parseRepoName = (repo: string): { owner: string; repo: string } | null => 
   return { owner, repo: name };
 };
 
-/** Overlay theme definitions for content-UI (keyed by theme ID) */
-const OVERLAY_THEMES: Record<
-  string,
-  {
-    accent: string;
-    accentLight: string;
-    surface: string;
-    textPrimary: string;
-    textSecondary: string;
-    border: string;
-    drawDefault: string;
-    textTertiary?: string;
-    interactionHover?: string;
-  }
-> = {
-  'ask-phill': {
-    accent: '#D8CCB5',
-    accentLight: 'rgba(216,204,181,0.2)',
-    surface: '#1C1C1C',
-    textPrimary: '#FAF8F7',
-    textSecondary: 'rgba(250,248,247,0.5)',
+/** Overlay theme definitions for content-UI (keyed by resolved `data-theme` value).
+ *  Kept in sync with packages/shared/lib/themes.css — every data-theme that can be
+ *  applied at runtime has a matching overlay here, so the in-page overlay never
+ *  falls back to a palette that clashes with the side panel. */
+type OverlayTheme = {
+  accent: string;
+  accentLight: string;
+  surface: string;
+  textPrimary: string;
+  textSecondary: string;
+  border: string;
+  drawDefault: string;
+  textTertiary?: string;
+  interactionHover?: string;
+};
+
+const OVERLAY_THEMES: Record<string, OverlayTheme> = {
+  // ── Classic ──
+  dark: {
+    accent: '#0070f3',
+    accentLight: 'rgba(0, 112, 243, 0.12)',
+    surface: '#131313',
+    textPrimary: '#ededed',
+    textSecondary: '#888888',
+    border: '#262626',
+    drawDefault: '#000000',
+    textTertiary: '#666666',
+    interactionHover: 'rgba(255, 255, 255, 0.08)',
+  },
+  light: {
+    accent: '#0070f3',
+    accentLight: 'rgba(0, 112, 243, 0.1)',
+    surface: '#f4f4f3',
+    textPrimary: '#171717',
+    textSecondary: '#525252',
+    border: '#e5e5e5',
+    drawDefault: '#FFFFFF',
+    textTertiary: '#a3a3a3',
+    interactionHover: 'rgba(0, 0, 0, 0.06)',
+  },
+  // ── Ask Phill ──
+  'ask-phill-dark': {
+    accent: '#f03a3f',
+    accentLight: 'rgba(240, 58, 63, 0.15)',
+    surface: '#141414',
+    textPrimary: '#f4f2ef',
+    textSecondary: '#c8c5c0',
     border: 'rgba(255,255,255,0.1)',
     drawDefault: '#FAF8F7',
-    textTertiary: 'rgba(250,248,247,0.35)',
-    interactionHover: 'rgba(255,255,255,0.08)',
+    textTertiary: '#6a6762',
+    interactionHover: 'rgba(255, 255, 255, 0.08)',
   },
-  strix: {
-    accent: '#FFDB32',
-    accentLight: 'rgba(255,219,50,0.15)',
-    surface: '#222222',
-    textPrimary: '#FFFFFF',
-    textSecondary: 'rgba(255,255,255,0.55)',
-    border: 'rgba(255,255,255,0.1)',
+  'ask-phill-light': {
+    accent: '#e5202c',
+    accentLight: 'rgba(229, 32, 44, 0.1)',
+    surface: '#ffffff',
+    textPrimary: '#0a0a0a',
+    textSecondary: '#2a2824',
+    border: 'rgba(20,18,14,0.14)',
+    drawDefault: '#0a0a0a',
+    textTertiary: '#635f55',
+    interactionHover: 'rgba(0, 0, 0, 0.06)',
+  },
+  // ── Mission Control ──
+  'mission-control-dark': {
+    accent: '#5cead4',
+    accentLight: 'rgba(92, 234, 212, 0.15)',
+    surface: '#161c30',
+    textPrimary: '#e6eeff',
+    textSecondary: '#8c9bbd',
+    border: 'rgba(120, 180, 230, 0.18)',
+    drawDefault: '#e6eeff',
+    textTertiary: '#5b6a8a',
+    interactionHover: 'rgba(120, 200, 255, 0.1)',
+  },
+  'mission-control-light': {
+    accent: '#0e8f87',
+    accentLight: 'rgba(14, 143, 135, 0.1)',
+    surface: '#e6e3d7',
+    textPrimary: '#0f1828',
+    textSecondary: '#425068',
+    border: 'rgba(20, 40, 80, 0.18)',
+    drawDefault: '#0f1828',
+    textTertiary: '#7a8499',
+    interactionHover: 'rgba(20, 40, 80, 0.08)',
+  },
+  // ── Field Manual ──
+  'field-manual-dark': {
+    accent: '#e8a33d',
+    accentLight: 'rgba(232, 163, 61, 0.15)',
+    surface: '#2a2420',
+    textPrimary: '#f3ead8',
+    textSecondary: '#b8a890',
+    border: 'rgba(220, 190, 140, 0.18)',
+    drawDefault: '#f3ead8',
+    textTertiary: '#7a6b57',
+    interactionHover: 'rgba(220, 190, 140, 0.08)',
+  },
+  'field-manual-light': {
+    accent: '#b86e1d',
+    accentLight: 'rgba(184, 110, 29, 0.1)',
+    surface: '#ebe2cb',
+    textPrimary: '#1a1410',
+    textSecondary: '#5b4835',
+    border: 'rgba(80, 50, 20, 0.18)',
+    drawDefault: '#1a1410',
+    textTertiary: '#8a7558',
+    interactionHover: 'rgba(80, 50, 20, 0.08)',
+  },
+  // ── Observatory ──
+  'observatory-dark': {
+    accent: '#a78bfa',
+    accentLight: 'rgba(167, 139, 250, 0.15)',
+    surface: '#1b1b28',
+    textPrimary: '#ececf5',
+    textSecondary: '#8f8fa8',
+    border: 'rgba(200, 200, 240, 0.12)',
+    drawDefault: '#ececf5',
+    textTertiary: '#5d5d74',
+    interactionHover: 'rgba(200, 200, 240, 0.08)',
+  },
+  'observatory-light': {
+    accent: '#7c3aed',
+    accentLight: 'rgba(124, 58, 237, 0.1)',
+    surface: '#ececf6',
+    textPrimary: '#14141f',
+    textSecondary: '#55556f',
+    border: 'rgba(30, 20, 60, 0.14)',
+    drawDefault: '#14141f',
+    textTertiary: '#8888a3',
+    interactionHover: 'rgba(30, 20, 60, 0.06)',
+  },
+  // ── Strix ──
+  'strix-dark': {
+    accent: '#ffdb32',
+    accentLight: 'rgba(255, 219, 50, 0.15)',
+    surface: '#141414',
+    textPrimary: '#f5f5f5',
+    textSecondary: '#a3a3a3',
+    border: 'rgba(255, 219, 50, 0.22)',
     drawDefault: '#FFFFFF',
-    textTertiary: 'rgba(255,255,255,0.38)',
-    interactionHover: 'rgba(255,255,255,0.08)',
+    textTertiary: '#666666',
+    interactionHover: 'rgba(255, 255, 255, 0.08)',
+  },
+  'strix-light': {
+    accent: '#d9a400',
+    accentLight: 'rgba(217, 164, 0, 0.15)',
+    surface: '#f7f3dc',
+    textPrimary: '#1a1510',
+    textSecondary: '#4a4330',
+    border: 'rgba(50, 40, 10, 0.18)',
+    drawDefault: '#1a1510',
+    textTertiary: '#8a7a40',
+    interactionHover: 'rgba(50, 40, 10, 0.08)',
   },
 };
 
-/** Default dark/light overlay — aligned with packages/shared `tokens.css` / side panel */
-const DEFAULT_OVERLAY_THEME_DARK = {
-  accent: '#5b6cf7',
-  accentLight: 'rgba(91, 108, 247, 0.12)',
-  surface: '#0a0a0a',
-  textPrimary: '#ededed',
-  textSecondary: '#888888',
-  border: '#2c2c2c',
-  drawDefault: '#000000',
-  textTertiary: '#666666',
-  interactionHover: 'rgba(255, 255, 255, 0.08)',
-};
+/** Default fallback — used when an unknown family is passed. */
+const DEFAULT_OVERLAY_THEME_DARK = OVERLAY_THEMES.dark;
+const DEFAULT_OVERLAY_THEME_LIGHT = OVERLAY_THEMES.light;
 
-const DEFAULT_OVERLAY_THEME_LIGHT = {
-  accent: '#5b6cf7',
-  accentLight: 'rgba(0, 0, 0, 0.08)',
-  surface: '#fafafa',
-  textPrimary: '#171717',
-  textSecondary: '#525252',
-  border: '#e5e5e5',
-  drawDefault: '#FFFFFF',
-  textTertiary: '#a3a3a3',
-  interactionHover: 'rgba(0, 0, 0, 0.06)',
-};
-
-const resolveOverlayTheme = (themeId?: string, baseTheme?: string) => {
-  if (themeId && themeId !== 'default' && OVERLAY_THEMES[themeId]) {
-    return OVERLAY_THEMES[themeId];
+const isSystemLight = () => {
+  try {
+    return self.matchMedia?.('(prefers-color-scheme: light)').matches ?? false;
+  } catch {
+    return false;
   }
+};
+
+const resolveDataThemeForOverlay = (family?: string, mode?: string): string => {
+  const resolvedMode = mode === 'auto' ? (isSystemLight() ? 'light' : 'dark') : (mode ?? 'dark');
+  const fam = family ?? 'classic';
+  return fam === 'classic' ? resolvedMode : `${fam}-${resolvedMode}`;
+};
+
+/** Resolve an overlay theme. Accepts either a pre-resolved data-theme string
+ *  (e.g. "ask-phill-dark") or a family + mode pair from the side panel. */
+const resolveOverlayTheme = (themeIdOrFamily?: string, baseTheme?: string): OverlayTheme => {
+  // New path: family + mode
+  if (themeIdOrFamily && OVERLAY_THEMES[resolveDataThemeForOverlay(themeIdOrFamily, baseTheme)]) {
+    return OVERLAY_THEMES[resolveDataThemeForOverlay(themeIdOrFamily, baseTheme)];
+  }
+  // Back-compat: themeIdOrFamily is already a fully-resolved data-theme value
+  if (themeIdOrFamily && OVERLAY_THEMES[themeIdOrFamily]) {
+    return OVERLAY_THEMES[themeIdOrFamily];
+  }
+  // Back-compat: legacy `extensionTheme` values from the old model
+  if (themeIdOrFamily === 'ask-phill') return OVERLAY_THEMES['ask-phill-dark'];
+  if (themeIdOrFamily === 'strix') return OVERLAY_THEMES['strix-dark'];
   return baseTheme === 'light' ? DEFAULT_OVERLAY_THEME_LIGHT : DEFAULT_OVERLAY_THEME_DARK;
 };
 
@@ -366,12 +492,14 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'UPDATE_ICON_THEME') {
-      const themeId = message.payload?.theme as string;
-      updateIconForTheme(themeId);
+      // Payload shape (new): { family, mode }. Also accept legacy { theme } for back-compat.
+      const payload = (message.payload ?? {}) as { family?: string; mode?: string; theme?: string };
+      const family = payload.family ?? payload.theme ?? 'classic';
+      updateIconForTheme(family);
       // Forward overlay theme to active tab's content-UI
       chrome.storage.local.get(['theme']).then(result => {
-        const baseTheme = result.theme as string | undefined;
-        const overlayTheme = resolveOverlayTheme(themeId, baseTheme);
+        const mode = payload.mode ?? (result.theme as string | undefined);
+        const overlayTheme = resolveOverlayTheme(family, mode);
         chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
           if (tab?.id) {
             chrome.tabs.sendMessage(tab.id, { type: 'UPDATE_OVERLAY_THEME', payload: overlayTheme }).catch(() => {});
@@ -386,6 +514,10 @@ chrome.runtime.onMessage.addListener(
     }
     if (message.type === 'START_JIRA_OAUTH') {
       void handleStartJiraOauth(sendResponse);
+      return true;
+    }
+    if (message.type === 'SELECT_JIRA_SITE') {
+      void handleSelectJiraSite(message as { type: 'SELECT_JIRA_SITE'; payload: { cloudId: string } }, sendResponse);
       return true;
     }
     if (message.type === 'CHECK_JIRA_OAUTH_STATUS') {
@@ -451,6 +583,10 @@ chrome.runtime.onMessage.addListener(
     // --- Jira OAuth (from feature/jira-integration) ---
     if (message.type === 'START_JIRA_OAUTH') {
       void handleStartJiraOauth(sendResponse);
+      return true;
+    }
+    if (message.type === 'SELECT_JIRA_SITE') {
+      void handleSelectJiraSite(message as { type: 'SELECT_JIRA_SITE'; payload: { cloudId: string } }, sendResponse);
       return true;
     }
     if (message.type === 'CHECK_JIRA_OAUTH_STATUS') {
@@ -825,10 +961,14 @@ const handleStartReport = async (tool: 'select' | 'pencil', sendResponse: (respo
 
     const screenshotDataUrl = await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 80 });
 
-    // Read theme for overlay
-    const { extensionTheme, theme: baseTheme } = await chrome.storage.local.get(['extensionTheme', 'theme']);
-    const themeId = extensionTheme as string | undefined;
-    const overlayTheme = resolveOverlayTheme(themeId, baseTheme as string | undefined);
+    // Read theme for overlay (new model: themeFamily + mode; legacy fallback: extensionTheme)
+    const {
+      themeFamily,
+      extensionTheme,
+      theme: baseTheme,
+    } = await chrome.storage.local.get(['themeFamily', 'extensionTheme', 'theme']);
+    const family = (themeFamily as string | undefined) ?? (extensionTheme as string | undefined) ?? 'classic';
+    const overlayTheme = resolveOverlayTheme(family, baseTheme as string | undefined);
 
     const payload: ShowScreenshotMessage = {
       type: 'SHOW_SCREENSHOT',
@@ -1460,10 +1600,15 @@ const handleShowIssuesPanel = async (message: ShowIssuesPanelMessage) => {
   }
 };
 
-/** Theme icon colors — maps theme ID to the target tint color [r,g,b] */
+/** Theme icon colors — maps theme family to the target tint color [r,g,b].
+ *  `classic` uses the full-color brand mark (no tint). All other families tint
+ *  the icon to their dark-variant accent so the action icon reads as the active theme. */
 const THEME_ICON_COLORS: Record<string, [number, number, number]> = {
-  default: [139, 92, 246], // purple #8B5CF6
-  'ask-phill': [222, 0, 21], // red #DE0015
+  classic: [139, 92, 246], // fallback to brand purple (unused — classic ships full-color mark)
+  'ask-phill': [240, 58, 63], // red #F03A3F (ask-phill-dark accent)
+  'mission-control': [92, 234, 212], // cyan #5CEAD4
+  'field-manual': [232, 163, 61], // amber #E8A33D
+  observatory: [167, 139, 250], // violet #A78BFA
   strix: [255, 219, 50], // yellow #FFDB32
 };
 
@@ -1474,12 +1619,12 @@ const DEFAULT_ICON_PATHS = {
   '128': 'icon-128.png',
 };
 
-const updateIconForTheme = async (themeId: string) => {
-  // Default theme = the full-color Glitches brand mark. Tinting every
-  // non-transparent pixel to a single RGB would destroy the gradient, so
-  // just hand Chrome the full icon set and let it pick per DPI.
-  const targetColor = THEME_ICON_COLORS[themeId];
-  if (themeId === 'default' || !targetColor) {
+const updateIconForTheme = async (family: string) => {
+  // Classic = full-color Glitches brand mark. Tinting every non-transparent pixel
+  // to a single RGB would destroy the gradient, so just hand Chrome the full icon
+  // set and let it pick per DPI.
+  const targetColor = THEME_ICON_COLORS[family];
+  if (family === 'classic' || family === 'default' || !targetColor) {
     await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
     return;
   }
@@ -1514,10 +1659,12 @@ const updateIconForTheme = async (themeId: string) => {
   }
 };
 
-// Apply saved theme icon on startup
-chrome.storage.local.get('extensionTheme', result => {
-  const theme = (result.extensionTheme as string) ?? 'default';
-  updateIconForTheme(theme);
+// Apply saved theme icon on startup (falls back through legacy key)
+chrome.storage.local.get(['themeFamily', 'extensionTheme'], result => {
+  const legacy = result.extensionTheme as string | undefined;
+  const family =
+    (result.themeFamily as string | undefined) ?? (legacy === 'ask-phill' || legacy === 'strix' ? legacy : 'classic');
+  updateIconForTheme(family);
 });
 
 // Recording is now handled directly in the side panel via getDisplayMedia — no offscreen document needed.
