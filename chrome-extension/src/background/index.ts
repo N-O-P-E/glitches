@@ -885,7 +885,7 @@ const githubFetchStatus = async (path: string): Promise<number> => {
   return res.status;
 };
 
-const WORKFLOW_VERSION_MARKER = '# visual-issue-reporter: v11';
+const WORKFLOW_VERSION_MARKER = '# auto-fix-workflow: v12';
 
 const handleCheckRepoWorkflow = async (
   message: { type: string; payload: { repo: string } },

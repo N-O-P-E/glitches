@@ -76,7 +76,7 @@ Do not refactor surrounding code. Do not add unrelated features. Fix only what w
 
 const buildWorkflowYaml = (systemPrompt: string, model: string): string => {
   const escaped = systemPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-  return `# visual-issue-reporter: v11
+  return `# auto-fix-workflow: v12
 name: Claude Code
 
 on:
