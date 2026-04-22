@@ -1,5 +1,5 @@
 {
-  "name": "visual-issue-reporter",
+  "name": "glitches",
   "version": "1.3.8",
   "description": "Report visual bugs directly to GitHub with screenshots, screen recordings, annotations and auto-fix using Claude Code. No bug tracker needed — issues go straight to your repo.",
   "author": "Studio N.O.P.E.",
@@ -19,7 +19,7 @@
     "base-dev": "pnpm clean:bundle && turbo ready && turbo watch dev",
     "dev": "pnpm set-global-env CLI_CEB_DEV=true && pnpm base-dev",
     "dev:firefox": "pnpm set-global-env CLI_CEB_DEV=true CLI_CEB_FIREFOX=true && pnpm base-dev",
-    "zip": "pnpm build && cd dist && zip -r ../visual-issue-reporter.zip .",
+    "zip": "pnpm build && cd dist && zip -r ../glitches.zip .",
     "e2e": "pnpm zip && turbo e2e",
     "e2e:firefox": "pnpm zip:firefox && turbo e2e",
     "lint": "turbo lint --continue",
@@ -88,5 +88,11 @@
   "packageManager": "pnpm@10.11.0",
   "engines": {
     "node": ">=22.15.1"
-  }
+  },
+  "workspaces": [
+    "chrome-extension",
+    "pages/*",
+    "packages/*",
+    "tests/*"
+  ]
 }

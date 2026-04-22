@@ -402,7 +402,7 @@ chrome.runtime.onInstalled.addListener(details => {
 });
 
 // Set uninstall feedback URL
-chrome.runtime.setUninstallURL('https://visual-issue-reporter.studionope.nl/uninstall-feedback');
+chrome.runtime.setUninstallURL('https://glitches.studionope.nl/uninstall-feedback');
 
 chrome.runtime.onMessage.addListener(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -683,7 +683,7 @@ chrome.runtime.onMessage.addListener(
 // on the exact sender path here — a third-party script or stored XSS
 // anywhere else on the domain must not be able to drive workspace
 // membership changes via `ACCEPT_INVITE_FROM_PAGE`.
-const MARKETING_ORIGIN = 'https://visual-issue-reporter.studionope.nl';
+const MARKETING_ORIGIN = 'https://glitches.studionope.nl';
 const ALLOWED_EXTERNAL_PATHS = new Set(['/invite', '/invite.html', '/invite/', '/invite/index.html']);
 
 const isAllowedExternalSender = (sender: chrome.runtime.MessageSender): boolean => {
@@ -1284,7 +1284,7 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     if (htmlSnippet) {
       body += `\n## HTML Snippet\n\`\`\`html\n${htmlSnippet}\n\`\`\`\n`;
     }
-    body += `\n---\n*Reported via [Glitches](https://github.com/N-O-P-E/visual-issue-reporter)*\n`;
+    body += `\n---\n*Reported via [Glitches](https://github.com/N-O-P-E/glitches)*\n`;
 
     const title = `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
 

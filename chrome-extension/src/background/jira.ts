@@ -219,9 +219,7 @@ const buildAdfBody = (payload: CreateJiraIssueMessage['payload']): AdfNode => {
 
   // --- Footer ---
   nodes.push(adfParagraph(adfText('---')));
-  nodes.push(
-    adfParagraph(adfText('Reported via '), adfLink('Glitches', 'https://visual-issue-reporter.studionope.nl')),
-  );
+  nodes.push(adfParagraph(adfText('Reported via '), adfLink('Glitches', 'https://glitches.studionope.nl')));
 
   return adfDoc(nodes);
 };

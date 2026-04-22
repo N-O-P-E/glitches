@@ -107,7 +107,7 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
     parts.push(`<h3>HTML Snippet</h3><pre><code>${esc(htmlSnippet)}</code></pre>`);
   }
 
-  parts.push(`<hr><p><em>Reported via <a href="https://visual-issue-reporter.studionope.nl">Glitches</a></em></p>`);
+  parts.push(`<hr><p><em>Reported via <a href="https://glitches.studionope.nl">Glitches</a></em></p>`);
 
   return parts.join('\n');
 };

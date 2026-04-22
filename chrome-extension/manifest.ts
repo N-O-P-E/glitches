@@ -18,7 +18,7 @@ const manifest = {
   permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest', 'identity'],
   optional_permissions: ['cookies'],
   externally_connectable: {
-    matches: ['https://visual-issue-reporter.studionope.nl/*'],
+    matches: ['https://glitches.studionope.nl/*'],
   },
   // No `oauth2` block — we use chrome.identity.launchWebAuthFlow against a
   // Web-application OAuth client (see packages/shared/lib/google-oauth-constants.ts).
