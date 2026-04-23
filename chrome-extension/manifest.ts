@@ -22,7 +22,7 @@ const manifest = {
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],
-  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest', 'identity'],
+  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest'],
   optional_permissions: ['cookies'],
   externally_connectable: {
     matches: ['https://glitches.studionope.nl/*'],
@@ -76,6 +76,11 @@ const manifest = {
     {
       resources: ['console-capture.js', 'shopify-data.js'],
       matches: ['http://*/*', 'https://*/*'],
+    },
+    {
+      resources: ['activate/index.html', 'welcome/index.html', 'workspace-setup/index.html'],
+      matches: ['https://glitches.studionope.nl/*'],
+      use_dynamic_url: false,
     },
   ],
 } as ManifestType & {
