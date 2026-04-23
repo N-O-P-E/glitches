@@ -12,12 +12,11 @@ import type { WorkspaceApiMethod } from '@extension/shared';
 
 const SUPABASE_BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 
-// Reads the entitlement JWT minted by the `activate` edge function. Under the
-// email+key auth model this replaces the Google access token that was previously
-// sent as `googleAccessToken` on workspace API calls. Edge functions verify the
-// caller via the JWT; the `googleAccessToken` field name is kept for now to
-// avoid a synchronized backend rename.
-const getGoogleAccessToken = async (): Promise<string | undefined> => {
+// Reads the entitlement JWT minted by the `activate` edge function. Backend
+// edge functions authenticate callers via the `Authorization: Bearer <jwt>`
+// header — body-level `googleAccessToken` parameters were removed in the
+// Phase 5 auth swap.
+const getEntitlementJwt = async (): Promise<string | undefined> => {
   const { 'auth.jwt': jwt } = await chrome.storage.local.get('auth.jwt');
   return typeof jwt === 'string' && jwt.length > 0 ? jwt : undefined;
 };
@@ -35,14 +34,14 @@ export const relayWorkspaceApi = async (
   method: WorkspaceApiMethod,
   payload: Record<string, unknown>,
 ): Promise<WorkspaceApiRelayResult> => {
-  const googleAccessToken = await getGoogleAccessToken();
-  if (!googleAccessToken) return { ok: false, error: 'not_signed_in' };
+  const jwt = await getEntitlementJwt();
+  if (!jwt) return { ok: false, error: 'not_signed_in' };
 
   try {
     const res = await fetch(`${SUPABASE_BASE}/${method}`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...payload, googleAccessToken }),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${jwt}` },
+      body: JSON.stringify(payload),
     });
     const body = (await res.json().catch(() => null)) as Record<string, unknown> | null;
     if (!res.ok) {
@@ -64,17 +63,18 @@ export const relayWorkspaceApi = async (
 export const activateInvite = async (
   token: string,
 ): Promise<{ ok: boolean; workspaceName?: string; role?: string; error?: string }> => {
-  // Require sign-in before activation — the email on the invite allowlist must
-  // match the caller's Google identity. Don't prompt interactively from external
-  // message context — let the caller open the side panel to complete sign-in.
-  const accessToken = await getGoogleAccessToken();
-  if (!accessToken) return { ok: false, error: 'not_signed_in' };
+  // Require activation before accepting an invite — the email on the invite
+  // allowlist must match the caller's authenticated identity. Don't prompt
+  // interactively from external message context — let the caller open the
+  // onboarding flow to complete activation first.
+  const jwt = await getEntitlementJwt();
+  if (!jwt) return { ok: false, error: 'not_signed_in' };
 
   try {
     const res = await fetch(`${SUPABASE_BASE}/accept-invite`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ googleAccessToken: accessToken, token }),
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({ token }),
     });
     const body = (await res.json().catch(() => null)) as {
       ok?: boolean;

@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useState, useCallback } from 'react';
 const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 const DEVICE_ID_KEY = 'auth.deviceId';
 const EMAIL_KEY = 'auth.cachedEmail';
+const JWT_KEY = 'auth.jwt';
 
 type Device = { id: string; label: string | null; last_seen_at: string };
 
@@ -15,48 +16,32 @@ const getOrCreateDeviceId = async (): Promise<string> => {
   return id;
 };
 
-interface GoogleSignInResult {
-  success: boolean;
-  email?: string;
-  accessToken?: string;
-  error?: string;
-}
-
-const requestGoogleToken = (interactive: boolean): Promise<string> =>
-  new Promise((resolve, reject) => {
-    chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_IN', interactive }, (response: GoogleSignInResult) => {
-      if (chrome.runtime.lastError) {
-        reject(new Error(chrome.runtime.lastError.message ?? 'no_response'));
-        return;
-      }
-      if (!response?.success || !response.accessToken) {
-        reject(new Error(response?.error ?? 'sign_in_failed'));
-        return;
-      }
-      resolve(response.accessToken);
-    });
-  });
+const getEntitlementJwt = async (): Promise<string | null> => {
+  const result = await chrome.storage.local.get(JWT_KEY);
+  const jwt = result[JWT_KEY];
+  return typeof jwt === 'string' && jwt.length > 0 ? jwt : null;
+};
 
 const AccountCard = forwardRef<HTMLElement>((_, ref) => {
   const [email, setEmail] = useState<string | null>(null);
-  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [jwt, setJwt] = useState<string | null>(null);
   const [devices, setDevices] = useState<Device[]>([]);
   const [currentId, setCurrentId] = useState<string>('');
   const [loading, setLoading] = useState(true);
   const [removing, setRemoving] = useState<string | null>(null);
   const [firstName, setFirstName] = useState('');
 
-  // Load email + token from storage / identity
+  // Load email + entitlement JWT from storage
   useEffect(() => {
     chrome.storage.local.get([EMAIL_KEY, 'firstName'], result => {
       const cached = result[EMAIL_KEY] as string | undefined;
       if (cached) setEmail(cached);
       setFirstName((result.firstName as string | undefined) ?? '');
     });
-    requestGoogleToken(false)
-      .then(token => setAccessToken(token))
+    getEntitlementJwt()
+      .then(value => setJwt(value))
       .catch(() => {
-        /* not signed in */
+        /* not activated */
       });
     getOrCreateDeviceId().then(setCurrentId);
   }, []);
@@ -75,8 +60,8 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
       setLoading(true);
       const res = await fetch(`${BASE}/list-devices`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ googleAccessToken: token }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({}),
       });
       if (res.ok) {
         const data = (await res.json()) as { devices: Device[] };
@@ -88,20 +73,20 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
   }, []);
 
   useEffect(() => {
-    if (accessToken) void refresh(accessToken);
+    if (jwt) void refresh(jwt);
     else setLoading(false);
-  }, [accessToken, refresh]);
+  }, [jwt, refresh]);
 
   const handleRemove = async (deviceId: string) => {
-    if (!accessToken) return;
+    if (!jwt) return;
     setRemoving(deviceId);
     try {
       await fetch(`${BASE}/remove-device`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ googleAccessToken: accessToken, deviceId }),
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${jwt}` },
+        body: JSON.stringify({ deviceId }),
       });
-      await refresh(accessToken);
+      await refresh(jwt);
     } finally {
       setRemoving(null);
     }
@@ -111,9 +96,9 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
     await new Promise<void>(resolve => {
       chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
     });
-    await chrome.storage.local.remove([EMAIL_KEY, 'auth.entitlementCache']);
+    await chrome.storage.local.remove([EMAIL_KEY, 'auth.entitlementCache', JWT_KEY]);
     setEmail(null);
-    setAccessToken(null);
+    setJwt(null);
     setDevices([]);
     // Match operations: once signed out, the options page has nothing to show —
     // redirect to the bundled pricing page so the user can sign back in / resubscribe.
