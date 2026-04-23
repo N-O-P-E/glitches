@@ -1,4 +1,6 @@
 // stripe-webhook/index.ts
+import { generateLicenseKey } from '../_shared/license-key.ts';
+import { sendActivationEmail } from '../_shared/send-activation.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 
@@ -96,6 +98,32 @@ Deno.serve(async req => {
           patch.past_due_since = null;
         }
         await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
+      }
+    }
+
+    // Mint a solo license key on subscription.created for non-workspace plans.
+    // Idempotent: checks for an existing active key before inserting so
+    // Stripe retries are safe.
+    if (event.type === 'customer.subscription.created' && !changedIsWorkspacePlan) {
+      const { data: existing } = await supa
+        .from('license_keys')
+        .select('key')
+        .eq('owner_email', ownerEmail)
+        .eq('type', 'solo')
+        .is('revoked_at', null)
+        .maybeSingle();
+
+      if (!existing) {
+        const key = generateLicenseKey();
+        await supa.from('license_keys').insert({ key, type: 'solo', owner_email: ownerEmail });
+        await supa.from('accounts').update({ license_key: key }).eq('email', ownerEmail);
+        try {
+          await sendActivationEmail({ email: ownerEmail, key, context: { type: 'solo' } });
+        } catch (e) {
+          // Don't fail the webhook — return 200 so Stripe doesn't retry indefinitely.
+          // The key is already minted; user can resend from /success or manually.
+          console.error('send_activation_failed', ownerEmail, e);
+        }
       }
     }
   }
