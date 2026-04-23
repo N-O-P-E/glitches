@@ -5,7 +5,7 @@
 // Output: { ok, invite: { id, token, url, ... } }
 //
 // Invite URL structure:
-//   https://visual-issue-reporter.studionope.nl/invite?token=<token>
+//   https://glitches.studionope.nl/invite?token=<token>
 
 import { preflight } from '../_shared/cors.ts';
 import { verifyGoogleAccessToken } from '../_shared/google.ts';
@@ -19,7 +19,7 @@ import {
   requireAdmin,
 } from '../_shared/workspaces.ts';
 
-const INVITE_BASE_URL = 'https://visual-issue-reporter.studionope.nl/invite';
+const INVITE_BASE_URL = 'https://glitches.studionope.nl/invite';
 
 interface Body {
   googleAccessToken?: string;

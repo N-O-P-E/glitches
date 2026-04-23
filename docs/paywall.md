@@ -40,7 +40,7 @@ Extension                      Google OAuth              Supabase Edge Function 
 
 ## Checkout flow
 
-1. User clicks "Choose a plan" in extension → opens `visual-issue-reporter.studionope.nl/pricing` in new tab.
+1. User clicks "Choose a plan" in extension → opens `glitches.studionope.nl/pricing` in new tab.
 2. Marketing page POSTs to `create-checkout` Edge Function with `{ email, plan }`.
 3. Edge Function creates a Stripe Checkout Session with 7-day trial and returns the URL.
 4. User completes checkout with a Google-associated email.
@@ -86,7 +86,7 @@ Set on Supabase project via `supabase secrets set`:
 - `STRIPE_WEBHOOK_SECRET` — Stripe webhook signing secret
 - `STRIPE_PRICE_PERSONAL_MONTHLY` — Stripe price ID for monthly plan
 - `STRIPE_PRICE_PERSONAL_ANNUAL` — Stripe price ID for annual plan
-- `MARKETING_SITE_URL` — base URL for success/cancel redirects (currently `https://visual-issue-reporter.studionope.nl`)
+- `MARKETING_SITE_URL` — base URL for success/cancel redirects (currently `https://glitches.studionope.nl`)
 
 See `backend/.env.example`.
 

@@ -54,8 +54,8 @@ Generate a checkout session:
 
 ```bash
 stripe checkout sessions create \
-  --success-url "https://visual-issue-reporter.studionope.nl/success.html" \
-  --cancel-url "https://visual-issue-reporter.studionope.nl/cancelled.html" \
+  --success-url "https://glitches.studionope.nl/success.html" \
+  --cancel-url "https://glitches.studionope.nl/cancelled.html" \
   --mode subscription \
   -d "line_items[0][price]=price_1TMiOnQjx6kIN0NYkSPsp5AC" \
   -d "line_items[0][quantity]=1" \
@@ -123,7 +123,7 @@ In the admin dashboard:
 1. **Invites** section → role = **Client** → pick a Jira project from the dropdown
    → paste one or more emails → click **Generate invite link**.
 2. The invite row appears with a **Copy link** button. The URL is
-   `https://visual-issue-reporter.studionope.nl/invite?token=...`.
+   `https://glitches.studionope.nl/invite?token=...`.
 3. **Caveat:** that URL depends on the marketing site being deployed with an
    `/invite` route — it isn't yet (QUESTIONS §B2B-22). Until then, test the
    activation path directly:

@@ -34,7 +34,7 @@ Questions collected during the current build. Review tomorrow and clear when res
 
 ### Deployment decisions
 
-- [ ] **Marketing site:** the 3 HTML files in `marketing-site/` (pricing, success, cancelled) need to be deployed at `visual-issue-reporter.studionope.nl`. Framer/static host/WordPress? Pricing buttons already hit the live create-checkout endpoint.
+- [ ] **Marketing site:** the 3 HTML files in `marketing-site/` (pricing, success, cancelled) need to be deployed at `glitches.studionope.nl`. Framer/static host/WordPress? Pricing buttons already hit the live create-checkout endpoint.
 - [ ] **When to flip from Stripe test mode to live:** currently everything uses `sk_test_...`. When you want real customers, re-run Task 12 with live-mode API key → create live product + prices + webhook → update Supabase secrets (same env var names). No code changes needed.
 
 ### Things I punted on (explicitly out of scope for this phase)
@@ -59,7 +59,7 @@ Reason: devices was applied to remote before subscriptions existed, so renaming 
 ### Tomorrow
 
 1. Build, load, verify sign-in + paywall + checkout flow.
-2. Deploy marketing pages somewhere reachable at `visual-issue-reporter.studionope.nl`.
+2. Deploy marketing pages somewhere reachable at `glitches.studionope.nl`.
 3. Walk the Task 25 E2E checklist (in the plan).
 4. Decide timeline for flipping to live Stripe mode.
 5. Scope the Team plan spec.
@@ -158,7 +158,7 @@ Needs adding to `chrome-extension/manifest.ts`:
 
 ```json
 "externally_connectable": {
-  "matches": ["https://visual-issue-reporter.studionope.nl/*"]
+  "matches": ["https://glitches.studionope.nl/*"]
 }
 ```
 
@@ -278,7 +278,7 @@ Not fatal but rough edge.
 
 ## B2B-22. Marketing /invite page served from where?
 
-The invite URL `visual-issue-reporter.studionope.nl/invite?token=...` is
+The invite URL `glitches.studionope.nl/invite?token=...` is
 hard-coded in `workspace-invite/index.ts` and `list-workspace-invites/index.ts`.
 Need to deploy `marketing-site/invite.html` to that path. Currently
 `marketing-site/` has `pricing.html`, `success.html`, `cancelled.html`, and

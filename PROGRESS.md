@@ -156,7 +156,7 @@
 1. **Merge `feature/jira-integration` into the eventual main/B2B branch.** The admin "Sign in with Atlassian" button sends `START_JIRA_OAUTH` — those handlers live on the jira-integration branch. Without the merge, first-run setup and Jira reconnection in the dashboard don't work.
    - When merging: adopt paywall's pinned `key` (ID `ielbfjojg...`) — update Atlassian OAuth callback URL to `https://ielbfjojgjecgfkhojnmlcmfgfldjaji.chromiumapp.org/`.
 
-2. **Deploy `marketing-site/invite.html`** to `visual-issue-reporter.studionope.nl/invite`. Currently hard-coded in the edge functions. Needs a rewrite rule on hosting or rename to `invite/index.html`.
+2. **Deploy `marketing-site/invite.html`** to `glitches.studionope.nl/invite`. Currently hard-coded in the edge functions. Needs a rewrite rule on hosting or rename to `invite/index.html`.
 
 3. **Side-panel create-issue flow for `role=client`.** Currently still posts to `CREATE_ISSUE` (GitHub). Needs a branch that bypasses repo selector and calls `CREATE_JIRA_ISSUE` with the claims' `assigned_jira_project_key`.
 

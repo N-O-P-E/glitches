@@ -1,6 +1,6 @@
 # Marketing site — Glitches pricing pages
 
-Content and wiring brief for whoever builds the production pages at `visual-issue-reporter.studionope.nl`. The extension expects three pages at these paths:
+Content and wiring brief for whoever builds the production pages at `glitches.studionope.nl`. The extension expects three pages at these paths:
 
 - `/pricing` — the buy page
 - `/success?session_id={CHECKOUT_SESSION_ID}` — post-checkout confirmation

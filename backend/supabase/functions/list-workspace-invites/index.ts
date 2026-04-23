@@ -10,7 +10,7 @@ import { serviceClient } from '../_shared/supabase.ts';
 import { errorResponse, json } from '../_shared/http.ts';
 import { WorkspaceError, requireAdmin } from '../_shared/workspaces.ts';
 
-const INVITE_BASE_URL = 'https://visual-issue-reporter.studionope.nl/invite';
+const INVITE_BASE_URL = 'https://glitches.studionope.nl/invite';
 
 Deno.serve(async req => {
   const pre = preflight(req);

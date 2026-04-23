@@ -49,7 +49,7 @@ Deno.serve(async req => {
   const priceId = Deno.env.get(envKey);
   if (!priceId) return json({ error: 'server_misconfig', message: `${envKey} not set` }, 500);
 
-  const siteUrl = Deno.env.get('MARKETING_SITE_URL') ?? 'https://visual-issue-reporter.studionope.nl';
+  const siteUrl = Deno.env.get('MARKETING_SITE_URL') ?? 'https://glitches.studionope.nl';
 
   const session = await stripeClient().checkout.sessions.create({
     mode: 'subscription',
