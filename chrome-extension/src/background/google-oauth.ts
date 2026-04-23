@@ -133,16 +133,16 @@ const handleGoogleSignIn = async (
       [GOOGLE_STORAGE_EMAIL]: email,
     });
 
-    // First-run onboarding: open the tab after a fresh interactive sign-in,
-    // but only once — subsequent cached-token pickups must not re-launch it.
-    // `interactive` is true exactly on the user-initiated "Continue with
-    // Google" click, which is the right moment to kick off setup.
+    // First-run: send the user straight to pricing. No-plan users should
+    // never see the product tour first — they need to subscribe before the
+    // extension is usable. Integration setup (GitHub/Jira/Productive tokens)
+    // happens in the Options page after the paywall unlocks.
     const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
     if (!onboardingCompleted) {
-      const onboardingUrl = chrome.runtime.getURL('onboarding/index.html');
+      const pricingUrl = 'https://glitches.studionope.nl/pricing';
       const tabs = await chrome.tabs.query({});
-      const already = tabs.some(t => t.url === onboardingUrl);
-      if (!already) void chrome.tabs.create({ url: onboardingUrl });
+      const already = tabs.some(t => t.url === pricingUrl);
+      if (!already) void chrome.tabs.create({ url: pricingUrl });
     }
 
     sendResponse({ success: true, email, accessToken });

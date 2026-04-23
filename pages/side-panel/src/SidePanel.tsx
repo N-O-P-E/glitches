@@ -21,6 +21,36 @@ const Gate = ({ children }: { children: ReactNode }) => {
   const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
   const { state: ent, refresh } = useEntitlement(accessToken);
   const [redeeming, setRedeeming] = useState(false);
+  const postSubTransitionRef = useRef(false);
+
+  // When the user's plan first unlocks (pay → webhook → entitlement refetch),
+  // swap the pricing tab for the onboarding tour. Fires at most once per load
+  // of the side panel and is gated on the persistent `onboardingCompleted`
+  // flag so returning users don't get the tour shoved in their face.
+  useEffect(() => {
+    if (ent.status !== 'loaded') return;
+    const status = ent.claims.status;
+    if (status !== 'trialing' && status !== 'active') return;
+    if (postSubTransitionRef.current) return;
+    postSubTransitionRef.current = true;
+
+    void (async () => {
+      const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
+      if (onboardingCompleted) return;
+
+      const onboardingUrl = chrome.runtime.getURL('onboarding/index.html');
+      const pricingUrl = 'https://glitches.studionope.nl/pricing';
+      const tabs = await chrome.tabs.query({});
+      const onboardingOpen = tabs.some(t => t.url === onboardingUrl);
+
+      if (!onboardingOpen) void chrome.tabs.create({ url: onboardingUrl });
+
+      // Pricing tab is now dead weight — close whichever instances are open.
+      for (const tab of tabs) {
+        if (tab.id && tab.url?.startsWith(pricingUrl)) void chrome.tabs.remove(tab.id);
+      }
+    })();
+  }, [ent]);
 
   // Escape hatch shown on every state that happens AFTER sign-in but before
   // the user is entitled — without it, anyone who signed in with the wrong
@@ -88,7 +118,15 @@ const Gate = ({ children }: { children: ReactNode }) => {
     );
   }
   return (
-    <PaywallView email={ent.claims.email} onRedeemKey={() => setRedeeming(true)} onSignOut={() => void signOut()} />
+    <PaywallView
+      email={ent.claims.email}
+      onRedeemKey={() => setRedeeming(true)}
+      onSignOut={() => void signOut()}
+      onRefresh={async () => {
+        await chrome.storage.local.remove('auth.entitlementCache');
+        await refresh();
+      }}
+    />
   );
 };
 

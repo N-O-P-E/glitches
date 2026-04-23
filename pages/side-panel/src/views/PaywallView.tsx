@@ -1,6 +1,22 @@
-type Props = { email: string; onRedeemKey: () => void; onSignOut: () => void };
+import { useState } from 'react';
 
-export const PaywallView = ({ email, onRedeemKey, onSignOut }: Props) => {
+type Props = {
+  email: string;
+  onRedeemKey: () => void;
+  onSignOut: () => void;
+  onRefresh: () => Promise<void>;
+};
+
+export const PaywallView = ({ email, onRedeemKey, onSignOut, onRefresh }: Props) => {
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   const openPricing = () => {
     chrome.tabs.create({
       url: chrome.runtime.getURL(`pricing/index.html?email=${encodeURIComponent(email)}`),
@@ -32,9 +48,16 @@ export const PaywallView = ({ email, onRedeemKey, onSignOut }: Props) => {
         Choose a plan →
       </button>
       <button
+        onClick={handleRefresh}
+        disabled={refreshing}
+        className="sidepanel-empty-state-btn"
+        style={{ marginTop: 12, opacity: refreshing ? 0.6 : 1, cursor: refreshing ? 'default' : 'pointer' }}>
+        {refreshing ? 'Checking…' : 'Already subscribed? Refresh'}
+      </button>
+      <button
         onClick={onRedeemKey}
         style={{
-          marginTop: 12,
+          marginTop: 4,
           background: 'transparent',
           border: 'none',
           color: 'var(--nope-text-tertiary)',
