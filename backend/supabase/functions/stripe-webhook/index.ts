@@ -29,13 +29,23 @@ Deno.serve(async req => {
       id: string;
       customer: string;
       status: string;
-      items: { data: Array<{ price: { id: string } }> };
-      current_period_end: number;
+      items: {
+        data: Array<{
+          price: { id: string };
+          current_period_end?: number;
+        }>;
+      };
+      // Top-level `current_period_end` was removed when Stripe rolled out the
+      // flexible billing mode. Fall back to item-level if missing.
+      current_period_end?: number;
       trial_end: number | null;
       cancel_at_period_end: boolean;
     };
     const customer = (await stripe.customers.retrieve(sub.customer as string)) as { email?: string };
     if (!customer.email) return new Response('no_email', { status: 200 });
+
+    const periodEnd = sub.current_period_end ?? sub.items.data[0]?.current_period_end;
+    if (!periodEnd) return new Response('no_period_end', { status: 200 });
 
     const ownerEmail = customer.email.toLowerCase();
     await supa.from('accounts').upsert({ email: ownerEmail });
@@ -45,7 +55,7 @@ Deno.serve(async req => {
       stripe_customer_id: sub.customer as string,
       status: sub.status,
       price_id: sub.items.data[0]?.price.id ?? '',
-      current_period_end: new Date(sub.current_period_end * 1000).toISOString(),
+      current_period_end: new Date(periodEnd * 1000).toISOString(),
       trial_end: sub.trial_end ? new Date(sub.trial_end * 1000).toISOString() : null,
       cancel_at_period_end: sub.cancel_at_period_end,
       updated_at: new Date().toISOString(),

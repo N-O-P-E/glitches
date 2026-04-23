@@ -1,45 +1,53 @@
 # Stripe Setup
 
-## Test vs Live
+## Mode
 
-The extension is currently in **test mode**. All references to Stripe resources (product, prices, webhook endpoint) in this doc and in Supabase function secrets point to test-mode objects.
+The extension is running in **live mode** as of 2026-04-22. Test-mode products/prices still exist on the Stripe account but no environment references them.
 
-To go live:
-1. Repeat steps 2–5 below using the **live-mode** API key (`stripe config --list` → `live_mode_api_key` under `[default]`).
-2. Re-run step 6 with the live product's price IDs and a new webhook secret.
-3. No code changes needed — the backend reads env vars.
+## Products & Prices (live mode)
 
-## Products & Prices (test mode)
-
-| Resource | ID | Notes |
+| Resource | ID | Amount |
 |---|---|---|
-| Product | `prod_UKCIDBUTMq6Ke4` | Glitches — Personal |
-| Monthly price | `price_1TLXuRQjx6kIN0NYGMUnJvSc` | $12.99/mo recurring |
-| Annual price | `price_1TLXucQjx6kIN0NYTL8gcFFw` | $119.88/yr recurring (shown to users as "$9.99/mo billed annually") |
+| Product — Solo | `prod_UNtSrw0SIk7ZzM` | — |
+| Solo monthly | `price_1TP7gIQjx6kIN0NYZwGhRcTA` | $5.99/mo |
+| Solo annual | `price_1TP7gUQjx6kIN0NYYKfI3iMx` | $59.88/yr (= $4.99/mo) |
+| Product — Team | `prod_UNtS20u7jkae2E` | — |
+| Team monthly | `price_1TP7ggQjx6kIN0NYgCn1rNDO` | $23.99/mo |
+| Team annual | `price_1TP7gtQjx6kIN0NYiVWMrZLp` | $239.88/yr (= $19.99/mo) |
+| Product — Enterprise | `prod_UNtSr2sZEALeBR` | — |
+| Enterprise monthly | `price_1TP7h5Qjx6kIN0NYseqdl6JB` | $59.99/mo |
+| Enterprise annual | `price_1TP7hHQjx6kIN0NYB0BA05Ld` | $599.88/yr (= $49.99/mo) |
 
-## Webhook (test mode)
+7-day trial is injected at Checkout creation time via `subscription_data.trial_period_days: 7` in `create-checkout/index.ts`, not on the price objects.
+
+## Webhook (live mode)
 
 | Resource | Value |
 |---|---|
 | Endpoint URL | `https://hbieoplhrwygajqripla.supabase.co/functions/v1/stripe-webhook` |
-| Endpoint ID | `we_1TLXupQjx6kIN0NYFGf39f4T` |
-| Events | `checkout.session.completed`, `customer.subscription.{created,updated,deleted}`, `invoice.payment_failed` |
+| Endpoint ID | `we_1TP7hYQjx6kIN0NYJHrIX29n` |
+| Events | `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted` |
 
-Signing secret is stored only as a Supabase secret (`STRIPE_WEBHOOK_SECRET`). Retrieve again via:
-```
-stripe webhook_endpoints retrieve we_1TLXupQjx6kIN0NYFGf39f4T --api-key $STRIPE_TEST_KEY
-```
-(Note: Stripe only shows the webhook signing secret at creation time; after that it's opaque. If lost, recreate the endpoint.)
+Signing secret is stored only as the Supabase secret `STRIPE_WEBHOOK_SECRET`. Stripe only shows the secret at creation time — if lost, delete and recreate the endpoint.
 
 ## Supabase secrets in use
 
 ```
-STRIPE_SECRET_KEY=sk_test_...
-STRIPE_WEBHOOK_SECRET=whsec_...
-STRIPE_PRICE_PERSONAL_MONTHLY=price_1TLXuRQjx6kIN0NYGMUnJvSc
-STRIPE_PRICE_PERSONAL_ANNUAL=price_1TLXucQjx6kIN0NYTL8gcFFw
-MARKETING_SITE_URL=https://visual-issue-reporter.studionope.nl
-ENTITLEMENT_JWT_SECRET=<set in Task 6>
+STRIPE_SECRET_KEY=rk_live_...             # live restricted key
+STRIPE_WEBHOOK_SECRET=whsec_...           # from we_1TP7hYQjx6kIN0NYJHrIX29n
+STRIPE_PRICE_SOLO_MONTHLY=price_1TP7gIQjx6kIN0NYZwGhRcTA
+STRIPE_PRICE_SOLO_ANNUAL=price_1TP7gUQjx6kIN0NYYKfI3iMx
+STRIPE_PRICE_TEAM_MONTHLY=price_1TP7ggQjx6kIN0NYgCn1rNDO
+STRIPE_PRICE_TEAM_ANNUAL=price_1TP7gtQjx6kIN0NYiVWMrZLp
+STRIPE_PRICE_ENTERPRISE_MONTHLY=price_1TP7h5Qjx6kIN0NYseqdl6JB
+STRIPE_PRICE_ENTERPRISE_ANNUAL=price_1TP7hHQjx6kIN0NYB0BA05Ld
+MARKETING_SITE_URL=https://glitches.studionope.nl
 ```
 
 All set on project `hbieoplhrwygajqripla`.
+
+## Rolling back to test mode
+
+1. Re-run step 2 in `docs/superpowers/plans/2026-04-13-paywall-extension.md` against the test-mode products (still present at `prod_UKCIDBUTMq6Ke4`, `prod_UM3p71JzQkBT47`, `prod_ULPCaCHlkurf5q`).
+2. Swap all `STRIPE_*` Supabase secrets back to their test-mode values.
+3. Recreate a test-mode webhook endpoint; swap `STRIPE_WEBHOOK_SECRET`.
