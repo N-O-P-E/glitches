@@ -372,6 +372,8 @@ deno_version = 2
 # deploy and bricks the extension with HTTP 401.
 [functions.accept-invite]
 verify_jwt = false
+[functions.activate]
+verify_jwt = false
 [functions.connect-workspace-jira]
 verify_jwt = false
 [functions.create-checkout]
