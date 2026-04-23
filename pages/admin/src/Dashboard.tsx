@@ -1,8 +1,7 @@
 import { DangerZone } from './sections/DangerZone';
-import { InvitesSection } from './sections/InvitesSection';
 import { JiraSection } from './sections/JiraSection';
-import { MembersSection } from './sections/MembersSection';
 import { WorkspaceSection } from './sections/WorkspaceSection';
+import { WorkspaceMembersSection } from './workspace/WorkspaceMembersSection';
 import type { WorkspaceConfigResponse } from '@extension/shared';
 
 interface Props {
@@ -19,13 +18,7 @@ const Dashboard = ({ config, onChange }: Props) => {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
       <WorkspaceSection workspace={config.workspace} isOwner={isOwner} isFrozen={Boolean(config.isFrozen)} />
       <JiraSection workspaceId={workspaceId} integration={config.integration ?? null} onChange={onChange} />
-      <MembersSection
-        workspaceId={workspaceId}
-        isOwner={isOwner}
-        integration={config.integration ?? null}
-        onChange={onChange}
-      />
-      <InvitesSection workspaceId={workspaceId} integration={config.integration ?? null} onChange={onChange} />
+      <WorkspaceMembersSection workspaceId={workspaceId} seatLimit={config.workspace.seat_limit} />
       <DangerZone
         workspaceId={workspaceId}
         workspaceName={config.workspace.name}

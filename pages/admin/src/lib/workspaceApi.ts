@@ -1,15 +1,14 @@
 // workspaceApi.ts — admin-dashboard client for the workspace edge functions.
 //
 // All calls are proxied through the background service worker (WORKSPACE_API
-// message), which attaches the caller's Google access token. Keeps the access
-// token out of the admin page's runtime context and means token refresh is
-// centralized in one place.
+// message), which attaches the caller's entitlement JWT via the
+// `Authorization: Bearer` header. Keeps the JWT out of the admin page's
+// runtime context and means token refresh is centralized in one place.
 
 import type {
   WorkspaceApiCallResponse,
   WorkspaceApiMethod,
   WorkspaceConfigResponse,
-  WorkspaceInviteRow,
   WorkspaceMemberRow,
 } from '@extension/shared';
 
@@ -33,19 +32,6 @@ export const workspaceApi = {
 
   listMembers: (workspaceId: string) =>
     call<{ members: WorkspaceMemberRow[] }>('list-workspace-members', { workspaceId }),
-
-  listInvites: (workspaceId: string) =>
-    call<{ invites: WorkspaceInviteRow[] }>('list-workspace-invites', { workspaceId }),
-
-  createInvite: (input: {
-    workspaceId: string;
-    role: 'employee' | 'client';
-    allowedEmails: string[];
-    projectKey?: string;
-    projectName?: string;
-  }) => call<{ ok: true; invite: WorkspaceInviteRow }>('workspace-invite', input),
-
-  revokeInvite: (inviteId: string) => call<{ ok: true }>('revoke-invite', { inviteId }),
 
   updateMember: (input: {
     workspaceId: string;
