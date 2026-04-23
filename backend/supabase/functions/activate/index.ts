@@ -1,7 +1,8 @@
 import { preflight, corsHeaders } from '../_shared/cors.ts';
 import { serviceClient } from '../_shared/supabase.ts';
-import { signEntitlement, type EntitlementClaims } from '../_shared/jwt.ts';
+import { signEntitlement } from '../_shared/jwt.ts';
 import { normalizeLicenseKey } from '../_shared/license-key.ts';
+import { resolveClaims } from './claims.ts';
 
 const TOKEN_TTL_SECONDS = 24 * 60 * 60;
 const DEVICE_CAP = 3;
@@ -94,28 +95,6 @@ Deno.serve(async req => {
   await logEvent(supa, { email, key, deviceId, success: true, req });
   return json({ token, claims, expiresIn: TOKEN_TTL_SECONDS });
 });
-
-// Task C will replace this stub
-async function resolveClaims(
-  _supa: ReturnType<typeof serviceClient>,
-  { email, deviceId }: { email: string; deviceId: string },
-): Promise<EntitlementClaims> {
-  return {
-    email,
-    status: 'none',
-    plan: null,
-    deviceId,
-    workspace_id: null,
-    workspace_role: null,
-    workspace_plan_status: null,
-    workspace_cloud_id: null,
-    workspace_site_name: null,
-    workspace_site_url: null,
-    assigned_jira_project_key: null,
-    assigned_jira_project_name: null,
-    is_workspace_owner: false,
-  };
-}
 
 async function logEvent(
   supa: ReturnType<typeof serviceClient>,
