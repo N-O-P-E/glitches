@@ -1,12 +1,8 @@
 import { useEntitlement } from './auth/useEntitlement';
-import { useGoogleSignIn } from './auth/useGoogleSignIn';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { useTheme, THEME_FAMILIES } from './useTheme';
 import CreateIssueView from './views/CreateIssueView';
 import HomeView from './views/HomeView';
-import { PaywallView } from './views/PaywallView';
-import { RedeemKeyView } from './views/RedeemKeyView';
-import { SignInView } from './views/SignInView';
 import { DotGridBackground } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './views/HomeView';
@@ -17,117 +13,26 @@ type View = 'home' | 'create-issue';
 type RecordingData = RecordingCompleteMessage['payload'] & { videoDataUrl?: string };
 
 const Gate = ({ children }: { children: ReactNode }) => {
-  const { state: auth, signIn, signOut } = useGoogleSignIn();
-  const accessToken = auth.status === 'signed-in' ? auth.accessToken : null;
-  const { state: ent, refresh } = useEntitlement(accessToken);
-  const [redeeming, setRedeeming] = useState(false);
-  const postSubTransitionRef = useRef(false);
+  const { state } = useEntitlement();
 
-  // When the user's plan first unlocks (pay → webhook → entitlement refetch),
-  // swap the pricing tab for the onboarding tour. Fires at most once per load
-  // of the side panel and is gated on the persistent `onboardingCompleted`
-  // flag so returning users don't get the tour shoved in their face.
-  useEffect(() => {
-    if (ent.status !== 'loaded') return;
-    const status = ent.claims.status;
-    if (status !== 'trialing' && status !== 'active') return;
-    if (postSubTransitionRef.current) return;
-    postSubTransitionRef.current = true;
-
-    void (async () => {
-      const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
-      if (onboardingCompleted) return;
-
-      const onboardingUrl = chrome.runtime.getURL('onboarding/index.html');
-      const pricingUrl = 'https://glitches.studionope.nl/pricing';
-      const tabs = await chrome.tabs.query({});
-      const onboardingOpen = tabs.some(t => t.url === onboardingUrl);
-
-      if (!onboardingOpen) void chrome.tabs.create({ url: onboardingUrl });
-
-      // Pricing tab is now dead weight — close whichever instances are open.
-      for (const tab of tabs) {
-        if (tab.id && tab.url?.startsWith(pricingUrl)) void chrome.tabs.remove(tab.id);
-      }
-    })();
-  }, [ent]);
-
-  // Escape hatch shown on every state that happens AFTER sign-in but before
-  // the user is entitled — without it, anyone who signed in with the wrong
-  // Google account or hit the device cap had to uninstall to recover.
-  const switchAccount = (
-    <button
-      onClick={() => void signOut()}
-      style={{
-        marginTop: 16,
-        background: 'transparent',
-        border: 'none',
-        color: 'var(--nope-text-tertiary)',
-        fontSize: 12,
-        cursor: 'pointer',
-        textDecoration: 'underline',
-      }}>
-      Use a different account
-    </button>
-  );
-
-  if (auth.status === 'idle' || auth.status === 'signing-in' || auth.status === 'error') {
+  if (state.status === 'loading') {
     return (
-      <SignInView
-        onSignIn={() => signIn(true)}
-        signingIn={auth.status === 'signing-in'}
-        error={auth.status === 'error' ? auth.message : undefined}
-      />
-    );
-  }
-  if (ent.status === 'loading')
-    return (
-      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+      <div style={{ padding: 24 }}>
         <span>Loading…</span>
-        {switchAccount}
-      </div>
-    );
-  if (ent.status === 'error' && ent.code === 'device_limit_exceeded') {
-    return (
-      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-        <span>Device limit reached. Open Settings to manage devices.</span>
-        {switchAccount}
       </div>
     );
   }
-  if (ent.status === 'error')
+
+  if (state.status === 'error' || state.claims.status === 'none') {
+    void chrome.tabs.create({ url: chrome.runtime.getURL('welcome/index.html') });
     return (
-      <div style={{ padding: 24, display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
-        <span>Error: {ent.message}</span>
-        {switchAccount}
+      <div style={{ padding: 24 }}>
+        <span>Redirecting…</span>
       </div>
     );
-  if (ent.claims.status === 'active' || ent.claims.status === 'trialing') return <>{children}</>;
-  if (redeeming && accessToken) {
-    return (
-      <RedeemKeyView
-        accessToken={accessToken}
-        onSuccess={async () => {
-          setRedeeming(false);
-          // Invalidate cached JWT — it was minted before the redeem and still says status:'none'.
-          await chrome.storage.local.remove('auth.entitlementCache');
-          await refresh();
-        }}
-        onCancel={() => setRedeeming(false)}
-      />
-    );
   }
-  return (
-    <PaywallView
-      email={ent.claims.email}
-      onRedeemKey={() => setRedeeming(true)}
-      onSignOut={() => void signOut()}
-      onRefresh={async () => {
-        await chrome.storage.local.remove('auth.entitlementCache');
-        await refresh();
-      }}
-    />
-  );
+
+  return <>{children}</>;
 };
 
 export default function SidePanel() {

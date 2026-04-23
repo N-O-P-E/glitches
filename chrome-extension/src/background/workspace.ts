@@ -8,15 +8,19 @@
 //     externally_connectable.
 //   - Fetch the admin's visible Jira project list for the invite form.
 
-import { getStoredGoogleAccessToken } from './google-oauth.js';
 import type { WorkspaceApiMethod } from '@extension/shared';
 
 const SUPABASE_BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 
-// Reads the Google access token that background/google-oauth.ts persisted after
-// a successful launchWebAuthFlow. The UI is responsible for triggering sign-in
-// (GOOGLE_SIGN_IN message); this helper never prompts interactively.
-const getGoogleAccessToken = (): Promise<string | undefined> => getStoredGoogleAccessToken();
+// Reads the entitlement JWT minted by the `activate` edge function. Under the
+// email+key auth model this replaces the Google access token that was previously
+// sent as `googleAccessToken` on workspace API calls. Edge functions verify the
+// caller via the JWT; the `googleAccessToken` field name is kept for now to
+// avoid a synchronized backend rename.
+const getGoogleAccessToken = async (): Promise<string | undefined> => {
+  const { 'auth.jwt': jwt } = await chrome.storage.local.get('auth.jwt');
+  return typeof jwt === 'string' && jwt.length > 0 ? jwt : undefined;
+};
 
 export interface WorkspaceApiRelayResult {
   ok: boolean;

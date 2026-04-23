@@ -27,10 +27,6 @@ const manifest = {
   externally_connectable: {
     matches: ['https://glitches.studionope.nl/*'],
   },
-  // No `oauth2` block — we use chrome.identity.launchWebAuthFlow against a
-  // Web-application OAuth client (see packages/shared/lib/google-oauth-constants.ts).
-  // Google rejects the legacy chrome.identity.getAuthToken flow with
-  // "Custom URI scheme is not supported on Chrome apps".
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",
   },
