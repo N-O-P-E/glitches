@@ -1,14 +1,18 @@
 // create-checkout/index.ts
-// Starts a Stripe Checkout session. Requires caller auth so `customer_email`
-// is always the verified signed-in identity — an attacker cannot force a
-// subscription under someone else's email.
+// Starts a Stripe Checkout session from the public marketing pricing page.
+//
+// This endpoint is intentionally unauthenticated: pre-purchase users don't
+// have an entitlement JWT yet. Stripe Checkout collects the buyer's email
+// itself and creates the customer record; the webhook then provisions the
+// account from that Stripe-verified email. A stray POST here at worst
+// produces an abandoned Stripe Checkout session — no account changes
+// until Stripe confirms payment.
 //
 // Accepts six plan codes — three tiers (solo / team / enterprise) × two
 // cadences (monthly / annual). Each maps to a Stripe price id via a
 // Supabase secret; absence of the secret makes that plan unreachable.
 
 import { preflight, corsHeaders } from '../_shared/cors.ts';
-import { requireJwtCaller } from '../_shared/auth.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 
 type Plan =
@@ -33,13 +37,6 @@ Deno.serve(async req => {
   if (pre) return pre;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  let caller;
-  try {
-    caller = await requireJwtCaller(req);
-  } catch (e) {
-    return json({ error: 'unauthorized', detail: String(e) }, 401);
-  }
-
   const body = (await req.json().catch(() => null)) as { plan?: Plan } | null;
   if (!body?.plan) return json({ error: 'missing_fields' }, 400);
 
@@ -51,15 +48,17 @@ Deno.serve(async req => {
 
   const siteUrl = Deno.env.get('MARKETING_SITE_URL') ?? 'https://glitches.studionope.nl';
 
+  // No `customer_email` — Stripe Checkout prompts the buyer and creates the
+  // customer record itself. The stripe-webhook reads `customer_details.email`
+  // from the completed session to provision the account.
   const session = await stripeClient().checkout.sessions.create({
     mode: 'subscription',
-    customer_email: caller.email,
     line_items: [{ price: priceId, quantity: 1 }],
     subscription_data: { trial_period_days: 7 },
     success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl}/cancelled`,
     allow_promotion_codes: true,
-    metadata: { app: 'glitches', plan: body.plan, account_email: caller.email },
+    metadata: { app: 'glitches', plan: body.plan },
   });
 
   return json({ url: session.url });
