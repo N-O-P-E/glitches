@@ -412,6 +412,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.workspace-config]
 verify_jwt = false
+[functions.workspace-add-members]
+verify_jwt = false
 [functions.workspace-invite]
 verify_jwt = false
 
