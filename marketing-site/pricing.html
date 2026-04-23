@@ -5,21 +5,82 @@
   <title>Pricing — Glitches</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0a0a0a; color: #f5f5f5; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
-    .card { max-width: 480px; text-align: center; }
-    h1 { font-size: 28px; margin: 0 0 12px; font-weight: 600; }
-    p { color: #a3a3a3; line-height: 1.5; margin: 0 0 20px; }
-    a.btn { display: inline-block; padding: 12px 24px; border-radius: 10px; background: #f5f5f5; color: #0a0a0a; text-decoration: none; font-weight: 500; font-size: 14px; }
-    a.btn:hover { opacity: 0.9; }
-    .muted { color: #737373; font-size: 13px; margin-top: 24px; }
+    body { margin: 0; font-family: -apple-system, system-ui, sans-serif; background: #0a0a0a; color: #fafafa; padding: 48px 24px; }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    h1 { font-size: 40px; margin: 0 0 16px; }
+    .sub { color: #a3a3a3; font-size: 16px; margin: 0 0 48px; max-width: 640px; }
+    .plans { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .plan { background: #141414; border: 1px solid #262626; border-radius: 16px; padding: 32px; }
+    .plan.highlight { border-color: #fafafa; position: relative; }
+    .badge { position: absolute; top: -12px; left: 24px; background: #fafafa; color: #0a0a0a; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .plan h2 { margin: 0 0 8px; font-size: 22px; }
+    .price { font-size: 40px; font-weight: 700; margin: 16px 0 4px; }
+    .price span { font-size: 16px; color: #a3a3a3; font-weight: 400; }
+    .billing { color: #a3a3a3; margin: 0 0 24px; font-size: 14px; }
+    ul { list-style: none; padding: 0; margin: 0 0 24px; }
+    li { padding: 6px 0; color: #d4d4d4; font-size: 14px; }
+    li::before { content: '✓ '; color: #22c55e; }
+    button { width: 100%; background: #fafafa; color: #0a0a0a; border: none; padding: 14px; font-size: 15px; font-weight: 600; border-radius: 10px; cursor: pointer; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .desktop-note { color: #a3a3a3; font-size: 13px; margin-top: 24px; text-align: center; }
+    @media (max-width: 720px) { .plans { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h1>Glitches pricing</h1>
-    <p>Plan selection and checkout now happen inside the extension. Install Glitches from the Chrome Web Store, sign in with Google, and choose your plan from the side panel.</p>
-    <a class="btn" href="https://chromewebstore.google.com/detail/elmkfbjmlbphimnmggmlmbggpjfajnha" target="_blank" rel="noopener noreferrer">Install Glitches →</a>
-    <p class="muted">Once installed, open the extension's side panel and click <strong>Continue with Google</strong> to see plans.</p>
+  <div class="wrap">
+    <h1>Glitches</h1>
+    <p class="sub">Ship better bug reports. Capture annotated screenshots, record screen videos, and open GitHub issues without leaving the tab. Both plans start with a <strong>7-day free trial</strong>.</p>
+
+    <div class="plans">
+      <div class="plan">
+        <h2>Monthly</h2>
+        <div class="price">$12.99<span>/mo</span></div>
+        <p class="billing">Billed monthly. Cancel any time.</p>
+        <ul>
+          <li>Unlimited issue reports to GitHub</li>
+          <li>Annotated screenshots + recordings with mic narration</li>
+          <li>Use on up to 3 devices per account</li>
+        </ul>
+        <button data-plan="solo-monthly">Start 7-day free trial</button>
+      </div>
+
+      <div class="plan highlight">
+        <div class="badge">Save 23%</div>
+        <h2>Annual</h2>
+        <div class="price">$9.99<span>/mo</span></div>
+        <p class="billing">$119.88 billed annually.</p>
+        <ul>
+          <li>Everything in Monthly</li>
+          <li>2 months free</li>
+        </ul>
+        <button data-plan="solo-annual">Start 7-day free trial</button>
+      </div>
+    </div>
+
+    <p class="desktop-note">Glitches requires desktop Chrome (or Edge/Brave/Arc). Mobile browsers aren't supported.</p>
   </div>
+
+  <script>
+    const BACKEND = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
+    document.querySelectorAll('button[data-plan]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        btn.textContent = 'Opening Stripe…';
+        try {
+          const res = await fetch(`${BACKEND}/create-checkout`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ plan: btn.dataset.plan }),
+          });
+          const { url, error } = await res.json();
+          if (error) { alert(error); return; }
+          location.href = url;
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Start 7-day free trial';
+        }
+      });
+    });
+  </script>
 </body>
 </html>
