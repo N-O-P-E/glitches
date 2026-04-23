@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Activate Glitches</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { margin: 0; font-family: -apple-system, system-ui, sans-serif; background: #0a0a0a; color: #fafafa; min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .card { max-width: 480px; text-align: center; }
+    h1 { margin: 0 0 16px; font-size: 28px; }
+    p { color: #a3a3a3; line-height: 1.55; margin: 0 0 24px; }
+    a.btn { display: inline-block; padding: 14px 28px; border-radius: 12px; background: #fafafa; color: #0a0a0a; text-decoration: none; font-weight: 600; font-size: 15px; }
+    a.btn.secondary { background: transparent; color: #fafafa; border: 1px solid #404040; margin-top: 12px; }
+    pre { user-select: all; font-family: ui-monospace, monospace; font-size: 13px; background: #141414; padding: 12px; border-radius: 8px; text-align: left; color: #fafafa; margin-top: 32px; }
+    .muted { color: #737373; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Activate Glitches</h1>
+    <p>Click below to open the Glitches extension and activate your account.</p>
+    <a id="open-ext" class="btn" href="#">Open Glitches</a><br>
+    <a class="btn secondary" href="https://chromewebstore.google.com/detail/elmkfbjmlbphimnmggmlmbggpjfajnha" target="_blank" rel="noopener noreferrer">Install from the Chrome Web Store →</a>
+    <p class="muted" style="margin-top: 32px;">If the button above doesn't work, open the Glitches extension, click <strong>I have a license key</strong>, and paste:</p>
+    <pre id="creds">loading…</pre>
+  </div>
+  <script>
+    const EXT_ID = 'elmkfbjmlbphimnmggmlmbggpjfajnha';
+    const params = new URLSearchParams(location.search);
+    const email = params.get('email') || '';
+    const key = params.get('key') || '';
+    document.getElementById('creds').textContent = `Email: ${email}\nKey:   ${key}`;
+    document.getElementById('open-ext').href =
+      `chrome-extension://${EXT_ID}/activate/index.html?email=${encodeURIComponent(email)}&key=${encodeURIComponent(key)}`;
+  </script>
+</body>
+</html>
