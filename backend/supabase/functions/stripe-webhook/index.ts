@@ -204,6 +204,34 @@ Deno.serve(async req => {
         }
       }
     }
+
+    // Revoke keys on subscription.deleted. Workspace plans revoke the
+    // workspace-scoped key (matched via stripe_customer_id); solo plans
+    // revoke the owner_email-scoped key.
+    if (event.type === 'customer.subscription.deleted') {
+      if (changedIsWorkspacePlan) {
+        const { data: ownedWs } = await supa
+          .from('workspaces')
+          .select('id')
+          .eq('stripe_customer_id', sub.customer as string)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (ownedWs) {
+          await supa
+            .from('license_keys')
+            .update({ revoked_at: new Date().toISOString() })
+            .eq('workspace_id', ownedWs.id)
+            .is('revoked_at', null);
+        }
+      } else {
+        await supa
+          .from('license_keys')
+          .update({ revoked_at: new Date().toISOString() })
+          .eq('owner_email', ownerEmail)
+          .eq('type', 'solo')
+          .is('revoked_at', null);
+      }
+    }
   }
 
   return new Response('ok', { status: 200 });
