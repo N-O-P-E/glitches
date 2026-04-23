@@ -8,7 +8,7 @@
 // Supabase secret; absence of the secret makes that plan unreachable.
 
 import { preflight, corsHeaders } from '../_shared/cors.ts';
-import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { requireJwtCaller } from '../_shared/auth.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 
 type Plan =
@@ -33,15 +33,15 @@ Deno.serve(async req => {
   if (pre) return pre;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const body = (await req.json().catch(() => null)) as { googleAccessToken?: string; plan?: Plan } | null;
-  if (!body?.googleAccessToken || !body.plan) return json({ error: 'missing_fields' }, 400);
-
-  let identity;
+  let caller;
   try {
-    identity = await verifyGoogleAccessToken(body.googleAccessToken);
+    caller = await requireJwtCaller(req);
   } catch (e) {
-    return json({ error: 'google_auth_failed', message: String(e) }, 401);
+    return json({ error: 'unauthorized', detail: String(e) }, 401);
   }
+
+  const body = (await req.json().catch(() => null)) as { plan?: Plan } | null;
+  if (!body?.plan) return json({ error: 'missing_fields' }, 400);
 
   const envKey = PRICE_ENV[body.plan];
   if (!envKey) return json({ error: 'invalid_plan' }, 400);
@@ -53,13 +53,13 @@ Deno.serve(async req => {
 
   const session = await stripeClient().checkout.sessions.create({
     mode: 'subscription',
-    customer_email: identity.email,
+    customer_email: caller.email,
     line_items: [{ price: priceId, quantity: 1 }],
     subscription_data: { trial_period_days: 7 },
     success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${siteUrl}/cancelled`,
     allow_promotion_codes: true,
-    metadata: { app: 'glitches', plan: body.plan, account_email: identity.email },
+    metadata: { app: 'glitches', plan: body.plan, account_email: caller.email },
   });
 
   return json({ url: session.url });
