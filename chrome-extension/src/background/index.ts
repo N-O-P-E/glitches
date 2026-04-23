@@ -1,5 +1,4 @@
 import 'webextension-polyfill';
-import { handleGoogleSignIn, handleGoogleSignOut } from './google-oauth.js';
 import {
   handleStartJiraOauth,
   handleSelectJiraSite,
@@ -291,7 +290,54 @@ const resolveOverlayTheme = (themeIdOrFamily?: string, baseTheme?: string): Over
   return baseTheme === 'light' ? DEFAULT_OVERLAY_THEME_LIGHT : DEFAULT_OVERLAY_THEME_DARK;
 };
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(console.error);
+
+const openOrFocusTab = async (relPath: string) => {
+  const url = chrome.runtime.getURL(relPath);
+  const existing = await chrome.tabs.query({ url: `${url}*` });
+  if (existing.length > 0 && existing[0].id !== undefined) {
+    await chrome.tabs.update(existing[0].id, { active: true });
+    if (existing[0].windowId !== undefined) {
+      await chrome.windows.update(existing[0].windowId, { focused: true });
+    }
+    return;
+  }
+  await chrome.tabs.create({ url });
+};
+
+chrome.action.onClicked.addListener(async tab => {
+  const {
+    'auth.email': email,
+    'auth.key': key,
+    onboardingCompleted,
+  } = await chrome.storage.local.get(['auth.email', 'auth.key', 'onboardingCompleted']);
+
+  if (!email || !key) {
+    await openOrFocusTab('welcome/index.html');
+    return;
+  }
+
+  const entitled = await isEntitled();
+  if (!entitled) {
+    await openOrFocusTab('welcome/index.html');
+    return;
+  }
+
+  const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
+  const claims = cache?.claims;
+  const needsWorkspaceSetup = claims?.is_workspace_owner && !claims?.workspace_site_url;
+  if (needsWorkspaceSetup) {
+    await openOrFocusTab('workspace-setup/index.html');
+    return;
+  }
+
+  if (!onboardingCompleted) {
+    await openOrFocusTab('onboarding/index.html');
+    return;
+  }
+
+  if (tab.id !== undefined) await chrome.sidePanel.open({ tabId: tab.id });
+});
 
 const isEntitled = async (): Promise<boolean> => {
   const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
@@ -302,7 +348,19 @@ const isEntitled = async (): Promise<boolean> => {
 };
 
 const OPTIONS_PAGE_URL = chrome.runtime.getURL('options/index.html');
-const isOptionsPageUrl = (url?: string) => Boolean(url && url.startsWith(OPTIONS_PAGE_URL));
+
+const NON_PANEL_PAGES = [
+  OPTIONS_PAGE_URL,
+  chrome.runtime.getURL('welcome/index.html'),
+  chrome.runtime.getURL('onboarding/index.html'),
+  chrome.runtime.getURL('activate/index.html'),
+  chrome.runtime.getURL('workspace-setup/index.html'),
+];
+
+const isNonPanelPage = (url?: string): boolean => {
+  if (!url) return false;
+  return NON_PANEL_PAGES.some(u => url.startsWith(u));
+};
 
 const buildOptionsUrl = (section?: string, repo?: string) => {
   const url = new URL(OPTIONS_PAGE_URL);
@@ -317,9 +375,10 @@ const buildOptionsUrl = (section?: string, repo?: string) => {
 
 const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
   try {
+    const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
     await chrome.sidePanel.setOptions({
       tabId,
-      enabled: !isOptionsPageUrl(url),
+      enabled: onboardingCompleted === true && !isNonPanelPage(url),
       path: 'side-panel/index.html',
     });
   } catch {
@@ -391,13 +450,9 @@ chrome.runtime.onSuspend.addListener(async () => {
   }
 });
 
-// Onboarding is deferred until after Google sign-in — see handleGoogleSignIn
-// in google-oauth.ts. Opening it on install means the user has to sign into
-// Google in the side panel afterwards, which is the opposite of what we want:
-// the paywall/entitlement gate is the first thing that matters.
 chrome.runtime.onInstalled.addListener(details => {
   if (details.reason === 'install') {
-    // No auto-tab; the extension icon flag in the toolbar signals installation.
+    void chrome.tabs.create({ url: chrome.runtime.getURL('welcome/index.html') });
   }
 });
 
@@ -639,16 +694,6 @@ chrome.runtime.onMessage.addListener(
     if (message.type === 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       void handleAttachScreenshotToProductiveTask(message as any, sendResponse);
-      return true;
-    }
-    // --- Google OAuth (replaces the deprecated chrome.identity.getAuthToken flow) ---
-    if (message.type === 'GOOGLE_SIGN_IN') {
-      const m = message as { type: 'GOOGLE_SIGN_IN'; interactive?: boolean };
-      void handleGoogleSignIn(m.interactive ?? true, sendResponse);
-      return true;
-    }
-    if (message.type === 'GOOGLE_SIGN_OUT') {
-      void handleGoogleSignOut(sendResponse);
       return true;
     }
     // --- B2B workspace ---
