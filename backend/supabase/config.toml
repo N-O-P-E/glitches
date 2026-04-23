@@ -374,6 +374,8 @@ deno_version = 2
 verify_jwt = false
 [functions.activate]
 verify_jwt = false
+[functions.admin-grant-lifetime]
+verify_jwt = false
 [functions.connect-workspace-jira]
 verify_jwt = false
 [functions.create-checkout]
