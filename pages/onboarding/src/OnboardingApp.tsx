@@ -89,16 +89,55 @@ export default function OnboardingApp() {
     });
   }, []);
 
-  // Terminal action: mark onboarding done, tell the background to open the
-  // side panel on the user's previous tab, and close the onboarding tab.
+  // Terminal action: mark onboarding done, open the side panel on the user's
+  // previous tab, and close the onboarding tab.
+  //
+  // `onboardingCompleted` is the "currently-active" flag used by the
+  // background to enable the side panel on the active tab. It gets cleared
+  // on sign-out. `onboardingCompletedEmails` is a persistent per-device
+  // history of which accounts have finished onboarding — it survives
+  // sign-out so the same user signing back in doesn't replay the tour.
+  //
+  // `chrome.sidePanel.open()` requires a valid user gesture. When we route
+  // through the background worker via sendMessage, the gesture context is
+  // lost by the time the handler actually runs — the call silently no-ops
+  // and the user sees the onboarding tab close with no panel. Running the
+  // entire sequence inline from the Finish/Continue click keeps the
+  // transient-activation token alive through every await.
   const finish = useCallback(async () => {
-    await chrome.storage.local.set({ onboardingCompleted: true });
+    const { 'auth.email': email, onboardingCompletedEmails } = (await chrome.storage.local.get([
+      'auth.email',
+      'onboardingCompletedEmails',
+    ])) as { 'auth.email'?: string; onboardingCompletedEmails?: string[] };
+    const history = Array.isArray(onboardingCompletedEmails) ? onboardingCompletedEmails : [];
+    const normalized = email?.trim().toLowerCase();
+    const nextHistory = normalized && !history.includes(normalized) ? [...history, normalized] : history;
+    await chrome.storage.local.set({ onboardingCompleted: true, onboardingCompletedEmails: nextHistory });
+
+    // Pick the tab the side panel should attach to: prefer a real http(s)
+    // page in this window, fall back to any other tab. The onboarding tab
+    // itself is about to close so we never want it as the target.
     try {
-      await chrome.runtime.sendMessage({ type: 'COMPLETE_ONBOARDING' });
+      const [currentTab, tabs] = await Promise.all([
+        chrome.tabs.getCurrent(),
+        chrome.tabs.query({ currentWindow: true }),
+      ]);
+      const onboardingTabId = currentTab?.id;
+      const candidate =
+        tabs.find(t => t.id !== onboardingTabId && t.url && /^https?:\/\//.test(t.url)) ??
+        tabs.find(t => t.id !== onboardingTabId);
+      if (candidate?.id !== undefined) {
+        await chrome.sidePanel.setOptions({
+          tabId: candidate.id,
+          enabled: true,
+          path: 'side-panel/index.html',
+        });
+        await chrome.tabs.update(candidate.id, { active: true });
+        await chrome.sidePanel.open({ tabId: candidate.id });
+      }
     } catch {
-      // Worker might be asleep — the message wakes it; even if it fails,
-      // the tab-close below will still run and the user can click the
-      // toolbar icon to open the panel.
+      // Best-effort — if any of this fails the user can still click the
+      // toolbar icon to open the panel manually.
     }
     window.close();
   }, []);

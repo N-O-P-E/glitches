@@ -21,6 +21,13 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
 
   const boxShadow = selected ? 'var(--nope-card-active-glow)' : 'none';
 
+  // Mutual-exclusion fade: when the user picks Annotation-only the trackers
+  // get `disabled` (and vice versa). Dropping opacity + saturation makes the
+  // disabled set visually recede so the active choice stands out. `selected`
+  // stays fully opaque even if `disabled` sneaks through — we never want a
+  // live selection to look inert.
+  const mutedByExclusion = disabled && !selected && !comingSoon;
+
   return (
     <button
       onClick={disabled ? undefined : onToggle}
@@ -34,8 +41,10 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
         boxShadow,
         padding: 'var(--nope-space-2xl) var(--nope-space-lg)',
         cursor: disabled ? 'default' : 'pointer',
+        opacity: mutedByExclusion ? 0.4 : 1,
+        filter: mutedByExclusion ? 'saturate(0.6)' : 'none',
         transition:
-          'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic)',
+          'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic), opacity var(--nope-duration-normal) var(--nope-ease-out-cubic), filter var(--nope-duration-normal) var(--nope-ease-out-cubic)',
       }}>
       {/* Glow effect — visible on selected and hover */}
       {(selected || (hovered && !disabled)) && (

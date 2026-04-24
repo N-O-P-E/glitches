@@ -1,9 +1,15 @@
+import { snapshotConnectorsForAccount, clearWorkingConnectors } from '@extension/shared';
 import { SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useEffect, useState, useCallback } from 'react';
 
 const BASE = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1';
 const DEVICE_ID_KEY = 'auth.deviceId';
-const EMAIL_KEY = 'auth.cachedEmail';
+// The auth-switch migration consolidated the stored email under `auth.email`.
+// This card originally read a legacy `auth.cachedEmail` key that nothing
+// writes anymore, so it rendered blank (hiding the sign-out button) for
+// every post-switch user.
+const EMAIL_KEY = 'auth.email';
+const KEY_KEY = 'auth.key';
 const JWT_KEY = 'auth.jwt';
 
 type Device = { id: string; label: string | null; last_seen_at: string };
@@ -93,13 +99,30 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
   };
 
   const handleSignOut = async () => {
-    await new Promise<void>(resolve => {
-      chrome.runtime.sendMessage({ type: 'GOOGLE_SIGN_OUT' }, () => resolve());
-    });
-    await chrome.storage.local.remove([EMAIL_KEY, 'auth.entitlementCache', JWT_KEY]);
+    // Snapshot the currently-connected trackers under this account's slot
+    // BEFORE we wipe the working keys. On next sign-in with the same email
+    // `restoreConnectorsForAccount` replays the blob back into the working
+    // keys, so GitHub / Jira / Productive / Auto-fix reconnect without the
+    // user re-entering tokens. A different email signing in gets their
+    // own slot (or a clean slate), so connector credentials never leak
+    // across accounts.
+    await snapshotConnectorsForAccount(email ?? undefined);
+    await clearWorkingConnectors();
+    // Clear the full auth set — email, licence key, JWT, cached entitlement,
+    // and onboarding flag. Leaving any of these behind causes the welcome
+    // page to skip straight back into the signed-in flow or breaks the
+    // onboarding tour on next sign-in.
+    await chrome.storage.local.remove([EMAIL_KEY, KEY_KEY, JWT_KEY, 'auth.entitlementCache', 'onboardingCompleted']);
     setEmail(null);
     setJwt(null);
     setDevices([]);
+    // Tell the background to disable the side panel on every tab so any open
+    // side-panel window closes instead of sitting there with a stale signed-in
+    // UI. The Gate in SidePanel.tsx only re-checks entitlement on mount, so
+    // we can't rely on it to notice the sign-out on its own.
+    await new Promise<void>(resolve => {
+      chrome.runtime.sendMessage({ type: 'SIGN_OUT' }, () => resolve());
+    });
     // Match operations: once signed out, the options page has nothing to show —
     // redirect to the welcome page so the user can sign back in / resubscribe.
     window.location.replace(chrome.runtime.getURL('welcome/index.html'));
@@ -113,7 +136,6 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
       <SettingsCard
         title="Account"
         status="green"
-        statusLabel="Signed in"
         headerRight={
           <button
             onClick={() => void handleSignOut()}

@@ -74,25 +74,22 @@ const uploadViaUserAttachments = async (
   const repoData = await repoRes.json();
   const repositoryId = repoData.id;
 
-  // Check we have the optional cookies permission before accessing cookies API
+  // Pre-flight check so we can surface the permission error fast. The background worker
+  // re-checks before reading cookies and is the authoritative gate.
   const hasPerms = await chrome.permissions.contains({
     permissions: ['cookies'],
   });
   if (!hasPerms) throw new Error('MISSING_PERMISSIONS');
 
-  // Get GitHub session cookies — use url for reliable matching across .github.com subdomains
-  const cookies = await chrome.cookies.getAll({ url: 'https://github.com' });
-  const cookieStr = cookies.map((c: chrome.cookies.Cookie) => `${c.name}=${c.value}`).join('; ');
-  if (!cookieStr.includes('user_session'))
-    throw new Error('No GitHub session — make sure you are logged into github.com');
-
   // Convert blob to ArrayBuffer for message transfer
   const videoArrayBuffer = await blob.arrayBuffer();
 
-  // Send to background service worker which can set Cookie headers
+  // Send to background service worker which reads GitHub session cookies itself and injects
+  // them at the network layer via declarativeNetRequest. Cookies must not flow through
+  // message-passing — a caller could otherwise dictate which session authenticates the upload.
   const response = (await chrome.runtime.sendMessage({
     type: 'UPLOAD_VIDEO_ATTACHMENT',
-    payload: { repositoryId, fileName: filename, contentType, videoArrayBuffer, cookieStr },
+    payload: { repositoryId, fileName: filename, contentType, videoArrayBuffer },
   })) as { success: boolean; videoUrl?: string; error?: string };
 
   if (!response?.success || !response.videoUrl) {

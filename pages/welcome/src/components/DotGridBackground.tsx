@@ -1,15 +1,28 @@
 import { useCallback, useEffect, useRef } from 'react';
 
+// Ported directly from glitches-website/src/components/DotGridBackground.tsx
+// so the welcome surface matches the marketing site exactly. Two fixed layers
+// behind the content: a base dot grid at low opacity, and a brighter layer
+// revealed through a radial mask that tracks the cursor.
+const DOT_COLOR = 'rgba(255, 255, 255, 0.18)';
+// Hover highlight is intentionally muted — half the brightness of the
+// marketing-site dot so the cursor trail is a subtle tell rather than a
+// glare against the navy background.
+const DOT_HIGHLIGHT = 'rgba(255, 255, 255, 0.225)';
+const DOT_SIZE = '1px';
+const GAP = '20px';
+const HIGHLIGHT_RADIUS = 360;
+
 export default function DotGridBackground() {
   const highlightRef = useRef<HTMLDivElement>(null);
 
   const handleMouseMove = useCallback((e: MouseEvent) => {
     const el = highlightRef.current;
     if (!el) return;
-    const mask = `radial-gradient(300px circle at ${e.clientX}px ${e.clientY}px, black 0%, transparent 100%)`;
+    const mask = `radial-gradient(${HIGHLIGHT_RADIUS}px circle at ${e.clientX}px ${e.clientY}px, black 0%, transparent 100%)`;
     el.style.maskImage = mask;
     (el.style as unknown as Record<string, string>).WebkitMaskImage = mask;
-    el.style.opacity = '0.6';
+    el.style.opacity = '1';
   }, []);
 
   const handleMouseLeave = useCallback(() => {
@@ -28,20 +41,20 @@ export default function DotGridBackground() {
   return (
     <>
       <div
-        className="pointer-events-none fixed inset-0 z-0"
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 opacity-60"
         style={{
-          opacity: 'var(--nope-grid-opacity)',
-          backgroundImage: `radial-gradient(circle, var(--nope-grid-dot-color) var(--nope-grid-dot-size), transparent var(--nope-grid-dot-size))`,
-          backgroundSize: 'var(--nope-grid-gap) var(--nope-grid-gap)',
+          backgroundImage: `radial-gradient(circle, ${DOT_COLOR} ${DOT_SIZE}, transparent ${DOT_SIZE})`,
+          backgroundSize: `${GAP} ${GAP}`,
         }}
       />
       <div
         ref={highlightRef}
-        className="pointer-events-none fixed inset-0 z-0 opacity-0"
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-0 opacity-0 transition-opacity duration-300 ease-out"
         style={{
-          transition: `opacity var(--nope-duration-slow) var(--nope-ease-out-cubic)`,
-          backgroundImage: `radial-gradient(circle, var(--nope-grid-dot-highlight) var(--nope-grid-dot-size), transparent var(--nope-grid-dot-size))`,
-          backgroundSize: 'var(--nope-grid-gap) var(--nope-grid-gap)',
+          backgroundImage: `radial-gradient(circle, ${DOT_HIGHLIGHT} ${DOT_SIZE}, transparent ${DOT_SIZE})`,
+          backgroundSize: `${GAP} ${GAP}`,
         }}
       />
     </>

@@ -24,10 +24,36 @@ const Gate = ({ children }: { children: ReactNode }) => {
   }
 
   if (state.status === 'error' || state.claims.status === 'none') {
-    void chrome.tabs.create({ url: chrome.runtime.getURL('welcome/index.html') });
+    // Intentionally does NOT auto-create a welcome tab. `AccountCard`
+    // already redirects the options tab on sign-out; spawning a
+    // duplicate welcome tab from here caused a false "Finish opens
+    // new tab" report during onboarding completion (onboarding
+    // closes its own tab, side panel mounts on the candidate tab,
+    // Gate momentarily reads stale/missing claims and used to auto-
+    // open welcome on top). The user can click the button below
+    // explicitly if they ever need the welcome page.
+    const welcomeUrl = chrome.runtime.getURL('welcome/index.html');
     return (
       <div style={{ padding: 24 }}>
-        <span>Redirecting…</span>
+        <span style={{ display: 'block', marginBottom: 12 }}>
+          You&apos;re signed out. Open the welcome tab to sign back in.
+        </span>
+        <a
+          href={welcomeUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            display: 'inline-block',
+            padding: '8px 14px',
+            borderRadius: 8,
+            background: 'var(--nope-accent)',
+            color: '#fff',
+            fontSize: 13,
+            fontWeight: 500,
+            textDecoration: 'none',
+          }}>
+          Open welcome
+        </a>
       </div>
     );
   }

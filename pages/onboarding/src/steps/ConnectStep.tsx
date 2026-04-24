@@ -10,6 +10,15 @@ interface ConnectStepProps {
 
 const inlineCode = 'code-inline';
 
+// Shared className for every "Connect" action button on this step.
+// Kept in sync with TokenInput's button so GitHub, Auto-fix, Jira, and
+// Productive all render identical affordances (height, radius, padding,
+// weight). Previously Auto-fix and Productive used `.btn.btn-primary`
+// from global.css — that class ships a different height and a pill
+// radius, which produced the inconsistency visible in the screenshot.
+const CONNECT_BUTTON_CLASS =
+  'bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50';
+
 // Shared status-pill used in every connector section header.
 const StatusPill = ({ connected }: { connected: boolean }) => (
   <span
@@ -167,21 +176,15 @@ const AutoFixSection = () => {
       className="border-border bg-bg flex h-full flex-col overflow-hidden rounded-[var(--nope-card-radius)] border"
       aria-label="Auto-fix setup">
       <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" style={{ color: 'var(--nope-accent)' }}>
+        {/* Claude Code "tools" mark — orange silhouette with two inset blocks.
+            Matches the welcome-page AutoFixIcon and the marketing site. */}
+        <svg width="28" height="18.67" viewBox="0 0 60 40" fill="none" aria-hidden="true">
           <path
-            d="M3.75 20.2497L11.5 12.4998"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            d="M49.729 9.9458H59.6748V19.8916H49.729V39.7832H45.0876V29.1743H39.7832V39.7832H35.1418V29.1743H24.533V39.7832H19.8916V29.1743H14.5872L14.5872 39.7832H9.9458L9.9458 19.8916H0L0 9.9458H9.9458V0L49.729 0V9.9458Z"
+            fill="#DB7858"
           />
-          <path
-            d="M17.8386 5.50854C18.2497 5.33894 18.6611 5.75028 18.4915 6.16142L17.2278 9.22477C17.1563 9.3981 17.1878 9.59686 17.3094 9.73961L19.4578 12.2625C19.7461 12.6012 19.482 13.1195 19.0386 13.0852L15.7347 12.83C15.5478 12.8156 15.3685 12.907 15.2703 13.0667L13.5347 15.8896C13.3018 16.2685 12.7272 16.1775 12.6228 15.7452L11.8445 12.5241C11.8004 12.3419 11.6581 12.1996 11.4759 12.1555L8.25484 11.3772C7.82253 11.2728 7.73153 10.6982 8.1104 10.4653L10.9333 8.72974C11.093 8.63154 11.1844 8.45224 11.17 8.2653L10.9148 4.96139C10.8805 4.51796 11.3989 4.25386 11.7375 4.54221L14.2604 6.69064C14.4031 6.8122 14.6019 6.84368 14.7752 6.77218L17.8386 5.50854Z"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="M19.8916 9.9458H14.5872V4.64137L19.8916 4.64137V9.9458Z" fill="#0B0002" />
+          <path d="M45.0876 9.9458H39.7832V4.64137H45.0876V9.9458Z" fill="#0B0002" />
         </svg>
         <span className="text-text-primary text-sm font-semibold">Auto-fix with Claude Code</span>
         <span className="text-text-tertiary ml-auto text-sm">Optional</span>
@@ -209,8 +212,8 @@ const AutoFixSection = () => {
           <button
             onClick={() => void validateAnthropic()}
             disabled={anthropicStatus === 'validating' || !anthropicKey.trim() || anthropicStatus === 'valid'}
-            className="btn btn-primary">
-            {anthropicStatus === 'validating' ? '…' : anthropicStatus === 'valid' ? 'Saved' : 'Save'}
+            className={CONNECT_BUTTON_CLASS}>
+            {anthropicStatus === 'validating' ? '…' : anthropicStatus === 'valid' ? 'Connected' : 'Connect'}
           </button>
         </div>
         {anthropicStatus === 'invalid' && (
@@ -441,15 +444,39 @@ const ProductiveSection = () => {
       className="border-border bg-bg overflow-hidden rounded-[var(--nope-card-radius)] border"
       aria-label="Productive setup">
       <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
-        <svg width="22" height="18" viewBox="0 0 114 90" fill="none">
+        {/* Full gradient Productive mark — same SVG used in the PlatformStep
+            connectors grid so both onboarding screens read as one brand. */}
+        <svg width="22" height="18" viewBox="0 0 114 90" fill="none" aria-hidden="true">
           <path
             d="M22.2973 84.5224L0.627676 47.8974C-0.636624 45.7604 0.0689757 43.0064 2.20558 41.7424L19.3179 31.6178C21.4545 30.3535 24.2085 31.0592 25.4728 33.1958L37.6651 53.7974L50.318 32.0393C66.127 6.11602 82.504 34.7639 75.036 46.9464L53.278 84.3954C51.406 87.6104 47.9755 89.5994 44.261 89.6094L31.3631 89.6584C27.6388 89.6784 24.1889 87.7174 22.2973 84.5224Z"
-            fill="#7B3BFF"
+            fill="url(#connect-pg0)"
           />
           <path
-            d="M113.946 57.0604C113.946 66.0384 106.664 73.3204 97.686 73.3204C88.708 73.3204 81.426 66.0384 81.426 57.0604C81.426 48.0834 88.708 40.8004 97.686 40.8004C106.664 40.8004 113.946 48.0834 113.946 57.0604Z"
-            fill="#7B3BFF"
+            d="M113.946 57.0604C113.946 66.0384 106.664 73.3204 97.686 73.3204C88.708 73.3204 81.426 66.0384 81.426 57.0604C81.426 48.0834 88.708 40.8004 97.686 40.8004C106.664 40.8004 113.946 48.0834 113.946 57.0604ZM46.4962 68.7924C50.064 74.8494 58.835 74.8194 62.364 68.7434L75.026 46.9464C81.632 36.1749 89.091 30.412 98.421 29.1477C100.685 28.8439 102.9 28.3146 103.498 24.9137L106.958 5.48849C107.546 2.65599 105.389 0 102.498 0C85.494 0 65.725 6.743 50.299 32.0291L37.646 53.7874L46.4962 68.7924Z"
+            fill="url(#connect-pg1)"
           />
+          <defs>
+            <linearGradient
+              id="connect-pg0"
+              x1="-5.657"
+              y1="-1.637"
+              x2="58.962"
+              y2="80.635"
+              gradientUnits="userSpaceOnUse">
+              <stop stopColor="#AB40FF" />
+              <stop offset="1" stopColor="#5D2BFF" />
+            </linearGradient>
+            <linearGradient
+              id="connect-pg1"
+              x1="95.734"
+              y1="7.395"
+              x2="58.027"
+              y2="68.741"
+              gradientUnits="userSpaceOnUse">
+              <stop stopColor="#AB40FF" />
+              <stop offset="1" stopColor="#2D00AD" />
+            </linearGradient>
+          </defs>
         </svg>
         <span className="text-text-primary text-sm font-semibold">Productive</span>
         <span
@@ -522,7 +549,7 @@ const ProductiveSection = () => {
               <button
                 onClick={() => void handleConnect()}
                 disabled={tokenState === 'validating' || !orgId.trim() || !apiToken.trim()}
-                className="btn btn-primary">
+                className={CONNECT_BUTTON_CLASS}>
                 {tokenState === 'validating' ? '…' : tokenState === 'error' ? 'Retry' : 'Connect'}
               </button>
             </div>
