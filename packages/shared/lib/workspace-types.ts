@@ -28,6 +28,8 @@ export interface WorkspaceMemberRow {
   role: WorkspaceRole;
   assignedProject: AssignedJiraProject | null;
   joinedAt: string;
+  /** null = member was added to allowlist but hasn't redeemed their activation email yet. */
+  activatedAt: string | null;
   isOwner: boolean;
 }
 

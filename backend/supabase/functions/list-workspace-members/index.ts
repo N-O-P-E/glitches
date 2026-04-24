@@ -1,7 +1,11 @@
 // list-workspace-members/index.ts
 // Admin fetches all members for the dashboard.
 // Input:  { workspaceId }  (JWT in Authorization header)
-// Output: { members: [{ email, role, assignedProject, joinedAt, isOwner }] }
+// Output: { members: [{ email, role, assignedProject, joinedAt, activatedAt, isOwner }] }
+//
+// `activatedAt` is null for members who have been added to the allowlist but
+// haven't redeemed their activation email yet — the UI uses this to render
+// a "pending" state.
 
 import { preflight } from '../_shared/cors.ts';
 import { requireJwtCaller } from '../_shared/auth.ts';
@@ -32,7 +36,7 @@ Deno.serve(async req => {
 
     const { data, error } = await supa
       .from('workspace_members')
-      .select('email, role, assigned_jira_project_key, assigned_jira_project_name, joined_at')
+      .select('email, role, assigned_jira_project_key, assigned_jira_project_name, joined_at, activated_at')
       .eq('workspace_id', body.workspaceId)
       .order('joined_at', { ascending: true });
     if (error) throw new WorkspaceError('db_error', 500, error.message);
@@ -45,6 +49,7 @@ Deno.serve(async req => {
           ? { key: m.assigned_jira_project_key, name: m.assigned_jira_project_name }
           : null,
         joinedAt: m.joined_at,
+        activatedAt: m.activated_at,
         isOwner: m.email === ctx.workspace.owner_email,
       })),
     });
