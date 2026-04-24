@@ -176,11 +176,18 @@ export default function SidePanel() {
       if (message.type === 'BROWSER_METADATA' && message.payload) {
         setBrowserMetadata(message.payload as unknown as BrowserMetadata);
       }
-      // When overlay is closed (dismissed without submitting), go back to home
-      // But ignore if we dismissed it ourselves after a successful submit
+      // When overlay is closed (dismissed without submitting), go back to home.
+      // Two guards so the success screen survives: (a) suppressOverlayResetRef
+      // flags the single "our own" dismiss that fired from onDismissOverlay;
+      // (b) successUrlRef guards against any *later* TOOL_SWITCHED event
+      // (e.g. content-ui re-injection, double cleanup) that would otherwise
+      // unmount CreateIssueView while the success card is still showing.
       if (message.type === 'TOOL_SWITCHED' && (message as { payload?: { tool: string } }).payload?.tool === '') {
         if (suppressOverlayResetRef.current) {
           suppressOverlayResetRef.current = false;
+          return;
+        }
+        if (successUrlRef.current) {
           return;
         }
         setView('home');
