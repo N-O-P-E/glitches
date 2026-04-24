@@ -61,15 +61,13 @@ export default function OptionsApp() {
             style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
             <div className="flex flex-col gap-[var(--nope-space-xl)]">
               <SectionHeading title="Connections" subtitle="Wire up the places your issues land." />
-              {/* GitHub + Auto-fix stack with a tighter gap than the rest
-                  of the column, so proximity groups them as one logical
-                  unit (Auto-fix requires the GitHub token + borrows its
-                  repo list) while Jira / Productive remain clearly
-                  separate connectors below. */}
-              <div className="flex flex-col gap-[var(--nope-space-md)]">
-                <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
-                <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} />
-              </div>
+              {/* GitHub + Auto-fix share ONE SettingsCard — AutoFixCard
+                  renders with `embedded` so its outer border is dropped
+                  and its header sits directly on GitHub's content as a
+                  divided sub-section. One visual unit, one border. */}
+              <GitHubCard ref={githubRef} onReposChange={setSelectedRepos}>
+                <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} embedded />
+              </GitHubCard>
               <JiraCard ref={jiraRef} />
               <ProductiveCard ref={productiveRef} />
             </div>

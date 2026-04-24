@@ -1,9 +1,17 @@
 import { AccordionRow, FormField, Icon, SettingsCard, StatusDot } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
+import type { ReactNode } from 'react';
 
 const inlineCode = 'code-inline';
 
-const GitHubCard = forwardRef<HTMLElement>((_props, ref) => {
+interface GitHubCardProps {
+  /** Optional slot rendered inside the same SettingsCard after the token
+   *  section — used on the options page to nest AutoFixCard (embedded) so
+   *  GitHub + Auto-fix read as one card instead of two siblings. */
+  children?: ReactNode;
+}
+
+const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ children }, ref) => {
   const [githubConnected, setGithubConnected] = useState(false);
   const [githubUsername, setGithubUsername] = useState('');
   const [githubMaskedToken, setGithubMaskedToken] = useState('');
@@ -247,6 +255,11 @@ const GitHubCard = forwardRef<HTMLElement>((_props, ref) => {
             </ol>
           </AccordionRow>
         )}
+
+        {/* Optional nested slot — the options page passes AutoFixCard here
+            with `embedded` so it renders as a sibling section inside this
+            same SettingsCard, giving GitHub + Auto-fix a single border. */}
+        {children}
       </SettingsCard>
     </section>
   );

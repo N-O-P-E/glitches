@@ -3,7 +3,7 @@ import { StatusDot } from '../components/StatusDot';
 import { AccordionRow, Icon } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import type { AutoFixSettings } from '@extension/shared';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 
 const MODELS = [
   { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', desc: 'Latest & fast' },
@@ -203,9 +203,14 @@ jobs:
 interface AutoFixCardProps {
   className?: string;
   style?: CSSProperties;
+  /** Render without the outer bordered card so the component can live as a
+   *  sub-section inside another card (e.g. nested under GitHubCard's
+   *  SettingsCard). The header gains a top border instead, acting as the
+   *  divider between the host's content and auto-fix. */
+  embedded?: boolean;
 }
 
-const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, style }, ref) => {
+const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, style, embedded = false }, ref) => {
   const [anthropicApiKey, setAnthropicApiKey] = useState('');
   const [anthropicApiKeyMasked, setAnthropicApiKeyMasked] = useState('');
   const [anthropicKeyChanging, setAnthropicKeyChanging] = useState(false);
@@ -462,13 +467,30 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
     !!lastCopiedSnapshot &&
     (lastCopiedSnapshot.model !== selectedModel || lastCopiedSnapshot.systemPrompt !== systemPrompt);
 
+  const Wrapper = ({ children: inner }: { children: ReactNode }) =>
+    embedded ? (
+      <section ref={ref} className={className} style={style}>
+        {inner}
+      </section>
+    ) : (
+      <section ref={ref} className={className} style={style}>
+        <div
+          className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
+          style={{ background: 'var(--nope-bg-secondary)' }}>
+          {inner}
+        </div>
+      </section>
+    );
+
   return (
-    <section ref={ref} className={className} style={style}>
-      <div
-        className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
-        style={{ background: 'var(--nope-bg-secondary)' }}>
-        {/* Card header */}
-        <div className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]">
+    <Wrapper>
+      <>
+        {/* Header — when embedded, a top border stands in for the standalone
+            card's outer border so the section still reads as a divided unit
+            within its host. */}
+        <div
+          className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]"
+          style={embedded ? { borderTop: '1px solid var(--nope-border)' } : undefined}>
           <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
           <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
           {!isConnected && <span className="text-text-tertiary ml-auto text-xs">Not connected</span>}
@@ -1005,8 +1027,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
             </AccordionRow>
           </div>
         </div>
-      </div>
-    </section>
+      </>
+    </Wrapper>
   );
 });
 
