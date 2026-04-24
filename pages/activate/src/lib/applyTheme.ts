@@ -1,5 +1,3 @@
-import { isGatedFamily, isSuperAdminEmail } from '@extension/shared';
-
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
 type ThemeMode = 'auto' | 'light' | 'dark';
 
@@ -17,39 +15,16 @@ const applyToDocument = (family: ThemeFamily, mode: ThemeMode) => {
 export const initTheme = (): (() => void) => {
   let family: ThemeFamily = 'classic';
   let mode: ThemeMode = 'auto';
-  let superAdmin = false;
 
-  const normalise = (candidate: ThemeFamily): ThemeFamily =>
-    isGatedFamily(candidate) && !superAdmin ? 'classic' : candidate;
-
-  chrome.storage.local.get(['themeFamily', 'theme', 'auth.email'], result => {
-    superAdmin = isSuperAdminEmail(result['auth.email'] as string | undefined);
-    const stored = (result.themeFamily as ThemeFamily | undefined) ?? 'classic';
-    family = normalise(stored);
+  chrome.storage.local.get(['themeFamily', 'theme'], result => {
+    family = (result.themeFamily as ThemeFamily | undefined) ?? 'classic';
     mode = (result.theme as ThemeMode | undefined) ?? 'auto';
-    if (family !== stored) {
-      chrome.storage.local.set({ themeFamily: family });
-    }
     applyToDocument(family, mode);
   });
 
   const storageListener = (changes: Record<string, chrome.storage.StorageChange>) => {
-    if ('auth.email' in changes) {
-      superAdmin = isSuperAdminEmail(changes['auth.email'].newValue as string | undefined);
-      const corrected = normalise(family);
-      if (corrected !== family) {
-        family = corrected;
-        chrome.storage.local.set({ themeFamily: family });
-        applyToDocument(family, mode);
-      }
-    }
     if ('themeFamily' in changes) {
-      const next = (changes.themeFamily.newValue as ThemeFamily) ?? 'classic';
-      const corrected = normalise(next);
-      family = corrected;
-      if (corrected !== next) {
-        chrome.storage.local.set({ themeFamily: corrected });
-      }
+      family = (changes.themeFamily.newValue as ThemeFamily) ?? 'classic';
       applyToDocument(family, mode);
     }
     if ('theme' in changes) {

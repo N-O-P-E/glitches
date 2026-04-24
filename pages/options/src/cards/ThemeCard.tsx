@@ -1,4 +1,4 @@
-import { GATED_THEME_FAMILIES, useIsSuperAdmin } from '@extension/shared';
+import { useIsSuperAdmin } from '@extension/shared';
 import { SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
@@ -111,22 +111,19 @@ const migrateLegacy = (extensionTheme?: string): ThemeFamily => {
 const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [mode, setMode] = useState<ThemeMode>('auto');
-  const [hideBranding, setHideBranding] = useState(false);
+  // Footer branding is off by default for everyone; only super admins see
+  // the opt-in toggle. Stored under the new `showThemeBranding` key.
+  const [showBranding, setShowBranding] = useState(false);
   const isSuperAdmin = useIsSuperAdmin();
-  // Hide the two client-brand families (Ink / Voltage — stored as ask-phill /
-  // strix) from everyone except the Studio N.O.P.E. team.
-  const visibleFamilies = isSuperAdmin
-    ? THEME_FAMILIES
-    : THEME_FAMILIES.filter(f => !GATED_THEME_FAMILIES.has(f.value));
 
   useEffect(() => {
-    chrome.storage.local.get(['themeFamily', 'theme', 'extensionTheme', 'hideThemeBranding'], result => {
+    chrome.storage.local.get(['themeFamily', 'theme', 'extensionTheme', 'showThemeBranding'], result => {
       const storedFamily = result.themeFamily as ThemeFamily | undefined;
       const storedMode = (result.theme as ThemeMode | undefined) ?? 'auto';
       const resolvedFamily = storedFamily ?? migrateLegacy(result.extensionTheme as string | undefined);
       setFamily(resolvedFamily);
       setMode(storedMode);
-      setHideBranding(result.hideThemeBranding === true);
+      setShowBranding(result.showThemeBranding === true);
       applyThemeToDocument(resolvedFamily, storedMode);
     });
 
@@ -141,8 +138,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
         const next = (changes.theme.newValue as ThemeMode) ?? 'auto';
         setMode(next);
       }
-      if ('hideThemeBranding' in changes) {
-        setHideBranding(changes.hideThemeBranding.newValue === true);
+      if ('showThemeBranding' in changes) {
+        setShowBranding(changes.showThemeBranding.newValue === true);
       }
     };
     chrome.storage.onChanged.addListener(listener);
@@ -154,9 +151,9 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     applyThemeToDocument(family, mode);
   }, [family, mode]);
 
-  const toggleHideBranding = (next: boolean) => {
-    setHideBranding(next);
-    chrome.storage.local.set({ hideThemeBranding: next });
+  const toggleShowBranding = (next: boolean) => {
+    setShowBranding(next);
+    chrome.storage.local.set({ showThemeBranding: next });
   };
 
   useEffect(() => {
@@ -192,7 +189,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
           <div
             className="mb-[var(--nope-space-lg)] grid gap-[var(--nope-space-sm)]"
             style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            {visibleFamilies.map(f => {
+            {THEME_FAMILIES.map(f => {
               const active = family === f.value;
               return (
                 <button
@@ -250,41 +247,47 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             })}
           </div>
 
-          {/* Hide theme branding toggle */}
-          <div
-            className="mt-[var(--nope-space-lg)] flex items-start gap-[var(--nope-space-md)] border-t pt-[var(--nope-space-lg)]"
-            style={{ borderColor: 'var(--nope-border)' }}>
-            <div className="min-w-0 flex-1">
-              <span className="text-text-primary block text-xs font-medium">Hide theme branding</span>
-              <span className="text-text-tertiary text-xxs mt-0.5 block leading-relaxed">
-                Show the Studio N.O.P.E. mark in the footer instead of the active theme name.
-              </span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={hideBranding}
-              onClick={() => toggleHideBranding(!hideBranding)}
-              className="relative flex-shrink-0 cursor-pointer rounded-full transition-colors"
-              style={{
-                width: 34,
-                height: 20,
-                background: hideBranding ? 'var(--nope-accent)' : 'var(--nope-bg-tertiary)',
-                border: '1px solid var(--nope-border)',
-                padding: 1,
-              }}>
-              <span
-                aria-hidden
-                className="block rounded-full transition-transform"
+          {/* Show theme branding — super admin only. Default is off for
+              everyone; super admins can opt in to surface the active theme
+              label in every footer on their device. Others never see the
+              toggle and the footer always shows the Studio N.O.P.E. mark. */}
+          {isSuperAdmin && (
+            <div
+              className="mt-[var(--nope-space-lg)] flex items-start gap-[var(--nope-space-md)] border-t pt-[var(--nope-space-lg)]"
+              style={{ borderColor: 'var(--nope-border)' }}>
+              <div className="min-w-0 flex-1">
+                <span className="text-text-primary block text-xs font-medium">Show theme branding</span>
+                <span className="text-text-tertiary text-xxs mt-0.5 block leading-relaxed">
+                  Super admin only. Surfaces the active theme name (Classic / Ink / Voltage …) in the footer instead of
+                  the Studio N.O.P.E. mark.
+                </span>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showBranding}
+                onClick={() => toggleShowBranding(!showBranding)}
+                className="relative flex-shrink-0 cursor-pointer rounded-full transition-colors"
                 style={{
-                  width: 14,
-                  height: 14,
-                  background: hideBranding ? '#fff' : 'var(--nope-text-tertiary)',
-                  transform: hideBranding ? 'translateX(14px)' : 'translateX(0)',
-                }}
-              />
-            </button>
-          </div>
+                  width: 34,
+                  height: 20,
+                  background: showBranding ? 'var(--nope-accent)' : 'var(--nope-bg-tertiary)',
+                  border: '1px solid var(--nope-border)',
+                  padding: 1,
+                }}>
+                <span
+                  aria-hidden
+                  className="block rounded-full transition-transform"
+                  style={{
+                    width: 14,
+                    height: 14,
+                    background: showBranding ? '#fff' : 'var(--nope-text-tertiary)',
+                    transform: showBranding ? 'translateX(14px)' : 'translateX(0)',
+                  }}
+                />
+              </button>
+            </div>
+          )}
         </div>
       </SettingsCard>
     </section>

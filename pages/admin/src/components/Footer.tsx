@@ -1,4 +1,4 @@
-import { GATED_THEME_FAMILIES, useIsSuperAdmin } from '@extension/shared';
+import { useIsSuperAdmin } from '@extension/shared';
 import { useEffect, useState } from 'react';
 
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
@@ -41,35 +41,32 @@ const SUPPORT_EMAIL = 'info@studionope.nl';
 
 export const Footer = () => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
-  const [hideBranding, setHideBranding] = useState(false);
+  const [showBranding, setShowBranding] = useState(false);
   const isSuperAdmin = useIsSuperAdmin();
   const time = useLiveClock();
   const city = cityFromTimezone();
-  const visibleFamilies = isSuperAdmin
-    ? THEME_FAMILIES
-    : THEME_FAMILIES.filter(f => !GATED_THEME_FAMILIES.has(f.value));
 
   useEffect(() => {
-    chrome.storage.local.get(['themeFamily', 'hideThemeBranding'], result => {
+    chrome.storage.local.get(['themeFamily', 'showThemeBranding'], result => {
       setFamily((result.themeFamily as ThemeFamily | undefined) ?? 'classic');
-      setHideBranding(result.hideThemeBranding === true);
+      setShowBranding(result.showThemeBranding === true);
     });
     const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
       if ('themeFamily' in changes) setFamily((changes.themeFamily.newValue as ThemeFamily) ?? 'classic');
-      if ('hideThemeBranding' in changes) setHideBranding(changes.hideThemeBranding.newValue === true);
+      if ('showThemeBranding' in changes) setShowBranding(changes.showThemeBranding.newValue === true);
     };
     chrome.storage.onChanged.addListener(listener);
     return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
   const cycleFamily = () => {
-    const list = visibleFamilies;
-    const i = list.findIndex(f => f.value === family);
-    const next = list[i < 0 ? 0 : (i + 1) % list.length].value;
+    const i = THEME_FAMILIES.findIndex(f => f.value === family);
+    const next = THEME_FAMILIES[(i + 1) % THEME_FAMILIES.length].value;
     chrome.storage.local.set({ themeFamily: next });
     chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { family: next } }).catch(() => {});
   };
 
+  const showThemeLabel = isSuperAdmin && showBranding;
   const currentLabel = (THEME_FAMILIES.find(f => f.value === family)?.label ?? 'Classic').toUpperCase();
   const version = (() => {
     try {
@@ -163,7 +160,7 @@ export const Footer = () => {
               letterSpacing: '0.08em',
               color: 'var(--nope-text-tertiary)',
             }}>
-            <span style={{ color: 'var(--nope-accent)' }}>{hideBranding ? 'NOPE' : currentLabel}</span>
+            <span style={{ color: 'var(--nope-accent)' }}>{showThemeLabel ? currentLabel : 'NOPE'}</span>
             {version && (
               <>
                 <span aria-hidden style={{ color: 'var(--nope-border)' }}>

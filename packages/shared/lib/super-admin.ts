@@ -20,10 +20,10 @@ const SUPER_ADMIN_EMAIL_ALLOWLIST = new Set<string>([
 const SUPER_ADMIN_EMAIL_DOMAINS = new Set<string>(['studionope.nl']);
 
 // Theme families that wrap Studio N.O.P.E. client-brand design systems.
-// Shown only to super admins; hidden from the picker, paintbrush cycle,
-// and footer brand label for everyone else. Stored as ask-phill / strix
-// for back-compat with existing storage values, but labelled as
-// "Ink" / "Voltage" in the UI.
+// Visible to everyone (labelled "Ink" / "Voltage" — storage still uses the
+// legacy ask-phill / strix values). The set is kept around so individual
+// surfaces can still gate specific behaviour by family if needed, but theme
+// visibility is no longer filtered.
 export const GATED_THEME_FAMILIES = new Set<string>(['ask-phill', 'strix']);
 
 export const isSuperAdminEmail = (email?: string | null): boolean => {
