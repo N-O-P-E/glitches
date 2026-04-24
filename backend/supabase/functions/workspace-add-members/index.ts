@@ -13,6 +13,7 @@ import { preflight, corsHeaders } from '../_shared/cors.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { requireJwtCaller } from '../_shared/auth.ts';
 import { sendActivationEmail } from '../_shared/send-activation.ts';
+import { requireAdmin, WorkspaceError } from '../_shared/workspaces.ts';
 
 type Role = 'employee' | 'client';
 interface MemberInput {
@@ -38,7 +39,6 @@ Deno.serve(async req => {
   } catch (e) {
     return json({ error: 'unauthorized', detail: String(e) }, 401);
   }
-  if (caller.workspace_role !== 'admin') return json({ error: 'forbidden' }, 403);
 
   let body: { workspaceId?: string; members?: MemberInput[] };
   try {
@@ -49,9 +49,17 @@ Deno.serve(async req => {
   if (!body.workspaceId || !Array.isArray(body.members) || body.members.length === 0) {
     return json({ error: 'missing_fields' }, 400);
   }
-  if (caller.workspace_id !== body.workspaceId) return json({ error: 'forbidden' }, 403);
 
   const supa = serviceClient();
+
+  // Re-check admin role at the DB layer. JWT claims are cached for 24h and a
+  // demoted/removed admin would still present valid claims otherwise.
+  try {
+    await requireAdmin(supa, caller.email, body.workspaceId);
+  } catch (e) {
+    if (e instanceof WorkspaceError) return json({ error: e.code }, e.httpStatus);
+    throw e;
+  }
 
   const { data: ws } = await supa
     .from('workspaces')
