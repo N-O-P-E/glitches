@@ -1,3 +1,4 @@
+import { GATED_THEME_FAMILIES, useIsSuperAdmin } from '@extension/shared';
 import { SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
@@ -10,7 +11,7 @@ const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; previe
   { value: 'classic', label: 'Classic', blurb: 'Neutral Nope default', preview: 'dark', accent: '#0070f3' },
   {
     value: 'ask-phill',
-    label: 'Ask Phill',
+    label: 'Ink',
     blurb: 'Editorial, cream & signature red',
     preview: 'ask-phill-light',
     accent: '#e5202c',
@@ -36,7 +37,13 @@ const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; previe
     preview: 'observatory-dark',
     accent: '#a78bfa',
   },
-  { value: 'strix', label: 'Strix', blurb: 'High-contrast yellow, Poppins', preview: 'strix-dark', accent: '#ffdb32' },
+  {
+    value: 'strix',
+    label: 'Voltage',
+    blurb: 'High-contrast yellow, Poppins',
+    preview: 'strix-dark',
+    accent: '#ffdb32',
+  },
 ];
 
 const THEME_MODES: { value: ThemeMode; label: string; icon: JSX.Element }[] = [
@@ -105,6 +112,12 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [mode, setMode] = useState<ThemeMode>('auto');
   const [hideBranding, setHideBranding] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
+  // Hide the two client-brand families (Ink / Voltage — stored as ask-phill /
+  // strix) from everyone except the Studio N.O.P.E. team.
+  const visibleFamilies = isSuperAdmin
+    ? THEME_FAMILIES
+    : THEME_FAMILIES.filter(f => !GATED_THEME_FAMILIES.has(f.value));
 
   useEffect(() => {
     chrome.storage.local.get(['themeFamily', 'theme', 'extensionTheme', 'hideThemeBranding'], result => {
@@ -179,7 +192,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
           <div
             className="mb-[var(--nope-space-lg)] grid gap-[var(--nope-space-sm)]"
             style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            {THEME_FAMILIES.map(f => {
+            {visibleFamilies.map(f => {
               const active = family === f.value;
               return (
                 <button

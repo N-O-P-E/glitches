@@ -1,6 +1,10 @@
 // Applies the stored theme family + mode to <html data-theme>. Subscribes to
 // chrome.storage changes so footer paintbrush cycles propagate instantly and
-// mirrors the behaviour of ThemeCard in the options page.
+// mirrors the behaviour of ThemeCard in the options page. Non-super-admins
+// are normalised off gated families (Ink / Voltage — stored as ask-phill /
+// strix) on load and on every subsequent storage change.
+
+import { isGatedFamily, isSuperAdminEmail } from '@extension/shared';
 
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
 type ThemeMode = 'auto' | 'light' | 'dark';
@@ -19,16 +23,39 @@ const applyToDocument = (family: ThemeFamily, mode: ThemeMode) => {
 export const initTheme = (): (() => void) => {
   let family: ThemeFamily = 'classic';
   let mode: ThemeMode = 'auto';
+  let superAdmin = false;
 
-  chrome.storage.local.get(['themeFamily', 'theme'], result => {
-    family = (result.themeFamily as ThemeFamily | undefined) ?? 'classic';
+  const normalise = (candidate: ThemeFamily): ThemeFamily =>
+    isGatedFamily(candidate) && !superAdmin ? 'classic' : candidate;
+
+  chrome.storage.local.get(['themeFamily', 'theme', 'auth.email'], result => {
+    superAdmin = isSuperAdminEmail(result['auth.email'] as string | undefined);
+    const stored = (result.themeFamily as ThemeFamily | undefined) ?? 'classic';
+    family = normalise(stored);
     mode = (result.theme as ThemeMode | undefined) ?? 'auto';
+    if (family !== stored) {
+      chrome.storage.local.set({ themeFamily: family });
+    }
     applyToDocument(family, mode);
   });
 
   const storageListener = (changes: Record<string, chrome.storage.StorageChange>) => {
+    if ('auth.email' in changes) {
+      superAdmin = isSuperAdminEmail(changes['auth.email'].newValue as string | undefined);
+      const corrected = normalise(family);
+      if (corrected !== family) {
+        family = corrected;
+        chrome.storage.local.set({ themeFamily: family });
+        applyToDocument(family, mode);
+      }
+    }
     if ('themeFamily' in changes) {
-      family = (changes.themeFamily.newValue as ThemeFamily) ?? 'classic';
+      const next = (changes.themeFamily.newValue as ThemeFamily) ?? 'classic';
+      const corrected = normalise(next);
+      family = corrected;
+      if (corrected !== next) {
+        chrome.storage.local.set({ themeFamily: corrected });
+      }
       applyToDocument(family, mode);
     }
     if ('theme' in changes) {

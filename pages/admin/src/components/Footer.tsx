@@ -1,3 +1,4 @@
+import { GATED_THEME_FAMILIES, useIsSuperAdmin } from '@extension/shared';
 import { useEffect, useState } from 'react';
 
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
@@ -10,11 +11,11 @@ interface ThemeFamilyInfo {
 
 const THEME_FAMILIES: ThemeFamilyInfo[] = [
   { value: 'classic', label: 'Classic', accent: '#0070f3' },
-  { value: 'ask-phill', label: 'Ask Phill', accent: '#e5202c' },
+  { value: 'ask-phill', label: 'Ink', accent: '#e5202c' },
   { value: 'mission-control', label: 'Mission Control', accent: '#5cead4' },
   { value: 'field-manual', label: 'Field Manual', accent: '#b86e1d' },
   { value: 'observatory', label: 'Observatory', accent: '#a78bfa' },
-  { value: 'strix', label: 'Strix', accent: '#ffdb32' },
+  { value: 'strix', label: 'Voltage', accent: '#ffdb32' },
 ];
 
 const cityFromTimezone = (): string => {
@@ -41,8 +42,12 @@ const SUPPORT_EMAIL = 'info@studionope.nl';
 export const Footer = () => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [hideBranding, setHideBranding] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
   const time = useLiveClock();
   const city = cityFromTimezone();
+  const visibleFamilies = isSuperAdmin
+    ? THEME_FAMILIES
+    : THEME_FAMILIES.filter(f => !GATED_THEME_FAMILIES.has(f.value));
 
   useEffect(() => {
     chrome.storage.local.get(['themeFamily', 'hideThemeBranding'], result => {
@@ -58,8 +63,9 @@ export const Footer = () => {
   }, []);
 
   const cycleFamily = () => {
-    const i = THEME_FAMILIES.findIndex(f => f.value === family);
-    const next = THEME_FAMILIES[(i + 1) % THEME_FAMILIES.length].value;
+    const list = visibleFamilies;
+    const i = list.findIndex(f => f.value === family);
+    const next = list[i < 0 ? 0 : (i + 1) % list.length].value;
     chrome.storage.local.set({ themeFamily: next });
     chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { family: next } }).catch(() => {});
   };

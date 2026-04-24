@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { GATED_THEME_FAMILIES, isGatedFamily, isSuperAdminEmail, useIsSuperAdmin } from '@extension/shared';
+import { useCallback, useEffect, useState } from 'react';
 
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
 type ThemeMode = 'auto' | 'light' | 'dark';
@@ -14,11 +15,15 @@ interface ThemeFamilyInfo {
   accent: string;
 }
 
+// Labels deliberately avoid the client brand names ("Ask Phill", "Strix");
+// those themes are still stored as `ask-phill` / `strix` for back-compat
+// with existing chrome.storage values, but shown to super admins as the
+// neutral names below.
 const THEME_FAMILIES: ThemeFamilyInfo[] = [
   { value: 'classic', label: 'Classic', blurb: 'Neutral Nope default', preview: 'dark', accent: '#0070f3' },
   {
     value: 'ask-phill',
-    label: 'Ask Phill',
+    label: 'Ink',
     blurb: 'Editorial, cream & signature red',
     preview: 'ask-phill-light',
     accent: '#e5202c',
@@ -44,7 +49,13 @@ const THEME_FAMILIES: ThemeFamilyInfo[] = [
     preview: 'observatory-dark',
     accent: '#a78bfa',
   },
-  { value: 'strix', label: 'Strix', blurb: 'High-contrast yellow, Poppins', preview: 'strix-dark', accent: '#ffdb32' },
+  {
+    value: 'strix',
+    label: 'Voltage',
+    blurb: 'High-contrast yellow, Poppins',
+    preview: 'strix-dark',
+    accent: '#ffdb32',
+  },
 ];
 
 const THEME_MODES: { value: ThemeMode; label: string }[] = [
@@ -85,11 +96,19 @@ const migrateLegacyTheme = (legacy?: string): ThemeFamily => {
   return 'classic';
 };
 
-/** Apply saved theme on load (call once at app startup, before React renders). */
+/** Apply saved theme on load (call once at app startup, before React renders).
+ *  If a non-super-admin ends up on a gated family (e.g. because they were
+ *  previously signed in as a team member or the value is stale), fall back
+ *  to `classic` and rewrite storage so the UI stays consistent. */
 const initTheme = () => {
-  chrome.storage.local.get([FAMILY_KEY, MODE_KEY, 'extensionTheme'], result => {
-    const family = (result[FAMILY_KEY] as ThemeFamily | undefined) ?? migrateLegacyTheme(result.extensionTheme);
+  chrome.storage.local.get([FAMILY_KEY, MODE_KEY, 'extensionTheme', 'auth.email'], result => {
+    const stored = (result[FAMILY_KEY] as ThemeFamily | undefined) ?? migrateLegacyTheme(result.extensionTheme);
     const mode = (result[MODE_KEY] as ThemeMode | undefined) ?? 'auto';
+    const email = result['auth.email'] as string | undefined;
+    const family: ThemeFamily = isGatedFamily(stored) && !isSuperAdminEmail(email) ? 'classic' : stored;
+    if (family !== stored) {
+      chrome.storage.local.set({ [FAMILY_KEY]: family });
+    }
     applyTheme(family, mode);
   });
 };
@@ -97,14 +116,19 @@ const initTheme = () => {
 const useTheme = () => {
   const [family, setFamilyState] = useState<ThemeFamily>('classic');
   const [mode, setModeState] = useState<ThemeMode>('auto');
+  const isSuperAdmin = useIsSuperAdmin();
 
   // Load persisted values
   useEffect(() => {
-    chrome.storage.local.get([FAMILY_KEY, MODE_KEY, 'extensionTheme'], result => {
+    chrome.storage.local.get([FAMILY_KEY, MODE_KEY, 'extensionTheme', 'auth.email'], result => {
       const legacy = result.extensionTheme as string | undefined;
       const storedFamily = result[FAMILY_KEY] as ThemeFamily | undefined;
       const storedMode = (result[MODE_KEY] as ThemeMode | undefined) ?? 'auto';
-      const resolvedFamily = storedFamily ?? migrateLegacyTheme(legacy);
+      const email = result['auth.email'] as string | undefined;
+      const migrated = storedFamily ?? migrateLegacyTheme(legacy);
+      // Non-super-admins get bumped to classic if they somehow landed on a
+      // gated family (e.g. account switch, stale storage).
+      const resolvedFamily: ThemeFamily = isGatedFamily(migrated) && !isSuperAdminEmail(email) ? 'classic' : migrated;
       setFamilyState(resolvedFamily);
       setModeState(storedMode);
       applyTheme(resolvedFamily, storedMode);
@@ -112,6 +136,8 @@ const useTheme = () => {
       if (!storedFamily && legacy) {
         chrome.storage.local.set({ [FAMILY_KEY]: resolvedFamily });
         chrome.storage.local.remove('extensionTheme');
+      } else if (resolvedFamily !== migrated) {
+        chrome.storage.local.set({ [FAMILY_KEY]: resolvedFamily });
       }
     });
   }, []);
@@ -161,11 +187,18 @@ const useTheme = () => {
     [family],
   );
 
+  // Paintbrush cycle skips gated families for non-super-admins so they never
+  // surface the client-brand themes (Ink / Voltage) even by accident.
+  const visibleFamilies = isSuperAdmin
+    ? THEME_FAMILIES
+    : THEME_FAMILIES.filter(t => !GATED_THEME_FAMILIES.has(t.value));
+
   const cycleFamily = useCallback(() => {
-    const i = THEME_FAMILIES.findIndex(t => t.value === family);
-    const next = THEME_FAMILIES[(i + 1) % THEME_FAMILIES.length].value;
+    const list = visibleFamilies;
+    const i = list.findIndex(t => t.value === family);
+    const next = list[(i + 1) % list.length].value;
     setFamily(next);
-  }, [family, setFamily]);
+  }, [family, setFamily, visibleFamilies]);
 
   const cycleMode = useCallback(() => {
     const order: ThemeMode[] = ['auto', 'dark', 'light'];
@@ -180,8 +213,9 @@ const useTheme = () => {
     setMode,
     cycleFamily,
     cycleMode,
-    families: THEME_FAMILIES,
+    families: visibleFamilies,
     modes: THEME_MODES,
+    isSuperAdmin,
     /** Fully resolved `data-theme` value */
     dataTheme: resolveDataTheme(family, mode),
   };

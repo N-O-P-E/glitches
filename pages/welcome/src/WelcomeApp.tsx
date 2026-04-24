@@ -310,7 +310,7 @@ const WelcomeApp = () => {
       <DotGridBackground />
 
       <main className="relative z-[1] flex min-h-screen items-center justify-center px-6 pb-24 pt-16">
-        <div className="w-full max-w-4xl">
+        <div className="w-full max-w-6xl">
           {mode === 'landing' ? (
             <div className="fade-slide-in flex flex-col items-center">
               <GlitchesMark />
@@ -324,27 +324,9 @@ const WelcomeApp = () => {
                 inspection, and full context, straight to your issue tracker.
               </p>
 
-              {/* 8 feature tiles — 2 cols on small, 4 cols on large, matches
-                  the marketing-site feature grid at Home.tsx:574. */}
-              <div className="stagger-in mt-[var(--nope-space-2xl)] grid w-full grid-cols-1 gap-[var(--nope-space-md)] sm:grid-cols-2 lg:grid-cols-4">
-                {FEATURES.map(feature => (
-                  <FeatureTile key={feature.title} {...feature} />
-                ))}
-              </div>
-
-              {/* Integrations row — full set from the marketing site marquee. */}
-              <div className="mt-[var(--nope-space-2xl)] flex w-full flex-col items-center gap-[var(--nope-space-md)]">
-                <span className="text-text-tertiary text-micro uppercase tracking-wider">Plays nicely with</span>
-                <div className="flex flex-wrap items-center justify-center gap-[var(--nope-space-sm)]">
-                  {INTEGRATIONS.map(i => (
-                    <IntegrationChip key={i.name} {...i} />
-                  ))}
-                </div>
-              </div>
-
-              {/* CTAs — primary accent button, secondary real bordered button
-                  (not a link) for returning users with a key. */}
-              <div className="mt-[var(--nope-space-2xl)] flex w-full flex-col items-center gap-[var(--nope-space-sm)]">
+              {/* CTAs above the fold — primary accent button + bordered
+                  secondary so the choice is visible without scrolling. */}
+              <div className="mt-[var(--nope-space-xl)] flex w-full flex-col items-center gap-[var(--nope-space-sm)]">
                 <a
                   href="https://glitches.studionope.nl/pricing"
                   target="_blank"
@@ -368,9 +350,26 @@ const WelcomeApp = () => {
                   style={{ height: 48, paddingLeft: 36, paddingRight: 36, fontSize: 14, minWidth: 260 }}>
                   Already have a license key? Activate or login
                 </button>
+                <p className="text-text-tertiary mt-[var(--nope-space-xs)] text-sm">Takes about 2 minutes to set up</p>
               </div>
 
-              <p className="text-text-tertiary mt-[var(--nope-space-lg)] text-sm">Takes about 2 minutes to set up</p>
+              {/* 8 feature tiles — 2 cols on small, 4 cols on large, matches
+                  the marketing-site feature grid at Home.tsx:574. */}
+              <div className="stagger-in mt-[var(--nope-space-2xl)] grid w-full grid-cols-1 gap-[var(--nope-space-md)] sm:grid-cols-2 lg:grid-cols-4">
+                {FEATURES.map(feature => (
+                  <FeatureTile key={feature.title} {...feature} />
+                ))}
+              </div>
+
+              {/* Integrations row — full set from the marketing site marquee. */}
+              <div className="mt-[var(--nope-space-2xl)] flex w-full flex-col items-center gap-[var(--nope-space-md)]">
+                <span className="text-text-tertiary text-micro uppercase tracking-wider">Plays nicely with</span>
+                <div className="flex flex-wrap items-center justify-center gap-[var(--nope-space-sm)]">
+                  {INTEGRATIONS.map(i => (
+                    <IntegrationChip key={i.name} {...i} />
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
             <div className="fade-slide-in flex flex-col items-center">

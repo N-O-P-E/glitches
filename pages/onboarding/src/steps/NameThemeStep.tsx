@@ -1,4 +1,5 @@
 import { applyTheme } from '../lib/applyTheme';
+import { GATED_THEME_FAMILIES, useIsSuperAdmin } from '@extension/shared';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -16,11 +17,11 @@ type ThemeMode = 'auto' | 'light' | 'dark';
 
 const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; accent: string }[] = [
   { value: 'classic', label: 'Classic', blurb: 'Neutral Nope default', accent: '#0070f3' },
-  { value: 'ask-phill', label: 'Ask Phill', blurb: 'Editorial, cream & signature red', accent: '#e5202c' },
+  { value: 'ask-phill', label: 'Ink', blurb: 'Editorial, cream & signature red', accent: '#e5202c' },
   { value: 'mission-control', label: 'Mission Control', blurb: 'Console, phosphor cyan', accent: '#5cead4' },
   { value: 'field-manual', label: 'Field Manual', blurb: 'Editorial, serif, amber', accent: '#b86e1d' },
   { value: 'observatory', label: 'Observatory', blurb: 'Calm space, violet aurora', accent: '#a78bfa' },
-  { value: 'strix', label: 'Strix', blurb: 'High-contrast yellow, Poppins', accent: '#ffdb32' },
+  { value: 'strix', label: 'Voltage', blurb: 'High-contrast yellow, Poppins', accent: '#ffdb32' },
 ];
 
 const THEME_MODES: { value: ThemeMode; label: string; icon: ReactElement }[] = [
@@ -74,6 +75,10 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [mode, setMode] = useState<ThemeMode>('auto');
   const [hideBranding, setHideBranding] = useState(false);
+  const isSuperAdmin = useIsSuperAdmin();
+  const visibleFamilies = isSuperAdmin
+    ? THEME_FAMILIES
+    : THEME_FAMILIES.filter(f => !GATED_THEME_FAMILIES.has(f.value));
 
   useEffect(() => {
     chrome.storage.local.get(['firstName', 'themeFamily', 'theme', 'hideThemeBranding'], result => {
@@ -168,7 +173,7 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
             Each family has its own palette and typography. You can cycle them from the footer anytime.
           </span>
           <div className="grid gap-[var(--nope-space-sm)]" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-            {THEME_FAMILIES.map(f => {
+            {visibleFamilies.map(f => {
               const active = family === f.value;
               return (
                 <button
