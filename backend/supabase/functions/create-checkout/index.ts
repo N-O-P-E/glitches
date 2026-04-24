@@ -51,17 +51,22 @@ Deno.serve(async req => {
   // No `customer_email` — Stripe Checkout prompts the buyer and creates the
   // customer record itself. The stripe-webhook reads `customer_details.email`
   // from the completed session to provision the account.
-  const session = await stripeClient().checkout.sessions.create({
-    mode: 'subscription',
-    line_items: [{ price: priceId, quantity: 1 }],
-    subscription_data: { trial_period_days: 7 },
-    success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${siteUrl}/cancelled`,
-    allow_promotion_codes: true,
-    metadata: { app: 'glitches', plan: body.plan },
-  });
-
-  return json({ url: session.url });
+  try {
+    const session = await stripeClient().checkout.sessions.create({
+      mode: 'subscription',
+      line_items: [{ price: priceId, quantity: 1 }],
+      subscription_data: { trial_period_days: 7 },
+      success_url: `${siteUrl}/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${siteUrl}/cancelled`,
+      allow_promotion_codes: true,
+      metadata: { app: 'glitches', plan: body.plan },
+    });
+    return json({ url: session.url });
+  } catch (e) {
+    const msg = e instanceof Error ? `${e.name}: ${e.message}` : String(e);
+    console.error('create_checkout_failed', body.plan, priceId, msg);
+    return json({ error: 'stripe_error', message: msg, plan: body.plan, priceIdPresent: !!priceId }, 500);
+  }
 });
 
 function json(body: unknown, status = 200): Response {
