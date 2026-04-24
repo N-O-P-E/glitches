@@ -1,24 +1,20 @@
 import DotGridBackground from './components/DotGridBackground';
+import { Footer } from './components/Footer';
 import ProgressBar from './components/ProgressBar';
-import StatusDot from './components/StatusDot';
-import ThemeToggle from './components/ThemeToggle';
-import CompleteStep from './steps/CompleteStep';
-import GitHubSetupStep from './steps/GitHubSetupStep';
-import JiraSetupStep from './steps/JiraSetupStep';
-import PlatformStep from './steps/PlatformStep';
-import ProductiveSetupStep from './steps/ProductiveSetupStep';
-import WelcomeStep from './steps/WelcomeStep';
-import { useState, useCallback, useEffect } from 'react';
+import { initTheme } from './lib/applyTheme';
+import ConnectStep from './steps/ConnectStep';
+import NameThemeStep from './steps/NameThemeStep';
+import PlatformStep, { ANNOTATION_ONLY } from './steps/PlatformStep';
+import { useCallback, useEffect, useState } from 'react';
 
-type Step = 'welcome' | 'platforms' | 'github' | 'jira' | 'productive' | 'complete' | 'brand-reveal';
+type Step = 'name' | 'platforms' | 'connect';
 
-const SETUP_STEPS: Step[] = ['github', 'jira', 'productive'];
-const VALID_STEPS: Step[] = ['welcome', 'platforms', 'github', 'jira', 'productive', 'complete', 'brand-reveal'];
+const VALID_STEPS: Step[] = ['name', 'platforms', 'connect'];
 
 const getStepFromURL = (): Step => {
   const params = new URLSearchParams(window.location.search);
   const s = params.get('step') as Step | null;
-  return s && VALID_STEPS.includes(s) ? s : 'welcome';
+  return s && VALID_STEPS.includes(s) ? s : 'name';
 };
 
 const setStepInURL = (step: Step) => {
@@ -27,18 +23,35 @@ const setStepInURL = (step: Step) => {
   window.history.replaceState({}, '', url.toString());
 };
 
+// Reads the cached entitlement JWT's workspace claims. We don't need to hit
+// the network here — `pages/activate` and `pages/welcome` always write a
+// fresh cache before routing here.
+const readWorkspaceContext = async (): Promise<{
+  workspaceJiraPreconfigured: boolean;
+}> => {
+  const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
+  const claims = (cache as { claims?: { workspace_role?: string; workspace_site_url?: string } } | undefined)?.claims;
+  // Members (employee role) get the workspace Jira site preconfigured — they
+  // don't need (and shouldn't use) a personal Jira token. Owners see the
+  // personal-token form on top of their workspace Jira, same as solo users.
+  return {
+    workspaceJiraPreconfigured: claims?.workspace_role === 'employee' && !!claims?.workspace_site_url,
+  };
+};
+
 export default function OnboardingApp() {
   const [step, setStepState] = useState<Step>(getStepFromURL);
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
-  const [brandReveal, setBrandReveal] = useState<{ name: string; accent: string } | null>(null);
-
-  // Transition state: 'idle' | 'blurring-out' | 'blurred' | 'unblurring'
-  const [transition, setTransition] = useState<'idle' | 'blurring-out' | 'blurred' | 'unblurring'>('idle');
+  const [workspaceJiraPreconfigured, setWorkspaceJiraPreconfigured] = useState(false);
 
   const setStep = useCallback((s: Step) => {
     setStepState(s);
     setStepInURL(s);
   }, []);
+
+  // Apply the stored theme family + mode to <html data-theme> and live-update
+  // when NameThemeStep or the footer paintbrush change it.
+  useEffect(() => initTheme(), []);
 
   // Sync URL on popstate (browser back/forward)
   useEffect(() => {
@@ -47,194 +60,98 @@ export default function OnboardingApp() {
     return () => window.removeEventListener('popstate', handler);
   }, []);
 
-  // Load selected platforms from storage on mount
+  // Load selected platforms + workspace context from storage on mount
   useEffect(() => {
     chrome.storage.local.get('selectedPlatforms', result => {
       if (Array.isArray(result.selectedPlatforms)) {
         setSelectedPlatforms(result.selectedPlatforms);
       }
     });
+    void readWorkspaceContext().then(ctx => setWorkspaceJiraPreconfigured(ctx.workspaceJiraPreconfigured));
   }, []);
 
-  // Save selected platforms to storage when they change
+  // Persist selection on change
   useEffect(() => {
-    if (selectedPlatforms.length > 0) {
-      chrome.storage.local.set({ selectedPlatforms });
-    }
+    chrome.storage.local.set({ selectedPlatforms });
   }, [selectedPlatforms]);
 
+  // Mutual exclusion: the annotation-only tile and the tracker tiles can't
+  // both be selected. Centralising the logic here keeps PlatformStep stateless.
   const togglePlatform = useCallback((id: string) => {
-    setSelectedPlatforms(prev => (prev.includes(id) ? prev.filter(p => p !== id) : [...prev, id]));
+    setSelectedPlatforms(prev => {
+      if (id === ANNOTATION_ONLY) {
+        // Toggling annotation-only clears any tracker selections
+        return prev.includes(ANNOTATION_ONLY) ? [] : [ANNOTATION_ONLY];
+      }
+      // Toggling a tracker clears any existing annotation-only selection
+      const withoutAnnotation = prev.filter(p => p !== ANNOTATION_ONLY);
+      return withoutAnnotation.includes(id) ? withoutAnnotation.filter(p => p !== id) : [...withoutAnnotation, id];
+    });
   }, []);
 
-  const handleBrandApplied = useCallback(
-    (brand: { name: string; accent: string }) => {
-      setBrandReveal(brand);
+  // Terminal action: mark onboarding done, tell the background to open the
+  // side panel on the user's previous tab, and close the onboarding tab.
+  const finish = useCallback(async () => {
+    await chrome.storage.local.set({ onboardingCompleted: true });
+    try {
+      await chrome.runtime.sendMessage({ type: 'COMPLETE_ONBOARDING' });
+    } catch {
+      // Worker might be asleep — the message wakes it; even if it fails,
+      // the tab-close below will still run and the user can click the
+      // toolbar icon to open the panel.
+    }
+    window.close();
+  }, []);
 
-      // Phase 1: blur out (700ms CSS transition)
-      setTransition('blurring-out');
+  // Step sequence adapts based on the annotation-only shortcut. If the user
+  // picks "annotation tool only", there's nothing to connect, so Continue
+  // from platforms finishes the tour directly.
+  const goNextFromPlatforms = useCallback(() => {
+    if (selectedPlatforms.includes(ANNOTATION_ONLY)) {
+      void finish();
+      return;
+    }
+    setStep('connect');
+  }, [finish, selectedPlatforms, setStep]);
 
-      // Phase 2: once blurred, swap content to brand-reveal step
-      setTimeout(() => {
-        setTransition('blurred');
-        setStep('brand-reveal');
-
-        // Phase 3: unblur to reveal branded content (700ms CSS transition)
-        requestAnimationFrame(() => {
-          requestAnimationFrame(() => {
-            setTransition('unblurring');
-            // Phase 4: transition complete
-            setTimeout(() => setTransition('idle'), 700);
-          });
-        });
-      }, 700);
-    },
-    [setStep],
-  );
-
-  // Build the dynamic step sequence based on selected platforms
-  const getStepSequence = useCallback((): Step[] => {
-    const setupSteps = SETUP_STEPS.filter(s => selectedPlatforms.includes(s));
-    return ['welcome', 'platforms', ...setupSteps, 'complete'];
-  }, [selectedPlatforms]);
-
-  const goNextFrom = useCallback(
-    (current: Step) => {
-      const sequence = getStepSequence();
-      const idx = sequence.indexOf(current);
-      const next = sequence[idx + 1];
-      if (next) setStep(next);
-    },
-    [getStepSequence, setStep],
-  );
-
-  const goBackFrom = useCallback(
-    (current: Step) => {
-      const sequence = getStepSequence();
-      const idx = sequence.indexOf(current);
-      const prev = sequence[idx - 1];
-      if (prev) setStep(prev);
-    },
-    [getStepSequence, setStep],
-  );
-
-  const stepSequence = getStepSequence();
-  const stepIndex = stepSequence.indexOf(step);
-  const isBlurred = transition === 'blurring-out' || transition === 'blurred';
+  const totalSteps = 3;
+  const stepIndex = VALID_STEPS.indexOf(step);
 
   return (
     <div className="bg-bg relative min-h-screen font-sans">
       <DotGridBackground />
 
-      {/* Top bar */}
-      <div className="fixed right-0 top-0 z-20 flex items-center gap-1 p-3">
-        <ThemeToggle />
-        <button
-          onClick={() => window.close()}
-          className="text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary flex cursor-pointer items-center gap-1 rounded-[var(--nope-radius-md)] px-2.5 py-1 text-xs transition-colors">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-          Close
-        </button>
-      </div>
+      <ProgressBar totalSteps={totalSteps} currentIndex={stepIndex} />
 
-      {step !== 'brand-reveal' && <ProgressBar totalSteps={3} currentIndex={Math.min(stepIndex, 2)} />}
+      <div className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-24 pt-12">
+        {/* Connect step widens to fit the side-by-side GitHub + Auto-fix
+            cards plus the Jira / Productive rows. Other steps stay narrow
+            so the form + copy don't float in a sea of whitespace. */}
+        <div className={`w-full ${step === 'connect' ? 'max-w-5xl' : 'max-w-lg'}`}>
+          {step === 'name' && <NameThemeStep onNext={() => setStep('platforms')} />}
 
-      {/* Main content — blurs during brand transition */}
-      <div
-        className="relative z-[1] flex flex-1 items-start justify-center px-6 pb-16 pt-8"
-        style={{
-          transition: 'filter 700ms ease, opacity 700ms ease',
-          filter: isBlurred ? 'blur(16px) saturate(0.4)' : 'blur(0) saturate(1)',
-          opacity: isBlurred ? 0.15 : 1,
-        }}>
-        <div className="w-full max-w-lg">
-          {step === 'welcome' && (
-            <WelcomeStep onNext={() => setStep('platforms')} onBrandApplied={handleBrandApplied} />
-          )}
           {step === 'platforms' && (
             <PlatformStep
-              onNext={() => goNextFrom('platforms')}
-              onBack={() => goBackFrom('platforms')}
+              onNext={goNextFromPlatforms}
+              onBack={() => setStep('name')}
               selectedPlatforms={selectedPlatforms}
               onTogglePlatform={togglePlatform}
+              workspaceJiraPreconfigured={workspaceJiraPreconfigured}
             />
           )}
-          {step === 'github' && (
-            <GitHubSetupStep
-              onNext={() => goNextFrom('github')}
-              onBack={() => goBackFrom('github')}
-              onSkip={() => goNextFrom('github')}
-            />
-          )}
-          {step === 'jira' && (
-            <JiraSetupStep
-              onNext={() => goNextFrom('jira')}
-              onBack={() => goBackFrom('jira')}
-              onSkip={() => goNextFrom('jira')}
-            />
-          )}
-          {step === 'productive' && (
-            <ProductiveSetupStep
-              onNext={() => goNextFrom('productive')}
-              onBack={() => goBackFrom('productive')}
-              onSkip={() => goNextFrom('productive')}
-            />
-          )}
-          {step === 'complete' && (
-            <CompleteStep
+
+          {step === 'connect' && (
+            <ConnectStep
               selectedPlatforms={selectedPlatforms}
-              onComplete={() => {
-                chrome.storage.local.set({ onboardingCompleted: true });
-                window.close();
-              }}
+              workspaceJiraPreconfigured={workspaceJiraPreconfigured}
+              onNext={finish}
+              onBack={() => setStep('platforms')}
             />
-          )}
-
-          {/* Brand reveal — a real step, same layout position as other steps */}
-          {step === 'brand-reveal' && brandReveal && (
-            <div className="fade-in text-center">
-              {/* Brand logo */}
-              <div
-                className="mx-auto mb-[var(--nope-space-xl)] flex h-14 w-14 items-center justify-center rounded-[var(--nope-radius-lg)]"
-                style={{ background: brandReveal.accent }}>
-                <span className="text-lg font-bold text-white">{brandReveal.name.slice(0, 2).toUpperCase()}</span>
-              </div>
-
-              <h2 className="text-text-primary text-xl font-semibold tracking-tight">Welcome to {brandReveal.name}</h2>
-              <p className="text-text-secondary mx-auto mt-2 max-w-sm text-sm">Your branded workspace is ready</p>
-
-              {/* Checklist */}
-              <div className="border-border bg-bg mx-auto mt-[var(--nope-space-xl)] max-w-sm overflow-hidden rounded-[var(--nope-card-radius)] border text-left">
-                {['Custom branding applied', 'Studio N.O.P.E. branding hidden', 'Team connectors pre-configured'].map(
-                  (text, i) => (
-                    <div
-                      key={text}
-                      className={`flex items-center gap-[var(--nope-space-sm)] p-[var(--nope-card-padding)] ${i < 2 ? 'border-border border-b' : ''}`}>
-                      <StatusDot status="green" />
-                      <span className="text-text-primary text-xs">{text}</span>
-                    </div>
-                  ),
-                )}
-              </div>
-
-              {/* Continue button in brand accent */}
-              <button
-                onClick={() => setStep('platforms')}
-                className="mx-auto mt-[var(--nope-space-xl)] flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[var(--nope-radius-md)] px-6 text-sm font-medium text-white transition-opacity hover:opacity-90"
-                style={{ background: brandReveal.accent }}>
-                Continue setup
-              </button>
-            </div>
           )}
         </div>
       </div>
+
+      <Footer />
     </div>
   );
 }

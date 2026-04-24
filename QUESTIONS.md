@@ -285,3 +285,86 @@ Need to deploy `marketing-site/invite.html` to that path. Currently
 now `invite.html` but no server-side rewrite rule mapping `/invite` → `/invite.html`.
 Hosting platform (Vercel/Netlify/etc.) will need a rewrite rule, or rename
 the file to `invite/index.html`.
+
+---
+
+# Welcome-flow v2 — open questions (2026-04-24)
+
+Parked during the welcome-flow v2 brainstorm. Revisit after the
+implementation lands.
+
+## WFv2-1. Productive as a workspace-level connector
+
+Current state: `workspace_integrations` table is Jira-shaped (`cloud_id`,
+`site_name`, `site_url`) and `START_JIRA_OAUTH` is the only workspace-level
+OAuth flow. Productive only works at the solo/personal level today.
+
+User ask: workspace plans should be able to pick **Productive** as their
+team's issue tracker, not just Jira.
+
+Needed:
+- Schema — provider-tagged column (`provider: 'jira' | 'productive'`) or
+  parallel table. Productive has no OAuth product like Atlassian — it's
+  an API-token + organization ID model.
+- Workspace-setup UI — two-way choice (Jira vs Productive) before the
+  provider-specific form.
+- Entitlement claims — `workspace_integration_provider` in JWT so the
+  side panel knows which API to post issues to.
+- Workspace-member (`role=employee`) side-panel behavior — read the
+  provider claim, route create-issue accordingly.
+
+Not in the welcome-flow v2 implementation pass. Park until it ships.
+
+## WFv2-2. Pin-extension nudge lifecycle
+
+Implementing as always-visible inline section on the connectors step
+(Chrome-style "click pushpin to pin" illustration). Not yet decided
+whether it should be dismissible (`chrome.storage.local.pinNudgeDismissed`)
+or persist for the entire onboarding duration. Default for now: always
+visible on connectors step.
+
+## WFv2-3. Theme picker on activate vs. name-theme step
+
+Decided: footer paintbrush cycles theme families on the welcome / activate /
+workspace-setup pages. The full inline theme grid (6 cards + hide-branding
+toggle) lives on the new `NameThemeStep` inside onboarding. Confirm this
+matches intent — the user's phrasing left room to also put the inline
+grid on the activate entry.
+
+## WFv2-4. `firstName` cross-activation behavior
+
+On activation under a different email, current code wipes
+`onboardingCompleted` (so the tour re-runs) but NOT `firstName`. Minor
+greeting leak across accounts. Low priority.
+
+## WFv2-5. Auto-fix depth inside combined ConnectStep
+
+The full `AutoFixCard` has repo-scanning, workflow YAML copy, per-repo
+status checks — too heavy for onboarding. Rendering a slim version
+inside the GitHub section: Anthropic API key field + short explainer +
+"configure in Settings" link. Full experience stays in Settings.
+
+## WFv2-6. DRY the duplicated Footer / DotGridBackground / theme-apply
+
+Three Footer implementations now (options, admin, and +4 new pages).
+DotGridBackground duplicated in options and onboarding. Theme-apply
+logic repeated in every top-level page. All of it belongs in
+`packages/ui` — deferred because it's a cross-workspace refactor (Vite
+content paths, tailwind configs). Logged as a one-afternoon follow-up.
+
+## WFv2-7. Admin `FirstRunSetup` vs. `pages/workspace-setup`
+
+`pages/admin/src/FirstRunSetup.tsx` already handles the owner first-run
+case in the admin page. `pages/workspace-setup` now becomes the
+pre-onboarding surface for owners with the full welcome-flow v2 visual.
+They share the "workspace name + Jira OAuth" form — I'm extracting the
+shared logic into a single component consumed by both. Both surfaces
+stay; the duplication resolves via shared form.
+
+## WFv2-8. Workspace employees' Jira tile on connectors step
+
+Decided: hidden for `workspace_role === 'employee'` (their workspace
+Jira is preconfigured). Owners/solo users see the Jira tile with
+"personal-only token" copy on the inline form. Double-check the copy
+reads right before ship.
+

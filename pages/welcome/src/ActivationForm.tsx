@@ -48,11 +48,11 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
         return;
       }
 
-      // If this device is activating under a different email than last time,
-      // treat it as a fresh user on this profile: clear the `onboardingCompleted`
-      // flag so the tour shows again. Without this, a user who wipes + rebuilds
-      // their account (or switches accounts) keeps the stale "already onboarded"
-      // flag and lands on the returning-user screen.
+      // Fresh-account heuristic: a different activating email on the same
+      // Chrome profile means this is effectively a new user — reset
+      // onboardingCompleted so the tour plays again. Identical to the logic
+      // in pages/activate so reactivating here matches reactivating via
+      // magic-link.
       const newEmail = email.trim().toLowerCase();
       const { 'auth.email': previousEmail } = await chrome.storage.local.get('auth.email');
       if (!previousEmail || previousEmail.toLowerCase() !== newEmail) {
@@ -70,9 +70,6 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
       const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
       const needsWorkspaceSetup = json.claims.is_workspace_owner && !json.claims.workspace_site_url;
 
-      // Navigate the current tab forward. Don't spawn new tabs — keeps the
-      // flow single-threaded and avoids the previous bug where closing the
-      // welcome tab left the user focused on whatever was behind it.
       if (needsWorkspaceSetup) {
         window.location.replace(chrome.runtime.getURL('workspace-setup/index.html'));
       } else if (!onboardingCompleted) {
@@ -87,37 +84,21 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
 
   if (succeeded) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 16,
-          alignItems: 'center',
-          maxWidth: 360,
-          margin: '0 auto',
-          textAlign: 'center',
-        }}>
+      <div className="flex flex-col items-center gap-[var(--nope-space-md)] text-center">
         <div
+          className="flex h-12 w-12 items-center justify-center rounded-full text-xl"
           style={{
-            width: 56,
-            height: 56,
-            borderRadius: '50%',
-            background: 'rgba(34, 197, 94, 0.12)',
-            border: '1px solid rgba(34, 197, 94, 0.4)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: 28,
-            color: '#22c55e',
+            background: 'var(--nope-accent-green-10)',
+            color: 'var(--nope-accent-green)',
+            border: '1px solid var(--nope-accent-green)',
           }}>
           ✓
         </div>
-        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, color: '#fafafa' }}>You&apos;re activated</h2>
-        <p style={{ margin: 0, color: '#a3a3a3', fontSize: 14, lineHeight: 1.55 }}>
-          Click the Glitches icon in your Chrome toolbar to open the side panel and start reporting issues. You can
-          close this tab.
+        <h2 className="text-text-primary text-lg font-semibold">You&apos;re activated</h2>
+        <p className="text-text-secondary text-sm leading-relaxed">
+          Click the Glitches icon in your Chrome toolbar to open the side panel and start reporting issues.
         </p>
-        <button onClick={() => window.close()} style={{ ...buttonStyle, marginTop: 8 }}>
+        <button onClick={() => window.close()} className="btn btn-secondary">
           Close tab
         </button>
       </div>
@@ -125,67 +106,38 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 12,
-        alignItems: 'stretch',
-        maxWidth: 360,
-        margin: '0 auto',
-      }}>
-      <input
-        type="email"
-        placeholder="Email"
-        value={email}
-        onChange={e => setEmail(e.target.value)}
-        style={inputStyle}
-      />
-      <input
-        type="text"
-        placeholder="GL-XXXX-XXXX-XXXX-XXXX"
-        value={key}
-        onChange={e => setKey(e.target.value)}
-        style={{ ...inputStyle, fontFamily: 'ui-monospace, monospace' }}
-      />
-      <button onClick={submit} disabled={!email || !key || submitting} style={buttonStyle}>
+    <div className="flex flex-col gap-[var(--nope-space-md)]">
+      <label className="block">
+        <span className="text-text-secondary mb-1 block text-sm font-medium">Email</span>
+        <input
+          type="email"
+          placeholder="you@company.com"
+          value={email}
+          onChange={e => setEmail(e.target.value)}
+          className="input w-full"
+          autoComplete="email"
+        />
+      </label>
+      <label className="block">
+        <span className="text-text-secondary mb-1 block text-sm font-medium">License key</span>
+        <input
+          type="text"
+          placeholder="GL-XXXX-XXXX-XXXX-XXXX"
+          value={key}
+          onChange={e => setKey(e.target.value)}
+          className="input w-full"
+          style={{ fontFamily: 'var(--nope-font-mono)' }}
+        />
+      </label>
+      <button onClick={submit} disabled={!email || !key || submitting} className="btn btn-primary btn-full">
         {submitting ? 'Activating…' : 'Activate'}
       </button>
-      <button onClick={onBack} style={linkButtonStyle}>
+      <button onClick={onBack} className="btn btn-ghost text-text-tertiary text-sm">
         ← Back
       </button>
-      {error && <p style={{ color: '#ef4444', margin: '8px 0 0', fontSize: 14 }}>{error}</p>}
+      {error && <p className="text-accent-red text-sm">{error}</p>}
     </div>
   );
-};
-
-const inputStyle: React.CSSProperties = {
-  padding: 14,
-  borderRadius: 8,
-  border: '1px solid #404040',
-  background: '#171717',
-  color: '#fafafa',
-  fontSize: 16,
-};
-
-const buttonStyle: React.CSSProperties = {
-  padding: 14,
-  borderRadius: 8,
-  border: 'none',
-  background: '#fafafa',
-  color: '#0a0a0a',
-  fontSize: 16,
-  fontWeight: 600,
-  cursor: 'pointer',
-};
-
-const linkButtonStyle: React.CSSProperties = {
-  background: 'transparent',
-  color: '#a3a3a3',
-  border: 'none',
-  fontSize: 14,
-  cursor: 'pointer',
-  padding: 8,
 };
 
 export default ActivationForm;

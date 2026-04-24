@@ -1,11 +1,22 @@
 import PlatformCard from '../components/PlatformCard';
+import { useEffect, useState } from 'react';
 
 interface PlatformStepProps {
   onNext: () => void;
   onBack: () => void;
   selectedPlatforms: string[];
   onTogglePlatform: (id: string) => void;
+  workspaceJiraPreconfigured: boolean;
 }
+
+// "annotation-only" is a pseudo-platform — picking it means the user wants
+// to skip connector setup entirely and treat Glitches as a standalone
+// screenshot/annotation/recording tool. It's stored in selectedPlatforms
+// alongside the real platforms so the rest of the state machine can read
+// a single array. OnboardingApp handles the "skip ConnectStep" branch.
+// Re-exported at the bottom of the file so the exports-last lint rule
+// stays happy.
+const ANNOTATION_ONLY = 'annotation-only';
 
 const PLATFORMS = [
   {
@@ -52,50 +63,187 @@ const PLATFORMS = [
       </svg>
     ),
   },
-  {
-    id: 'notion',
-    name: 'Notion',
-    icon: (
-      <svg width="34" height="34" viewBox="0 0 24 24" fill="currentColor" className="text-text-primary">
-        <path d="M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z" />
-      </svg>
-    ),
-  },
 ];
 
-export default function PlatformStep({ onNext, onBack, selectedPlatforms, onTogglePlatform }: PlatformStepProps) {
+const ANNOTATION_TILE = {
+  id: ANNOTATION_ONLY,
+  name: 'Use as annotation tool only',
+  icon: (
+    // Paintbrush / annotation mark — distinct silhouette vs. the trackers
+    // above so users can scan for it at a glance.
+    <svg width="38" height="38" viewBox="0 0 24 24" fill="none" className="text-text-primary">
+      <path
+        d="M18.3701 2.75L21.25 5.63L11.88 15H8.99997V12.12L18.3701 2.75Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 19.25C8 20.2165 7.2165 21 6.25 21C4.75 21 3.25 21 3.25 19.25C3.25 17.25 5.5 18 5.5 16C5.5 14.5 6.5 14 7.5 14C8.5 14 9.5 14.5 9.5 16C9.5 18 8 18 8 19.25Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  ),
+};
+
+export default function PlatformStep({
+  onNext,
+  onBack,
+  selectedPlatforms,
+  onTogglePlatform,
+  workspaceJiraPreconfigured,
+}: PlatformStepProps) {
   const hasSelection = selectedPlatforms.length > 0;
+  const annotationOnly = selectedPlatforms.includes(ANNOTATION_ONLY);
+  const hasConnector = selectedPlatforms.some(p => p !== ANNOTATION_ONLY);
+
+  // Pin-nudge persistence: remember once the user has clicked "Pin in Chrome"
+  // (there's no way to truly detect the pin — we just dim the nudge when they
+  // tell us they did it). Stored locally so it survives onboarding restarts.
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    chrome.storage.local.get('pinNudgeAcknowledged', r => setPinned(r.pinNudgeAcknowledged === true));
+  }, []);
+  const dismissPinNudge = () => {
+    chrome.storage.local.set({ pinNudgeAcknowledged: true });
+    setPinned(true);
+  };
 
   return (
     <div className="fade-slide-in flex flex-col items-center">
-      {/* Header */}
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
-        <span className="text-accent mb-[var(--nope-space-sm)] text-xs font-semibold uppercase tracking-wider">
+        <span className="text-accent mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider">
           Connectors
         </span>
         <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Where do you track issues?</h1>
         <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
-          Select the platforms you use. You can always add more later from Settings.
+          Pick any trackers you’d like to push issues to, or use Glitches as a standalone annotation tool.
         </p>
       </div>
 
-      {/* Platform grid */}
-      <div className="mb-[var(--nope-space-xl)] grid w-full grid-cols-2 gap-[var(--nope-space-md)]">
-        {PLATFORMS.map(platform => (
-          <PlatformCard
-            key={platform.id}
-            name={platform.name}
-            icon={platform.icon}
-            selected={selectedPlatforms.includes(platform.id)}
-            onToggle={() => onTogglePlatform(platform.id)}
-            disabled={platform.disabled}
-            comingSoon={platform.comingSoon}
-          />
-        ))}
+      <div className="mb-[var(--nope-space-lg)] grid w-full grid-cols-2 gap-[var(--nope-space-md)]">
+        {PLATFORMS.map(platform => {
+          // Jira tile hidden entirely for workspace members — their team Jira
+          // is already connected at the workspace level and personal Jira
+          // creds would conflict with that.
+          if (platform.id === 'jira' && workspaceJiraPreconfigured) return null;
+
+          const disabled = annotationOnly;
+          return (
+            <PlatformCard
+              key={platform.id}
+              name={platform.name}
+              icon={platform.icon}
+              selected={selectedPlatforms.includes(platform.id)}
+              onToggle={() => onTogglePlatform(platform.id)}
+              disabled={disabled}
+            />
+          );
+        })}
+
+        {/* Annotation-only tile sits alongside the trackers. Mutual exclusion
+            is enforced here and in OnboardingApp.togglePlatform — selecting
+            this tile clears all real platforms, and picking any real platform
+            clears this one. */}
+        <PlatformCard
+          name={ANNOTATION_TILE.name}
+          icon={ANNOTATION_TILE.icon}
+          selected={annotationOnly}
+          onToggle={() => onTogglePlatform(ANNOTATION_ONLY)}
+          disabled={hasConnector}
+        />
       </div>
 
-      {/* Navigation buttons */}
-      <div className="flex w-full items-center justify-between">
+      {workspaceJiraPreconfigured && (
+        <div
+          className="mb-[var(--nope-space-lg)] flex w-full items-start gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border p-[var(--nope-card-padding)]"
+          style={{ borderColor: 'var(--nope-border)', background: 'var(--nope-bg-secondary)' }}>
+          <span
+            aria-hidden
+            className="mt-0.5 flex-shrink-0"
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 999,
+              background: 'var(--nope-accent-green)',
+              boxShadow: '0 0 6px var(--nope-accent-green)',
+            }}
+          />
+          <div>
+            <span className="text-text-primary block text-sm font-medium">Jira is set up for your workspace</span>
+            <span className="text-text-tertiary mt-0.5 block text-sm leading-relaxed">
+              Your team’s Jira site is already connected. Tickets you file will post there — no personal token needed.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Pin-extension nudge — inline, always visible on this step. We can't
+          detect the pin state from the extension, so this is purely an
+          illustration + "I pinned it" ack. */}
+      <div
+        className="mb-[var(--nope-space-lg)] w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
+        style={{
+          borderColor: 'var(--nope-border)',
+          background: 'var(--nope-bg-secondary)',
+          opacity: pinned ? 0.7 : 1,
+        }}>
+        <div className="flex items-start gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)]">
+          <div
+            className="flex-shrink-0 rounded-[var(--nope-radius-md)] border"
+            style={{
+              borderColor: 'var(--nope-border)',
+              background: 'var(--nope-bg)',
+              padding: 'var(--nope-space-sm)',
+              width: 120,
+            }}>
+            {/* Miniature of Chrome's extensions puzzle + pin tooltip */}
+            <div
+              className="flex items-center justify-between gap-1 rounded border px-1.5 py-1"
+              style={{ borderColor: 'var(--nope-border)', background: 'var(--nope-bg-tertiary)' }}>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" className="text-text-tertiary">
+                <path
+                  d="M9.75 3.75H7.75C6.64543 3.75 5.75 4.64543 5.75 5.75V18.25C5.75 19.3546 6.64543 20.25 7.75 20.25H18.25C19.3546 20.25 20.25 19.3546 20.25 18.25V5.75C20.25 4.64543 19.3546 3.75 18.25 3.75H16.25"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+                <rect x="8.75" y="1.75" width="6.5" height="4" rx="1" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+              <div className="flex-1 border-b border-dashed" style={{ borderColor: 'var(--nope-border)' }} />
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" style={{ color: 'var(--nope-accent)' }}>
+                <path
+                  d="M12 3V13M12 13L12 21M12 13L8 17M12 13L16 17"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="12" cy="6" r="3" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </div>
+            <span className="text-text-tertiary text-micro mt-1 block text-center">Pin in Chrome</span>
+          </div>
+          <div className="flex-1">
+            <span className="text-text-primary block text-sm font-medium">Pin Glitches to your toolbar</span>
+            <span className="text-text-tertiary mt-0.5 block text-sm leading-relaxed">
+              Click the puzzle icon in Chrome’s toolbar, then the pushpin next to Glitches. Pinned makes the extension
+              one click away on every page.
+            </span>
+            <button
+              onClick={dismissPinNudge}
+              className="text-accent mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent p-0 text-sm underline-offset-2 hover:underline">
+              {pinned ? 'Pinned ✓' : 'Done, I pinned it'}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <nav className="flex w-full items-center justify-between">
         <button onClick={onBack} className="btn btn-secondary">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
             <path
@@ -110,12 +258,12 @@ export default function PlatformStep({ onNext, onBack, selectedPlatforms, onTogg
         <button
           onClick={onNext}
           disabled={!hasSelection}
-          className={`btn btn-primary ${
-            hasSelection ? 'cursor-pointer hover:opacity-90' : 'cursor-not-allowed opacity-40'
-          }`}>
+          className={`btn btn-primary ${hasSelection ? 'cursor-pointer hover:opacity-90' : 'cursor-not-allowed opacity-40'}`}>
           Continue
         </button>
-      </div>
+      </nav>
     </div>
   );
 }
+
+export { ANNOTATION_ONLY };

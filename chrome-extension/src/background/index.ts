@@ -483,6 +483,26 @@ chrome.runtime.onMessage.addListener(
     // Only accept messages from our own extension
     if (sender.id !== chrome.runtime.id) return false;
 
+    if (message.type === 'COMPLETE_ONBOARDING') {
+      // Last step of the welcome-flow v2 onboarding tour. The onboarding tab
+      // calls window.close() right after this message, so we need to pick
+      // the *next* tab to host the side panel — not the onboarding tab
+      // itself (which is about to disappear) and not any other
+      // chrome-extension:// page the user might have open.
+      void (async () => {
+        const tabs = await chrome.tabs.query({ currentWindow: true });
+        const onboardingTabId = sender.tab?.id;
+        const candidate =
+          tabs.find(t => t.id !== onboardingTabId && t.url && /^https?:\/\//.test(t.url)) ??
+          tabs.find(t => t.id !== onboardingTabId);
+        if (candidate?.id !== undefined) {
+          await chrome.tabs.update(candidate.id, { active: true }).catch(() => {});
+          await chrome.sidePanel.open({ tabId: candidate.id }).catch(() => {});
+        }
+        sendResponse({ success: true });
+      })();
+      return true;
+    }
     if (message.type === 'ACTIVATE_TOOL') {
       isEntitled().then(entitled => {
         if (!entitled) {
@@ -1646,18 +1666,6 @@ const handleShowIssuesPanel = async (message: ShowIssuesPanelMessage) => {
   }
 };
 
-/** Theme icon colors — maps theme family to the target tint color [r,g,b].
- *  `classic` uses the full-color brand mark (no tint). All other families tint
- *  the icon to their dark-variant accent so the action icon reads as the active theme. */
-const THEME_ICON_COLORS: Record<string, [number, number, number]> = {
-  classic: [139, 92, 246], // fallback to brand purple (unused — classic ships full-color mark)
-  'ask-phill': [240, 58, 63], // red #F03A3F (ask-phill-dark accent)
-  'mission-control': [92, 234, 212], // cyan #5CEAD4
-  'field-manual': [232, 163, 61], // amber #E8A33D
-  observatory: [167, 139, 250], // violet #A78BFA
-  strix: [255, 219, 50], // yellow #FFDB32
-};
-
 const DEFAULT_ICON_PATHS = {
   '16': 'icon-16.png',
   '32': 'icon-32.png',
@@ -1665,44 +1673,16 @@ const DEFAULT_ICON_PATHS = {
   '128': 'icon-128.png',
 };
 
+// Previously this function tinted every non-transparent pixel of the icon to
+// a single RGB to "theme" the toolbar icon — which destroyed the silhouette
+// and left users looking at a flat red/yellow square. Now we always ship the
+// full-colour brand mark and let the theme manifest only affect the UI, not
+// the toolbar icon. The `family` parameter is kept for signature stability
+// with existing callers (UPDATE_ICON_THEME message + startup) but intentionally
+// ignored.
 const updateIconForTheme = async (family: string) => {
-  // Classic = full-color Glitches brand mark. Tinting every non-transparent pixel
-  // to a single RGB would destroy the gradient, so just hand Chrome the full icon
-  // set and let it pick per DPI.
-  const targetColor = THEME_ICON_COLORS[family];
-  if (family === 'classic' || family === 'default' || !targetColor) {
-    await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
-    return;
-  }
-
-  // Branded themes (ask-phill, strix) still want a single-color accent —
-  // tint the 128px source so the result looks right even on high-DPI.
-  try {
-    const response = await fetch(chrome.runtime.getURL('icon-128.png'));
-    const blob = await response.blob();
-    const bitmap = await createImageBitmap(blob);
-
-    const canvas = new OffscreenCanvas(128, 128);
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.drawImage(bitmap, 0, 0, 128, 128);
-    const imageData = ctx.getImageData(0, 0, 128, 128);
-    const data = imageData.data;
-
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 0) {
-        data[i] = targetColor[0];
-        data[i + 1] = targetColor[1];
-        data[i + 2] = targetColor[2];
-      }
-    }
-
-    ctx.putImageData(imageData, 0, 0);
-    await chrome.action.setIcon({ imageData: imageData as unknown as ImageData });
-  } catch {
-    await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
-  }
+  void family;
+  await chrome.action.setIcon({ path: DEFAULT_ICON_PATHS });
 };
 
 // Apply saved theme icon on startup (falls back through legacy key)

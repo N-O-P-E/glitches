@@ -34,6 +34,7 @@ export default function AccordionStep({
         requestAnimationFrame(() => setHeight(0));
       });
     }
+    return undefined;
   }, [open]);
 
   return (
