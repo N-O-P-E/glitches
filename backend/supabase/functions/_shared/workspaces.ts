@@ -2,7 +2,8 @@
 //
 // Patterns:
 //  - All functions use the service-role Supabase client (caller auth is done
-//    upstream via verifyGoogleAccessToken).
+//    upstream via `requireJwtCaller`, which verifies the entitlement JWT
+//    minted by `activate` and returns the caller's email).
 //  - Errors throw `WorkspaceError` with an `.httpStatus` so handlers map them
 //    to HTTP codes without repeating try/catch pyramids.
 
@@ -139,13 +140,4 @@ export function normalizeEmails(raw: string[]): string[] {
     if (v && v.includes('@')) set.add(v);
   }
   return [...set];
-}
-
-/** Cryptographically-random invite token (32 bytes, base64url, ~43 chars). */
-export function generateInviteToken(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
