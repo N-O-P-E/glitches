@@ -17,7 +17,8 @@ Deno.serve(async req => {
   try {
     event = await stripe.webhooks.constructEventAsync(raw, sig, secret);
   } catch (e) {
-    return new Response(`bad_signature: ${e}`, { status: 400 });
+    console.error('stripe_webhook_bad_signature', String(e));
+    return new Response('bad_signature', { status: 400 });
   }
 
   const supa = serviceClient();
