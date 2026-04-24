@@ -1,4 +1,4 @@
-import { useIsSuperAdmin } from '@extension/shared';
+import { resolveFamilyLabel, useIsSuperAdmin } from '@extension/shared';
 import { SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
 
@@ -191,6 +191,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
             {THEME_FAMILIES.map(f => {
               const active = family === f.value;
+              const branded = isSuperAdmin && showBranding;
+              const displayLabel = resolveFamilyLabel(f.value, f.label, branded);
               return (
                 <button
                   key={f.value}
@@ -215,7 +217,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                     }}
                   />
                   <span className="text-text-primary truncate text-xs font-semibold" style={{ minWidth: 0, flex: 1 }}>
-                    {f.label}
+                    {displayLabel}
                   </span>
                 </button>
               );

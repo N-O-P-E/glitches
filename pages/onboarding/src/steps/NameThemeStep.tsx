@@ -1,5 +1,5 @@
 import { applyTheme } from '../lib/applyTheme';
-import { useIsSuperAdmin } from '@extension/shared';
+import { resolveFamilyLabel, useIsSuperAdmin } from '@extension/shared';
 import { useEffect, useState } from 'react';
 import type { ReactElement } from 'react';
 
@@ -170,6 +170,8 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
           <div className="grid gap-[var(--nope-space-sm)]" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
             {THEME_FAMILIES.map(f => {
               const active = family === f.value;
+              const branded = isSuperAdmin && showBranding;
+              const displayLabel = resolveFamilyLabel(f.value, f.label, branded);
               return (
                 <button
                   key={f.value}
@@ -194,7 +196,7 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
                     }}
                   />
                   <span className="text-text-primary truncate text-sm font-semibold" style={{ minWidth: 0, flex: 1 }}>
-                    {f.label}
+                    {displayLabel}
                   </span>
                 </button>
               );

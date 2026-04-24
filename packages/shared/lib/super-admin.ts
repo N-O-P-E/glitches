@@ -1,8 +1,8 @@
-// Super-admin gate for the Studio N.O.P.E. team. Used to hide client-brand
-// themes (Ink / Voltage — internally stored as ask-phill / strix for backward
-// compat) and the associated footer branding from everyone who isn't on the
-// team. The check is purely client-side today and reads `auth.email` from
-// chrome.storage.local; it's a UX gate, not a security boundary.
+// Super-admin gate for the Studio N.O.P.E. team. Used to show the "Show
+// theme branding" toggle (which swaps neutral theme labels for the actual
+// client brand names — Ink -> Ask Phill, Voltage -> Strix). The check is
+// purely client-side today and reads `auth.email` from chrome.storage.local;
+// it's a UX gate, not a security boundary.
 
 import { useEffect, useState } from 'react';
 
@@ -20,13 +20,17 @@ const SUPER_ADMIN_EMAIL_ALLOWLIST = new Set<string>([
 const SUPER_ADMIN_EMAIL_DOMAINS = new Set<string>(['studionope.nl']);
 
 // Theme families that wrap Studio N.O.P.E. client-brand design systems.
-// Visible to everyone (labelled "Ink" / "Voltage" — storage still uses the
-// legacy ask-phill / strix values). The set is kept around so individual
-// surfaces can still gate specific behaviour by family if needed, but theme
-// visibility is no longer filtered.
-export const GATED_THEME_FAMILIES = new Set<string>(['ask-phill', 'strix']);
+// Visible to everyone, labelled with their neutral names ("Ink" / "Voltage")
+// by default. Super admins who enable the "Show theme branding" toggle get
+// the actual client brand names surfaced in place of the neutral labels.
+const GATED_THEME_FAMILIES = new Set<string>(['ask-phill', 'strix']);
 
-export const isSuperAdminEmail = (email?: string | null): boolean => {
+const BRANDED_LABEL_OVERRIDES: Record<string, string> = {
+  'ask-phill': 'Ask Phill',
+  strix: 'Strix',
+};
+
+const isSuperAdminEmail = (email?: string | null): boolean => {
   if (!email) return false;
   const lower = email.trim().toLowerCase();
   if (!lower) return false;
@@ -40,7 +44,7 @@ export const isSuperAdminEmail = (email?: string | null): boolean => {
 // Reactively track whether the active extension user is a super admin. Reads
 // `auth.email` on mount and subscribes to storage changes so sign-out /
 // account switch propagates without a reload.
-export const useIsSuperAdmin = (): boolean => {
+const useIsSuperAdmin = (): boolean => {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
 
   useEffect(() => {
@@ -61,4 +65,16 @@ export const useIsSuperAdmin = (): boolean => {
 
 // Sync variant for non-React code (background scripts, helper modules).
 // Pass the already-resolved email rather than re-reading storage.
-export const isGatedFamily = (family: string): boolean => GATED_THEME_FAMILIES.has(family);
+const isGatedFamily = (family: string): boolean => GATED_THEME_FAMILIES.has(family);
+
+// Returns the branded label when `branded` is true and the family is one of
+// the client-brand themes; otherwise returns the neutral label unchanged.
+// Pure function — safe to call from anywhere.
+const resolveFamilyLabel = (family: string, neutralLabel: string, branded: boolean): string => {
+  if (branded && BRANDED_LABEL_OVERRIDES[family]) {
+    return BRANDED_LABEL_OVERRIDES[family];
+  }
+  return neutralLabel;
+};
+
+export { GATED_THEME_FAMILIES, isGatedFamily, isSuperAdminEmail, resolveFamilyLabel, useIsSuperAdmin };

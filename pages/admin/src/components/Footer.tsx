@@ -1,4 +1,4 @@
-import { useIsSuperAdmin } from '@extension/shared';
+import { resolveFamilyLabel, useIsSuperAdmin } from '@extension/shared';
 import { useEffect, useState } from 'react';
 
 type ThemeFamily = 'classic' | 'ask-phill' | 'mission-control' | 'field-manual' | 'observatory' | 'strix';
@@ -66,8 +66,9 @@ export const Footer = () => {
     chrome.runtime.sendMessage({ type: 'UPDATE_ICON_THEME', payload: { family: next } }).catch(() => {});
   };
 
-  const showThemeLabel = isSuperAdmin && showBranding;
-  const currentLabel = (THEME_FAMILIES.find(f => f.value === family)?.label ?? 'Classic').toUpperCase();
+  const branded = isSuperAdmin && showBranding;
+  const currentFamilyInfo = THEME_FAMILIES.find(f => f.value === family);
+  const currentLabel = resolveFamilyLabel(family, currentFamilyInfo?.label ?? 'Classic', branded).toUpperCase();
   const version = (() => {
     try {
       return chrome.runtime.getManifest().version;
@@ -160,7 +161,7 @@ export const Footer = () => {
               letterSpacing: '0.08em',
               color: 'var(--nope-text-tertiary)',
             }}>
-            <span style={{ color: 'var(--nope-accent)' }}>{showThemeLabel ? currentLabel : 'NOPE'}</span>
+            <span style={{ color: 'var(--nope-accent)' }}>{currentLabel}</span>
             {version && (
               <>
                 <span aria-hidden style={{ color: 'var(--nope-border)' }}>
