@@ -101,8 +101,8 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
     setJwt(null);
     setDevices([]);
     // Match operations: once signed out, the options page has nothing to show —
-    // redirect to the bundled pricing page so the user can sign back in / resubscribe.
-    window.location.replace(chrome.runtime.getURL('pricing/index.html'));
+    // redirect to the welcome page so the user can sign back in / resubscribe.
+    window.location.replace(chrome.runtime.getURL('welcome/index.html'));
   };
 
   // Not signed in — render nothing (card only visible when signed in)
