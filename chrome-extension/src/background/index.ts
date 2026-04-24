@@ -290,7 +290,18 @@ const resolveOverlayTheme = (themeIdOrFamily?: string, baseTheme?: string): Over
   return baseTheme === 'light' ? DEFAULT_OVERLAY_THEME_LIGHT : DEFAULT_OVERLAY_THEME_DARK;
 };
 
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(console.error);
+// Chrome opens the side panel automatically on action-click when this is
+// true. The key reason we keep it on (and don't drive `chrome.sidePanel.open()`
+// ourselves) is that the chrome.sidePanel.open API requires the synchronous
+// user gesture context from the action click — any `await` in the handler
+// consumes that gesture and the open call fails with
+// "`sidePanel.open()` may only be called in response to a user gesture."
+// So we let Chrome handle the open synchronously, and in parallel the
+// action.onClicked listener below does any tab routing (welcome /
+// workspace-setup / onboarding). The side panel's Gate bounces the user to
+// the welcome tab if they open the panel without valid credentials, so the
+// "always open the panel" default is safe.
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
 
 const openOrFocusTab = async (relPath: string) => {
   const url = chrome.runtime.getURL(relPath);
@@ -305,25 +316,32 @@ const openOrFocusTab = async (relPath: string) => {
   await chrome.tabs.create({ url });
 };
 
-chrome.action.onClicked.addListener(async tab => {
+chrome.action.onClicked.addListener(async () => {
+  // Chrome has already opened the side panel for us (see
+  // setPanelBehavior({ openPanelOnActionClick: true }) above). Our job here
+  // is the inverse: if the user isn't in a state where the side panel is
+  // useful, open the tab they actually need. The side panel itself will
+  // render a brief "Redirecting…" if state is invalid, then close when they
+  // move to the welcome/onboarding tab.
   const {
     'auth.email': email,
     'auth.key': key,
     onboardingCompleted,
-  } = await chrome.storage.local.get(['auth.email', 'auth.key', 'onboardingCompleted']);
+    'auth.entitlementCache': cache,
+  } = await chrome.storage.local.get(['auth.email', 'auth.key', 'onboardingCompleted', 'auth.entitlementCache']);
 
   if (!email || !key) {
     await openOrFocusTab('welcome/index.html');
     return;
   }
 
-  const entitled = await isEntitled();
+  const entitled =
+    cache && cache.expiresAt > Date.now() && (cache.claims?.status === 'active' || cache.claims?.status === 'trialing');
   if (!entitled) {
     await openOrFocusTab('welcome/index.html');
     return;
   }
 
-  const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
   const claims = cache?.claims;
   const needsWorkspaceSetup = claims?.is_workspace_owner && !claims?.workspace_site_url;
   if (needsWorkspaceSetup) {
@@ -336,7 +354,7 @@ chrome.action.onClicked.addListener(async tab => {
     return;
   }
 
-  if (tab.id !== undefined) await chrome.sidePanel.open({ tabId: tab.id });
+  // Fully onboarded: Chrome already opened the side panel. Nothing to do.
 });
 
 const isEntitled = async (): Promise<boolean> => {
