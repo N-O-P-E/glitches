@@ -3,111 +3,199 @@ import DotGridBackground from './components/DotGridBackground';
 import { Footer } from './components/Footer';
 import { initTheme } from './lib/applyTheme';
 import { useEffect, useState } from 'react';
+import type { ReactElement } from 'react';
 
-// The five things Glitches does. Each tile behaves as a hover-lift card so
-// the screen reads as a grid of tactile chips rather than a flat list.
-const FEATURES = [
+// ---------------------------------------------------------------
+// Feature icons — ported verbatim from glitches-website/Home.tsx
+// so the welcome surface matches the marketing site's feature grid
+// exactly. Custom shapes (SelectIcon, PencilIcon, InspectIcon,
+// RecordIcon, AutoFixIcon) plus three lucide icons (GitBranch, Zap,
+// Palette) re-rendered as inline SVG so we don't depend on
+// lucide-react inside the extension.
+// ---------------------------------------------------------------
+
+type IconProps = { size?: number; color?: string };
+
+const SelectIcon = ({ size = 36, color = '#6A87FF' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M5.7 3.75V3.75C4.62304 3.75 3.75 4.62305 3.75 5.7V5.75M18.25 3.75V3.75C19.3546 3.75 20.25 4.64543 20.25 5.75V5.75M3.75 18.25V18.3C3.75 19.377 4.62304 20.25 5.7 20.25V20.25M18.25 20.25V20.25C19.3546 20.25 20.25 19.3546 20.25 18.25V18.25M10.25 3.75H13.75M20.25 10.25V13.75M13.75 20.25H10.25M3.75 13.75V10.25"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const PencilIcon = ({ size = 36, color = '#C77FCB' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M12 2.75C6.89137 2.75 2.75 6.89137 2.75 12C2.75 17.1086 6.89137 21.25 12 21.25C17.1086 21.25 21.25 17.1086 21.25 12C21.25 4.29167 9.94444 5.31944 8.40278 9.94444"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const InspectIcon = ({ size = 36, color = '#E5CA55' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M3.75 4.75C3.75 4.19772 4.19772 3.75 4.75 3.75H7.25C7.80228 3.75 8.25 4.19772 8.25 4.75V7.25C8.25 7.80228 7.80228 8.25 7.25 8.25H4.75C4.19772 8.25 3.75 7.80228 3.75 7.25V4.75Z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M15.75 4.75C15.75 4.19772 16.1977 3.75 16.75 3.75H19.25C19.8023 3.75 20.25 4.19772 20.25 4.75V7.25C20.25 7.80228 19.8023 8.25 19.25 8.25H18H16.75C16.1977 8.25 15.75 7.80228 15.75 7.25V6V4.75Z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M3.75 16.75C3.75 16.1977 4.19772 15.75 4.75 15.75H7C7.55228 15.75 8 16.1977 8 16.75V18V19.25C8 19.8023 7.55228 20.25 7 20.25H4.75C4.19772 20.25 3.75 19.8023 3.75 19.25V16.75Z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M19.7473 14.2136L12.9157 12.2617C12.5164 12.1476 12.1471 12.5169 12.2613 12.9162L14.2131 19.7478C14.3436 20.2045 14.9631 20.2716 15.1883 19.8533L16.7456 16.9612C16.7947 16.87 16.8695 16.7952 16.9607 16.7461L19.8528 15.1888C20.2711 14.9636 20.204 14.3441 19.7473 14.2136Z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="square"
+      strokeLinejoin="round"
+    />
+    <path d="M15.75 6H8.25" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M6 8.25V15.75" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M18 8.25V10.25" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M8 18H10.25" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const RecordIcon = ({ size = 36, color = '#F18D72' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="12" cy="12" r="9.25" stroke={color} strokeWidth={1.5} />
+    <circle cx="12" cy="12" r="4" fill={color} />
+  </svg>
+);
+
+const AutoFixIcon = ({ size = 44, color = '#D77757' }: IconProps) => (
+  <svg width={size} height={(size * 141) / 208} viewBox="0 0 208 141" fill="none" aria-hidden="true">
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M182 56H208V84H182V112H169V140.5H156V112H143V140.5H130V112H78V140.5H65V112H52V140.5H39V112H26V84H0V56H26V0H182V56ZM52 28V56H65V28H52ZM143 28V56H156V28H143Z"
+      fill={color}
+    />
+  </svg>
+);
+
+// lucide-react icons used on marketing site — inlined here.
+const GitBranchIcon = ({ size = 36, color = '#7AD396' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <line x1="6" y1="3" x2="6" y2="15" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="18" cy="6" r="3" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="6" cy="18" r="3" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M18 9a9 9 0 0 1-9 9" stroke={color} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const ZapIcon = ({ size = 36, color = '#D95C5C' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path
+      d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+const PaletteIcon = ({ size = 36, color = '#C77FCB' }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <circle cx="13.5" cy="6.5" r="0.5" fill={color} stroke={color} strokeWidth={1.5} />
+    <circle cx="17.5" cy="10.5" r="0.5" fill={color} stroke={color} strokeWidth={1.5} />
+    <circle cx="8.5" cy="7.5" r="0.5" fill={color} stroke={color} strokeWidth={1.5} />
+    <circle cx="6.5" cy="12.5" r="0.5" fill={color} stroke={color} strokeWidth={1.5} />
+    <path
+      d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"
+      stroke={color}
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+// Full 8-feature set lifted verbatim from glitches-website/Home.tsx:198.
+// Colors echo the hero FloatingIcons palette — keep in sync with the
+// marketing site when copy or colors change.
+type Feature = {
+  title: string;
+  description: string;
+  icon: ReactElement;
+};
+
+const FEATURES: Feature[] = [
   {
-    title: 'Annotate screenshots',
-    description: 'Select, draw, and comment on exactly what’s wrong',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M3.75 5.75C3.75 5.19772 4.19772 4.75 4.75 4.75H19.25C19.8023 4.75 20.25 5.19772 20.25 5.75V17.25C20.25 17.8023 19.8023 18.25 19.25 18.25H4.75C4.19772 18.25 3.75 17.8023 3.75 17.25V5.75Z"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path d="M7.75 21.25H16.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        <path
-          d="M8.75 9.75L11.25 12.25L8.75 14.75"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
+    title: 'Select & Highlight',
+    description:
+      'Draw color-coded regions over any part of the page to pinpoint exactly what you are talking about. No more vague bug reports or ambiguous screenshots.',
+    icon: <SelectIcon />,
   },
   {
-    title: 'Inspect the DOM',
-    description: 'Click an element to capture its HTML, styles, and position',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M4 4L11.5 11.5M11.5 11.5L4 19M11.5 11.5L19 4M11.5 11.5L19 19"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="11.5" cy="11.5" r="2" fill="currentColor" />
-      </svg>
-    ),
+    title: 'Canvas Annotations',
+    description:
+      'Draw arrows, circle problem areas, add text callouts, or paste images directly on top of the capture. Everything lands in the issue as a single annotated image.',
+    icon: <PencilIcon />,
   },
   {
-    title: 'Record screen + mic',
-    description: 'Capture a quick video with voice narration to show the issue',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <circle
-          cx="12"
-          cy="12"
-          r="8.25"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <circle cx="12" cy="12" r="3.25" fill="currentColor" />
-      </svg>
-    ),
+    title: 'DOM Inspector',
+    description:
+      'Click any element to capture its HTML, CSS classes, and computed dimensions. Developers get the exact selector they need to fix it, right inside the ticket.',
+    icon: <InspectIcon />,
   },
   {
-    title: 'Ship to GitHub, Jira, Productive',
-    description: 'Post to any of your trackers — or all of them at once',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M9.75027 5.52371L10.7168 4.55722C13.1264 2.14759 17.0332 2.14759 19.4428 4.55722C21.8524 6.96684 21.8524 10.8736 19.4428 13.2832L18.4742 14.2519M5.52886 9.74513L4.55722 10.7168C2.14759 13.1264 2.1476 17.0332 4.55722 19.4428C6.96684 21.8524 10.8736 21.8524 13.2832 19.4428L14.2478 18.4782M9.5 14.5L14.5 9.5"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-        />
-      </svg>
-    ),
+    title: 'Screen Recording',
+    description:
+      'Record your screen with optional microphone narration and toggle the mic mid-recording. Videos embed inline in the GitHub issue, playable without a download.',
+    icon: <RecordIcon />,
   },
   {
-    title: 'Auto-fix with Claude Code',
-    description: 'GitHub issues can trigger automatic PRs via Claude Code',
-    icon: (
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <path
-          d="M3.75 20.2497L11.5 12.4998"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        <path
-          d="M17.8386 5.50854C18.2497 5.33894 18.6611 5.75028 18.4915 6.16142L17.2278 9.22477C17.1563 9.3981 17.1878 9.59686 17.3094 9.73961L19.4578 12.2625C19.7461 12.6012 19.482 13.1195 19.0386 13.0852L15.7347 12.83C15.5478 12.8156 15.3685 12.907 15.2703 13.0667L13.5347 15.8896C13.3018 16.2685 12.7272 16.1775 12.6228 15.7452L11.8445 12.5241C11.8004 12.3419 11.6581 12.1996 11.4759 12.1555L8.25484 11.3772C7.82253 11.2728 7.73153 10.6982 8.1104 10.4653L10.9333 8.72974C11.093 8.63154 11.1844 8.45224 11.17 8.2653L10.9148 4.96139C10.8805 4.51796 11.3989 4.25386 11.7375 4.54221L14.2604 6.69064C14.4031 6.8122 14.6019 6.84368 14.7752 6.77218L17.8386 5.50854Z"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    ),
+    title: 'Auto-Fix with Claude Code',
+    description:
+      'Let Claude analyze the report, the DOM context, and the codebase, then open a pull request with a proposed fix. Powered by Claude Code.',
+    icon: <AutoFixIcon size={44} />,
+  },
+  {
+    title: 'GitHub Integration',
+    description:
+      'Issues are created with labels, assignees, and a target branch baked in. Environment data, console errors, and network state all attached automatically.',
+    icon: <GitBranchIcon />,
+  },
+  {
+    title: 'Smart Context',
+    description:
+      'Browser, viewport size, URL, Shopify shop data, console errors, and network failures travel with every report. Less back-and-forth, faster resolution.',
+    icon: <ZapIcon />,
+  },
+  {
+    title: 'Custom Themes',
+    description:
+      'Unlock brand themes with activation codes. Theme colors apply across the side panel, overlay, and capture UI so the tool feels native to your stack.',
+    icon: <PaletteIcon />,
   },
 ];
 
-// Integration marquee — cribbed from marketing-site/IntegrationsMarquee so the
-// welcome surface ships the same six logos the site advertises. GitHub,
-// Productive, Claude, Shopify are brand PNGs/SVGs copied into public/; Jira
-// and Chrome are inline SVG because they don't ship an asset file.
+// Integration chip row — from glitches-website/Home.tsx's IntegrationsMarquee.
 const INTEGRATIONS = [
-  { name: 'GitHub', src: './github-mark.svg', inline: null as JSX.Element | null },
+  { name: 'GitHub', src: './github-mark.svg', inline: null as ReactElement | null },
   {
     name: 'Jira',
     src: null,
@@ -157,23 +245,24 @@ const GlitchesMark = () => (
   <img
     src="./icon-128.png"
     alt="Glitches"
-    width={64}
-    height={64}
+    width={72}
+    height={72}
     className="mb-[var(--nope-space-lg)] rounded-[var(--nope-radius-lg)]"
   />
 );
 
-// Feature tile — mirrors the marketing-site card pattern (glitches-website
-// Home.tsx line 581): rounded-2xl, subtle fill, accent-border on hover. Icon
-// top-left, heading + description stacked below. Sized up for a grid-2
-// layout on the welcome landing.
-const FeatureTile = ({ title, description, icon }: (typeof FEATURES)[number]) => {
+// Feature tile — matches glitches-website/Home.tsx:581. Bare icon on a
+// subtle fill, serif title, body description. Hover brightens the border
+// to the accent-subtle tint. Per-feature colors live on the icon itself,
+// not on a badge — the marketing site uses the coloured icon as the
+// visual anchor and we do the same here.
+const FeatureTile = ({ title, description, icon }: Feature) => {
   const [hovered, setHovered] = useState(false);
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="flex flex-col gap-[var(--nope-space-md)] rounded-[var(--nope-radius-xl)] border p-[var(--nope-space-xl)]"
+      className="flex h-full flex-col gap-[var(--nope-space-md)] rounded-[var(--nope-radius-2xl)] border p-[var(--nope-space-xl)]"
       style={{
         background: 'var(--nope-bg-secondary)',
         borderColor: hovered ? 'var(--nope-accent-25)' : 'var(--nope-border)',
@@ -182,19 +271,13 @@ const FeatureTile = ({ title, description, icon }: (typeof FEATURES)[number]) =>
         transition:
           'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-normal) var(--nope-ease-out-cubic), transform var(--nope-duration-normal) var(--nope-ease-out-cubic)',
       }}>
-      <span
-        className="flex h-12 w-12 items-center justify-center rounded-[var(--nope-radius-md)]"
-        style={{
-          background: 'var(--nope-accent-10)',
-          color: 'var(--nope-accent)',
-          border: '1px solid var(--nope-accent-15)',
-        }}>
-        {icon}
-      </span>
-      <div className="flex flex-col gap-[var(--nope-space-xs)]">
-        <span className="text-text-primary text-lg font-semibold leading-tight">{title}</span>
-        <span className="text-text-secondary text-sm leading-relaxed">{description}</span>
-      </div>
+      <div className="flex h-11 items-center">{icon}</div>
+      <h3
+        className="text-text-primary text-xl font-semibold"
+        style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))', letterSpacing: '-0.01em' }}>
+        {title}
+      </h3>
+      <p className="text-text-secondary text-sm leading-relaxed">{description}</p>
     </div>
   );
 };
@@ -227,24 +310,25 @@ const WelcomeApp = () => {
       <DotGridBackground />
 
       <main className="relative z-[1] flex min-h-screen items-center justify-center px-6 pb-24 pt-16">
-        <div className="w-full max-w-3xl">
+        <div className="w-full max-w-4xl">
           {mode === 'landing' ? (
             <div className="fade-slide-in flex flex-col items-center">
               <GlitchesMark />
-              <h1 className="text-text-primary text-4xl font-semibold tracking-tight">Welcome to Glitches</h1>
-              <p className="text-text-secondary mt-[var(--nope-space-md)] max-w-lg text-center text-base leading-relaxed">
+              <h1
+                className="text-text-primary text-center text-5xl font-semibold tracking-tight"
+                style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))' }}>
+                Welcome to Glitches
+              </h1>
+              <p className="text-text-secondary mt-[var(--nope-space-md)] max-w-xl text-center text-base leading-relaxed">
                 Report visual bugs directly from your browser — annotated screenshots, screen recordings, DOM
                 inspection, and full context, straight to your issue tracker.
               </p>
 
-              {/* Feature tiles — 2-column grid of marketing-site-style cards.
-                  Odd count (5) leaves one orphan; we span it across both
-                  columns so the last card reads as a full-width closing row. */}
-              <div className="stagger-in mt-[var(--nope-space-2xl)] grid w-full grid-cols-1 gap-[var(--nope-space-md)] sm:grid-cols-2">
-                {FEATURES.map((feature, i) => (
-                  <div key={feature.title} className={i === FEATURES.length - 1 ? 'sm:col-span-2' : ''}>
-                    <FeatureTile {...feature} />
-                  </div>
+              {/* 8 feature tiles — 2 cols on small, 4 cols on large, matches
+                  the marketing-site feature grid at Home.tsx:574. */}
+              <div className="stagger-in mt-[var(--nope-space-2xl)] grid w-full grid-cols-1 gap-[var(--nope-space-md)] sm:grid-cols-2 lg:grid-cols-4">
+                {FEATURES.map(feature => (
+                  <FeatureTile key={feature.title} {...feature} />
                 ))}
               </div>
 
@@ -258,9 +342,8 @@ const WelcomeApp = () => {
                 </div>
               </div>
 
-              {/* CTAs — primary sells the plan, secondary is a real bordered
-                  button ("Activate or login") so returning users have a
-                  genuine control rather than a quiet text link. */}
+              {/* CTAs — primary accent button, secondary real bordered button
+                  (not a link) for returning users with a key. */}
               <div className="mt-[var(--nope-space-2xl)] flex w-full flex-col items-center gap-[var(--nope-space-sm)]">
                 <a
                   href="https://glitches.studionope.nl/pricing"
@@ -292,7 +375,11 @@ const WelcomeApp = () => {
           ) : (
             <div className="fade-slide-in flex flex-col items-center">
               <GlitchesMark />
-              <h1 className="text-text-primary text-3xl font-semibold tracking-tight">Activate your key</h1>
+              <h1
+                className="text-text-primary text-3xl font-semibold tracking-tight"
+                style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))' }}>
+                Activate your key
+              </h1>
               <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-center text-sm leading-relaxed">
                 Paste the email you bought with and the key from your activation email.
               </p>
