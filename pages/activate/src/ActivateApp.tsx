@@ -48,18 +48,20 @@ const ActivateApp = () => {
         setStatus('success');
         setMessage('Activated! Redirecting…');
 
+        // Navigate the current tab forward — don't open a new tab and close
+        // this one (that pattern briefly leaves the user on whatever was
+        // behind, usually glitches-website/activate). If there's no target
+        // page to navigate to (returning user, already onboarded), land on
+        // a success screen and let them close the tab themselves.
         const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
         const needsWorkspaceSetup = json.claims.is_workspace_owner && !json.claims.workspace_site_url;
-        const target = needsWorkspaceSetup
-          ? 'workspace-setup/index.html'
-          : onboardingCompleted
-            ? null
-            : 'onboarding/index.html';
-        if (target) {
-          await chrome.tabs.create({ url: chrome.runtime.getURL(target) });
+        if (needsWorkspaceSetup) {
+          window.location.replace(chrome.runtime.getURL('workspace-setup/index.html'));
+        } else if (!onboardingCompleted) {
+          window.location.replace(chrome.runtime.getURL('onboarding/index.html'));
+        } else {
+          setMessage('You’re activated. Click the Glitches icon in your toolbar to open the side panel.');
         }
-        const currentTab = await chrome.tabs.getCurrent();
-        if (currentTab?.id) await chrome.tabs.remove(currentTab.id);
       } catch (e) {
         setStatus('error');
         setMessage(`Network error: ${String(e)}`);

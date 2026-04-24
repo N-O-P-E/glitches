@@ -30,6 +30,7 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
   const [key, setKey] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [succeeded, setSucceeded] = useState(false);
 
   const submit = async () => {
     setSubmitting(true);
@@ -57,17 +58,60 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
 
       const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
       const needsWorkspaceSetup = json.claims.is_workspace_owner && !json.claims.workspace_site_url;
+
+      // Navigate the current tab forward. Don't spawn new tabs — keeps the
+      // flow single-threaded and avoids the previous bug where closing the
+      // welcome tab left the user focused on whatever was behind it.
       if (needsWorkspaceSetup) {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('workspace-setup/index.html') });
+        window.location.replace(chrome.runtime.getURL('workspace-setup/index.html'));
       } else if (!onboardingCompleted) {
-        await chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/index.html') });
+        window.location.replace(chrome.runtime.getURL('onboarding/index.html'));
+      } else {
+        setSucceeded(true);
       }
-      const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (tabs[0]?.id) await chrome.tabs.remove(tabs[0].id);
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (succeeded) {
+    return (
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 16,
+          alignItems: 'center',
+          maxWidth: 360,
+          margin: '0 auto',
+          textAlign: 'center',
+        }}>
+        <div
+          style={{
+            width: 56,
+            height: 56,
+            borderRadius: '50%',
+            background: 'rgba(34, 197, 94, 0.12)',
+            border: '1px solid rgba(34, 197, 94, 0.4)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: 28,
+            color: '#22c55e',
+          }}>
+          ✓
+        </div>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 600, color: '#fafafa' }}>You&apos;re activated</h2>
+        <p style={{ margin: 0, color: '#a3a3a3', fontSize: 14, lineHeight: 1.55 }}>
+          Click the Glitches icon in your Chrome toolbar to open the side panel and start reporting issues. You can
+          close this tab.
+        </p>
+        <button onClick={() => window.close()} style={{ ...buttonStyle, marginTop: 8 }}>
+          Close tab
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div
