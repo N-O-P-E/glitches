@@ -1,19 +1,18 @@
 // update-member/index.ts
 // Admin changes another member's role and/or assigned project.
-// Input:  { googleAccessToken, workspaceId, email, role?, projectKey?, projectName? }
+// Input:  { workspaceId, email, role?, projectKey?, projectName? }  (JWT in Authorization header)
 // Output: { ok }
 //
 // Rules: cannot target the workspace owner (use transfer-ownership). Promoting
 // to client requires project fields; demoting from client clears them.
 
 import { preflight } from '../_shared/cors.ts';
-import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { requireJwtCaller } from '../_shared/auth.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { errorResponse, json } from '../_shared/http.ts';
 import { WorkspaceError, requireAdmin } from '../_shared/workspaces.ts';
 
 interface Body {
-  googleAccessToken?: string;
   workspaceId?: string;
   email?: string;
   role?: 'admin' | 'employee' | 'client';
@@ -27,10 +26,17 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
   try {
-    const body = (await req.json().catch(() => null)) as Body | null;
-    if (!body?.googleAccessToken || !body.workspaceId || !body.email) return json({ error: 'missing_fields' }, 400);
+    let caller;
+    try {
+      caller = await requireJwtCaller(req);
+    } catch (e) {
+      return json({ error: 'unauthorized', detail: String(e) }, 401);
+    }
 
-    const { email: callerEmail } = await verifyGoogleAccessToken(body.googleAccessToken);
+    const body = (await req.json().catch(() => null)) as Body | null;
+    if (!body?.workspaceId || !body.email) return json({ error: 'missing_fields' }, 400);
+
+    const callerEmail = caller.email;
     const supa = serviceClient();
 
     const ctx = await requireAdmin(supa, callerEmail, body.workspaceId);

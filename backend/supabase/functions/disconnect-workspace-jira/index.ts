@@ -1,11 +1,11 @@
 // disconnect-workspace-jira/index.ts
 // Admin disconnects the workspace's Jira. Members keep their local tokens
 // but can't file new tickets until an admin reconnects.
-// Input:  { googleAccessToken, workspaceId }
+// Input:  { workspaceId }  (JWT in Authorization header)
 // Output: { ok }
 
 import { preflight } from '../_shared/cors.ts';
-import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { requireJwtCaller } from '../_shared/auth.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { errorResponse, json } from '../_shared/http.ts';
 import { WorkspaceError, requireAdmin } from '../_shared/workspaces.ts';
@@ -16,13 +16,19 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
   try {
+    let caller;
+    try {
+      caller = await requireJwtCaller(req);
+    } catch (e) {
+      return json({ error: 'unauthorized', detail: String(e) }, 401);
+    }
+
     const body = (await req.json().catch(() => null)) as {
-      googleAccessToken?: string;
       workspaceId?: string;
     } | null;
-    if (!body?.googleAccessToken || !body.workspaceId) return json({ error: 'missing_fields' }, 400);
+    if (!body?.workspaceId) return json({ error: 'missing_fields' }, 400);
 
-    const { email } = await verifyGoogleAccessToken(body.googleAccessToken);
+    const email = caller.email;
     const supa = serviceClient();
 
     await requireAdmin(supa, email, body.workspaceId);

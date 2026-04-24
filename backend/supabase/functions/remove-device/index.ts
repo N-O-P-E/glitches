@@ -1,6 +1,6 @@
 // remove-device/index.ts
 import { preflight, corsHeaders } from '../_shared/cors.ts';
-import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { requireJwtCaller } from '../_shared/auth.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 
 Deno.serve(async req => {
@@ -8,18 +8,18 @@ Deno.serve(async req => {
   if (pre) return pre;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
-  const body = (await req.json().catch(() => null)) as { googleAccessToken?: string; deviceId?: string } | null;
-  if (!body?.googleAccessToken || !body.deviceId) return json({ error: 'missing_fields' }, 400);
-
-  let identity;
+  let caller;
   try {
-    identity = await verifyGoogleAccessToken(body.googleAccessToken);
+    caller = await requireJwtCaller(req);
   } catch (e) {
-    return json({ error: 'google_auth_failed', message: String(e) }, 401);
+    return json({ error: 'unauthorized', detail: String(e) }, 401);
   }
 
+  const body = (await req.json().catch(() => null)) as { deviceId?: string } | null;
+  if (!body?.deviceId) return json({ error: 'missing_fields' }, 400);
+
   const supa = serviceClient();
-  const { error } = await supa.from('devices').delete().match({ id: body.deviceId, account_email: identity.email });
+  const { error } = await supa.from('devices').delete().match({ id: body.deviceId, account_email: caller.email });
   if (error) return json({ error: 'delete_failed', message: error.message }, 500);
   return json({ ok: true });
 });

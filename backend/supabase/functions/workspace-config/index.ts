@@ -8,7 +8,7 @@
 // activating an invite, when the admin dashboard opens).
 
 import { preflight } from '../_shared/cors.ts';
-import { verifyGoogleAccessToken } from '../_shared/google.ts';
+import { requireJwtCaller } from '../_shared/auth.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { errorResponse, json } from '../_shared/http.ts';
 import { getCallerMembership, isWorkspaceFrozen } from '../_shared/workspaces.ts';
@@ -19,10 +19,14 @@ Deno.serve(async req => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
   try {
-    const body = (await req.json().catch(() => null)) as { googleAccessToken?: string } | null;
-    if (!body?.googleAccessToken) return json({ error: 'missing_fields' }, 400);
+    let caller;
+    try {
+      caller = await requireJwtCaller(req);
+    } catch (e) {
+      return json({ error: 'unauthorized', detail: String(e) }, 401);
+    }
 
-    const { email } = await verifyGoogleAccessToken(body.googleAccessToken);
+    const email = caller.email;
     const supa = serviceClient();
 
     const ctx = await getCallerMembership(supa, email);

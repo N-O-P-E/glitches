@@ -1,4 +1,6 @@
 // stripe-webhook/index.ts
+import { generateLicenseKey } from '../_shared/license-key.ts';
+import { sendActivationEmail } from '../_shared/send-activation.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 
@@ -15,7 +17,8 @@ Deno.serve(async req => {
   try {
     event = await stripe.webhooks.constructEventAsync(raw, sig, secret);
   } catch (e) {
-    return new Response(`bad_signature: ${e}`, { status: 400 });
+    console.error('stripe_webhook_bad_signature', String(e));
+    return new Response('bad_signature', { status: 400 });
   }
 
   const supa = serviceClient();
@@ -96,6 +99,138 @@ Deno.serve(async req => {
           patch.past_due_since = null;
         }
         await supa.from('workspaces').update(patch).eq('id', ownedWorkspace.id);
+      }
+    }
+
+    // Mint license key(s) on subscription.created. Idempotent: checks for an
+    // existing active key before inserting so Stripe retries are safe.
+    if (event.type === 'customer.subscription.created') {
+      if (!changedIsWorkspacePlan) {
+        // Solo plan: one key bound to owner_email.
+        const { data: existing } = await supa
+          .from('license_keys')
+          .select('key')
+          .eq('owner_email', ownerEmail)
+          .eq('type', 'solo')
+          .is('revoked_at', null)
+          .maybeSingle();
+
+        if (!existing) {
+          const key = generateLicenseKey();
+          await supa.from('license_keys').insert({ key, type: 'solo', owner_email: ownerEmail });
+          await supa.from('accounts').update({ license_key: key }).eq('email', ownerEmail);
+          try {
+            await sendActivationEmail({ email: ownerEmail, key, context: { type: 'solo' } });
+          } catch (e) {
+            // Don't fail the webhook — return 200 so Stripe doesn't retry indefinitely.
+            // The key is already minted; user can resend from /success or manually.
+            console.error('send_activation_failed', ownerEmail, e);
+          }
+        }
+      } else {
+        // Team / Enterprise: bootstrap a workspace + admin member + workspace key.
+        // Tier / seat-limit mapping mirrors create-workspace/index.ts.
+        const teamIds = [Deno.env.get('STRIPE_PRICE_TEAM_MONTHLY'), Deno.env.get('STRIPE_PRICE_TEAM_ANNUAL')].filter(
+          (x): x is string => !!x,
+        );
+        const planTier: 'team' | 'enterprise' = teamIds.includes(changedPriceId!) ? 'team' : 'enterprise';
+        const seatLimit = planTier === 'team' ? 10 : 25;
+
+        // Idempotent workspace lookup/create keyed on stripe_customer_id —
+        // immutable per Customer, unlike customer.email which is
+        // user-settable at Checkout.
+        const { data: existingWs } = await supa
+          .from('workspaces')
+          .select('id')
+          .eq('stripe_customer_id', sub.customer as string)
+          .is('deleted_at', null)
+          .maybeSingle();
+
+        let workspaceId: string | null = null;
+        if (existingWs) {
+          workspaceId = existingWs.id;
+        } else {
+          const { data: ws, error: wsErr } = await supa
+            .from('workspaces')
+            .insert({
+              name: `${ownerEmail}'s workspace`,
+              owner_email: ownerEmail,
+              plan_tier: planTier,
+              plan_status: sub.status,
+              seat_limit: seatLimit,
+              stripe_customer_id: sub.customer as string,
+            })
+            .select('id')
+            .single();
+          if (wsErr || !ws) {
+            console.error('workspace_create_failed', ownerEmail, wsErr);
+            return new Response('ok', { status: 200 });
+          }
+          workspaceId = ws.id;
+          await supa
+            .from('workspace_members')
+            .upsert(
+              { workspace_id: workspaceId, email: ownerEmail, role: 'admin' },
+              { onConflict: 'workspace_id,email' },
+            );
+        }
+
+        if (workspaceId) {
+          const { data: existingKey } = await supa
+            .from('license_keys')
+            .select('key')
+            .eq('workspace_id', workspaceId)
+            .is('revoked_at', null)
+            .maybeSingle();
+
+          if (!existingKey) {
+            const key = generateLicenseKey();
+            await supa.from('license_keys').insert({
+              key,
+              type: 'workspace',
+              workspace_id: workspaceId,
+              owner_email: ownerEmail,
+              seat_limit: seatLimit,
+            });
+            try {
+              await sendActivationEmail({
+                email: ownerEmail,
+                key,
+                context: { type: 'workspace_admin_bootstrap' },
+              });
+            } catch (e) {
+              console.error('send_activation_failed', ownerEmail, e);
+            }
+          }
+        }
+      }
+    }
+
+    // Revoke keys on subscription.deleted. Workspace plans revoke the
+    // workspace-scoped key (matched via stripe_customer_id); solo plans
+    // revoke the owner_email-scoped key.
+    if (event.type === 'customer.subscription.deleted') {
+      if (changedIsWorkspacePlan) {
+        const { data: ownedWs } = await supa
+          .from('workspaces')
+          .select('id')
+          .eq('stripe_customer_id', sub.customer as string)
+          .is('deleted_at', null)
+          .maybeSingle();
+        if (ownedWs) {
+          await supa
+            .from('license_keys')
+            .update({ revoked_at: new Date().toISOString() })
+            .eq('workspace_id', ownedWs.id)
+            .is('revoked_at', null);
+        }
+      } else {
+        await supa
+          .from('license_keys')
+          .update({ revoked_at: new Date().toISOString() })
+          .eq('owner_email', ownerEmail)
+          .eq('type', 'solo')
+          .is('revoked_at', null);
       }
     }
   }

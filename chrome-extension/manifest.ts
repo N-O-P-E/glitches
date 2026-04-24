@@ -18,19 +18,15 @@ const manifest = {
   manifest_version: 3,
   ...(extensionKey ? { key: extensionKey } : {}),
   default_locale: 'en',
-  name: 'Glitches by Studio N.O.P.E.',
+  name: '__MSG_extensionName__',
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],
-  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest', 'identity'],
+  permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest'],
   optional_permissions: ['cookies'],
   externally_connectable: {
     matches: ['https://glitches.studionope.nl/*'],
   },
-  // No `oauth2` block — we use chrome.identity.launchWebAuthFlow against a
-  // Web-application OAuth client (see packages/shared/lib/google-oauth-constants.ts).
-  // Google rejects the legacy chrome.identity.getAuthToken flow with
-  // "Custom URI scheme is not supported on Chrome apps".
   content_security_policy: {
     extension_pages: "script-src 'self'; object-src 'self'",
   },
@@ -76,6 +72,11 @@ const manifest = {
     {
       resources: ['console-capture.js', 'shopify-data.js'],
       matches: ['http://*/*', 'https://*/*'],
+    },
+    {
+      resources: ['activate/index.html', 'welcome/index.html', 'workspace-setup/index.html'],
+      matches: ['https://glitches.studionope.nl/*'],
+      use_dynamic_url: false,
     },
   ],
 } as ManifestType & {

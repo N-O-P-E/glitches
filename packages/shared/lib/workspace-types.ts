@@ -28,21 +28,9 @@ export interface WorkspaceMemberRow {
   role: WorkspaceRole;
   assignedProject: AssignedJiraProject | null;
   joinedAt: string;
+  /** null = member was added to allowlist but hasn't redeemed their activation email yet. */
+  activatedAt: string | null;
   isOwner: boolean;
-}
-
-export interface WorkspaceInviteRow {
-  id: string;
-  token: string;
-  url: string;
-  role: 'employee' | 'client';
-  projectKey: string | null;
-  projectName: string | null;
-  allowedEmails: string[];
-  consumedByEmail: string[];
-  createdAt: string;
-  createdByEmail: string;
-  revokedAt: string | null;
 }
 
 export interface WorkspaceConfigResponse {
@@ -56,32 +44,17 @@ export interface WorkspaceConfigResponse {
 
 // --- Extension message types (background ↔ admin page / side panel / external page) ---
 
-export interface AcceptInviteFromPageMessage {
-  type: 'ACCEPT_INVITE_FROM_PAGE';
-  token: string;
-}
-
-export interface AcceptInviteFromPageResponse {
-  ok: boolean;
-  workspaceName?: string;
-  role?: WorkspaceRole;
-  error?: string;
-}
-
 export interface OpenSidePanelMessage {
   type: 'OPEN_SIDE_PANEL';
 }
 
 // Admin page proxies all workspace edge-function calls through the background,
-// which attaches the current Google access token.
+// which attaches the current entitlement JWT.
 export type WorkspaceApiMethod =
   | 'create-workspace'
   | 'workspace-config'
-  | 'workspace-invite'
-  | 'accept-invite'
-  | 'revoke-invite'
+  | 'workspace-add-members'
   | 'list-workspace-members'
-  | 'list-workspace-invites'
   | 'update-member'
   | 'remove-member'
   | 'connect-workspace-jira'
