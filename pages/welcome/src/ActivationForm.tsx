@@ -48,8 +48,19 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
         return;
       }
 
+      // If this device is activating under a different email than last time,
+      // treat it as a fresh user on this profile: clear the `onboardingCompleted`
+      // flag so the tour shows again. Without this, a user who wipes + rebuilds
+      // their account (or switches accounts) keeps the stale "already onboarded"
+      // flag and lands on the returning-user screen.
+      const newEmail = email.trim().toLowerCase();
+      const { 'auth.email': previousEmail } = await chrome.storage.local.get('auth.email');
+      if (!previousEmail || previousEmail.toLowerCase() !== newEmail) {
+        await chrome.storage.local.remove('onboardingCompleted');
+      }
+
       await chrome.storage.local.set({
-        'auth.email': email.trim().toLowerCase(),
+        'auth.email': newEmail,
         'auth.key': key.trim().toUpperCase(),
         'auth.deviceId': deviceId,
         'auth.jwt': json.token,

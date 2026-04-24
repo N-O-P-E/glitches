@@ -38,6 +38,16 @@ const ActivateApp = () => {
           setMessage(json.error ?? 'Activation failed.');
           return;
         }
+        // If this device activates under a different email than before, treat
+        // it as a fresh user on this profile: wipe `onboardingCompleted` so
+        // the tour re-runs. Keeps the "I wiped my account, activate again"
+        // test flow honest, and handles real account-switching on shared
+        // computers.
+        const { 'auth.email': previousEmail } = await chrome.storage.local.get('auth.email');
+        if (!previousEmail || previousEmail.toLowerCase() !== email) {
+          await chrome.storage.local.remove('onboardingCompleted');
+        }
+
         await chrome.storage.local.set({
           'auth.email': email,
           'auth.key': key,
