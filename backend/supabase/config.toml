@@ -370,8 +370,6 @@ deno_version = 2
 # Stripe can reach them without an Authorization header. Without these pins,
 # `supabase functions deploy <name>` resets verify_jwt back to true on every
 # deploy and bricks the extension with HTTP 401.
-[functions.accept-invite]
-verify_jwt = false
 [functions.activate]
 verify_jwt = false
 [functions.admin-grant-lifetime]
@@ -386,23 +384,15 @@ verify_jwt = false
 verify_jwt = false
 [functions.disconnect-workspace-jira]
 verify_jwt = false
-[functions.entitlement]
-verify_jwt = false
 [functions.jira-oauth-exchange]
 verify_jwt = false
 [functions.list-devices]
 verify_jwt = false
-[functions.list-workspace-invites]
-verify_jwt = false
 [functions.list-workspace-members]
-verify_jwt = false
-[functions.redeem-key]
 verify_jwt = false
 [functions.remove-device]
 verify_jwt = false
 [functions.remove-member]
-verify_jwt = false
-[functions.revoke-invite]
 verify_jwt = false
 [functions.stripe-webhook]
 verify_jwt = false
@@ -413,8 +403,6 @@ verify_jwt = false
 [functions.workspace-config]
 verify_jwt = false
 [functions.workspace-add-members]
-verify_jwt = false
-[functions.workspace-invite]
 verify_jwt = false
 
 [analytics]
