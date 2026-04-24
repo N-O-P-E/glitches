@@ -1,7 +1,7 @@
 {
   "extensionDescription": {
     "description": "Extension description",
-    "message": "Report visual bugs to GitHub with screenshots, screen recordings, annotations and Claude Code auto-fix. Straight to your repo."
+    "message": "Send visual bug reports to GitHub, Jira or Productive with screenshots, screen recordings, annotations and AI auto-fix."
   },
   "extensionName": {
     "description": "Extension name",
