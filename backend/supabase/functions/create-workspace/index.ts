@@ -9,7 +9,7 @@ import { preflight } from '../_shared/cors.ts';
 import { serviceClient } from '../_shared/supabase.ts';
 import { requireJwtCaller } from '../_shared/auth.ts';
 import { errorResponse, json } from '../_shared/http.ts';
-import { WorkspaceError } from '../_shared/workspaces.ts';
+import { requireOwner, WorkspaceError } from '../_shared/workspaces.ts';
 
 interface Body {
   name?: string;
@@ -25,7 +25,7 @@ Deno.serve(async req => {
 
   try {
     const caller = await requireJwtCaller(req);
-    if (!caller.workspace_id || !caller.is_workspace_owner) {
+    if (!caller.workspace_id) {
       throw new WorkspaceError('forbidden', 403);
     }
 
@@ -35,6 +35,10 @@ Deno.serve(async req => {
     }
 
     const supa = serviceClient();
+
+    // Re-check ownership at the DB layer. JWT claims are cached for 24h, so
+    // `caller.is_workspace_owner` can't be trusted after role changes.
+    await requireOwner(supa, caller.email, caller.workspace_id);
 
     const { data: integration } = await supa
       .from('workspace_integrations')
