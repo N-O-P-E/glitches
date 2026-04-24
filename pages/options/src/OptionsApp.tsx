@@ -49,7 +49,7 @@ export default function OptionsApp() {
   return (
     <div className="bg-bg relative min-h-screen font-sans" style={{ paddingBottom: 72 }}>
       <DotGridBackground />
-      <div className="relative z-[1] mx-auto max-w-5xl px-6 pb-6 pt-12">
+      <div className="relative z-[1] mx-auto max-w-6xl px-6 pb-6 pt-12">
         <GreetingHeader />
 
         {/* Two-column settings layout. Left column groups every connector
@@ -61,10 +61,16 @@ export default function OptionsApp() {
             style={{ gridTemplateColumns: 'minmax(0, 2fr) minmax(0, 1fr)' }}>
             <div className="flex flex-col gap-[var(--nope-space-xl)]">
               <SectionHeading title="Connections" subtitle="Wire up the places your issues land." />
-              <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
+              {/* GitHub + Auto-fix sit together — Auto-fix depends on the
+                  GitHub token being present and shares the repo list, so
+                  they read as one row on wide screens and stack on narrow
+                  ones. Matches the onboarding ConnectStep layout. */}
+              <div className="grid items-start gap-[var(--nope-space-xl)] xl:grid-cols-2">
+                <GitHubCard ref={githubRef} onReposChange={setSelectedRepos} />
+                <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} />
+              </div>
               <JiraCard ref={jiraRef} />
               <ProductiveCard ref={productiveRef} />
-              <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} />
             </div>
             <div className="flex flex-col gap-[var(--nope-space-xl)]">
               <SectionHeading title="Account & appearance" subtitle="Who you are, how it looks." />
