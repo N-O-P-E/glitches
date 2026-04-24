@@ -30,7 +30,7 @@ import {
   handleCreateProductiveTask,
   handleAttachScreenshotToProductiveTask,
 } from './productive.js';
-import { activateInvite, fetchWorkspaceJiraProjects, relayWorkspaceApi } from './workspace.js';
+import { fetchWorkspaceJiraProjects, relayWorkspaceApi } from './workspace.js';
 import { Octokit } from '@octokit/rest';
 import type {
   CheckTokenStatusResponse,
@@ -702,11 +702,6 @@ chrome.runtime.onMessage.addListener(
       void relayWorkspaceApi(m.method as Parameters<typeof relayWorkspaceApi>[0], m.payload ?? {}).then(sendResponse);
       return true;
     }
-    if (message.type === 'ACCEPT_INVITE') {
-      const m = message as unknown as { token: string };
-      void activateInvite(m.token).then(sendResponse);
-      return true;
-    }
     if (message.type === 'FETCH_WORKSPACE_JIRA_PROJECTS') {
       const m = message as unknown as { cloudId: string };
       void fetchWorkspaceJiraProjects(m.cloudId).then(sendResponse);
@@ -722,14 +717,13 @@ chrome.runtime.onMessage.addListener(
   },
 );
 
-// --- External messages from the marketing /invite landing page ---
+// --- External messages from the marketing site ---
 // Declared in manifest.externally_connectable.matches. The match pattern
 // whitelists all paths on the marketing origin, so we additionally gate
 // on the exact sender path here — a third-party script or stored XSS
-// anywhere else on the domain must not be able to drive workspace
-// membership changes via `ACCEPT_INVITE_FROM_PAGE`.
+// anywhere else on the domain must not be able to drive extension behavior.
 const MARKETING_ORIGIN = 'https://glitches.studionope.nl';
-const ALLOWED_EXTERNAL_PATHS = new Set(['/invite', '/invite.html', '/invite/', '/invite/index.html']);
+const ALLOWED_EXTERNAL_PATHS = new Set(['/activate', '/activate.html', '/activate/', '/activate/index.html']);
 
 const isAllowedExternalSender = (sender: chrome.runtime.MessageSender): boolean => {
   if (!sender.url) return false;
@@ -745,17 +739,6 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
   if (!isAllowedExternalSender(sender)) {
     sendResponse({ ok: false, error: 'bad_sender' });
     return false;
-  }
-  if (message?.type === 'ACCEPT_INVITE_FROM_PAGE' && typeof message.token === 'string') {
-    void activateInvite(message.token).then(result => {
-      sendResponse({
-        ok: result.ok,
-        workspaceName: result.workspaceName,
-        role: result.role,
-        error: result.error,
-      });
-    });
-    return true;
   }
   if (message?.type === 'OPEN_SIDE_PANEL') {
     void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
