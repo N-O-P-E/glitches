@@ -26,6 +26,10 @@ Deno.serve(async req => {
     return json({ error: 'unauthorized', detail: String(e) }, 401);
   }
 
+  // `caller.email` is always lowercased upstream in activate/index.ts (line 23:
+  // `const email = body.email.trim().toLowerCase()`). This allowlist check
+  // relies on that invariant — if activate ever changes to preserve case, this
+  // gate would silently misbehave.
   const allowlist = (Deno.env.get('SUPER_ADMIN_EMAILS') ?? '')
     .split(',')
     .map(s => s.trim().toLowerCase())
