@@ -1063,7 +1063,10 @@ a {
   padding: 14px 8px;
   border-radius: 16px;
   border: 1px solid var(--nope-border);
-  background: var(--bg-secondary);
+  /* Use tertiary so the pill reads as a distinct surface against the
+     `--nope-bg-secondary` Actions card (otherwise both share the same
+     fill and the buttons lose contrast, especially on light themes). */
+  background: var(--nope-bg-tertiary);
   color: var(--nope-text-primary);
   font-family: var(--font-body);
   font-size: 13px;
@@ -1092,7 +1095,7 @@ a {
 .sidepanel-tool-btn--disabled,
 .sidepanel-tool-btn:disabled {
   border-color: var(--border-subtle);
-  background: var(--bg-secondary);
+  background: var(--nope-bg-tertiary);
   color: var(--text-muted);
   cursor: not-allowed;
 }
