@@ -85,8 +85,14 @@ Deno.serve(async req => {
 
   const results: ResultRow[] = [];
 
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
   for (const m of body.members) {
     const email = m.email.trim().toLowerCase();
+    if (email.length > 254 || !EMAIL_RE.test(email)) {
+      results.push({ email, status: 'error', error: 'invalid_email_format' });
+      continue;
+    }
     if (!email || (m.role !== 'employee' && m.role !== 'client')) {
       results.push({ email, status: 'invalid_role' });
       continue;
