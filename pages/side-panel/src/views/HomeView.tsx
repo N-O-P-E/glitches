@@ -326,32 +326,42 @@ export default function HomeView({
     void fetchIssues();
   }, [fetchIssues]);
 
-  // Re-fetch issues when the active tab URL changes or user switches tabs
+  // Re-fetch issues when the active tab URL changes or user switches tabs.
+  // SPA-heavy sites (X, Gmail) fire dozens of URL updates per second while
+  // the user scrolls or opens a tweet, which would otherwise spam GitHub's
+  // search API. Debounce so we only fire after the URL has been stable for
+  // ~450ms.
   useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    const schedule = (pageUrl?: string) => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => {
+        debounceTimer = null;
+        void fetchIssues(pageUrl);
+      }, 450);
+    };
     const onUpdated = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
       if (!changeInfo.url && changeInfo.status !== 'complete') {
         return;
       }
-      // Only respond to updates on the active tab in this window
       chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
         if (tab?.id !== tabId) {
           return;
         }
         setToolError('');
         setActiveTool(null);
-        // Prefer changeInfo.url so we don't race tabs.query seeing the previous URL on navigations
-        const pageUrl = changeInfo.url ?? tab.url;
-        void fetchIssues(pageUrl);
+        schedule(changeInfo.url ?? tab.url);
       });
     };
     const onActivated = () => {
       setToolError('');
       setActiveTool(null);
-      void fetchIssues();
+      schedule();
     };
     chrome.tabs.onUpdated.addListener(onUpdated);
     chrome.tabs.onActivated.addListener(onActivated);
     return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
       chrome.tabs.onUpdated.removeListener(onUpdated);
       chrome.tabs.onActivated.removeListener(onActivated);
     };

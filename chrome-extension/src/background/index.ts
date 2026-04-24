@@ -1567,6 +1567,19 @@ const handleFetchAssignees = async (
   }
 };
 
+// Short-lived cache of search results keyed by normalized URL. GitHub's
+// search API has a 30-req/min quota per authenticated user — navigation in
+// SPA-heavy sites (X, Gmail) easily blows past that, spamming the error
+// channel with 403s. Cache for 2 minutes.
+const pageIssuesCache = new Map<string, { at: number; issues: PageIssue[] }>();
+const PAGE_ISSUES_CACHE_TTL_MS = 2 * 60 * 1000;
+
+// When GitHub returns 403 (abuse/rate limit), pause further search calls
+// for this window so the user doesn't keep hammering the API. Reset on
+// successful response.
+let searchRateLimitedUntil = 0;
+const SEARCH_RATE_LIMIT_COOLDOWN_MS = 60 * 1000;
+
 const handleFetchPageIssues = async (
   message: FetchPageIssuesMessage,
   sendResponse: (response: FetchPageIssuesResponse) => void,
@@ -1587,15 +1600,50 @@ const handleFetchPageIssues = async (
       return;
     }
 
+    const cacheKeyFull = `${normalizedHostname}${normalizedPathname}`;
+
+    // Return cached results if we've searched this URL recently. Keeps
+    // tab-switching and SPA route changes cheap on the API quota.
+    const cachedEntry = pageIssuesCache.get(cacheKeyFull);
+    if (cachedEntry && Date.now() - cachedEntry.at < PAGE_ISSUES_CACHE_TTL_MS) {
+      sendResponse({ success: true, issues: cachedEntry.issues });
+      return;
+    }
+
+    // Honour the cooldown after a prior 403. Returning an empty list here
+    // is the right UX — the side panel can always refresh manually — and
+    // avoids burning through the small amount of quota that refills between
+    // bursts.
+    if (Date.now() < searchRateLimitedUntil) {
+      sendResponse({ success: true, issues: [] });
+      return;
+    }
+
     // Search across all repositories the token can access.
     // Then do strict URL normalization matching below.
     const query = `is:issue is:open in:title "[Visual]" in:body "${searchNeedle}"`;
-    const searchResult = await octokit.search.issuesAndPullRequests({
-      q: query,
-      per_page: 100,
-      sort: 'created',
-      order: 'desc',
-    });
+    let searchResult;
+    try {
+      searchResult = await octokit.search.issuesAndPullRequests({
+        q: query,
+        per_page: 100,
+        sort: 'created',
+        order: 'desc',
+      });
+    } catch (err) {
+      const status = (err as { status?: number } | null | undefined)?.status;
+      // 403 from search is almost always the rate limiter (abuse detection
+      // or secondary rate limit). Treat as "no results" and back off;
+      // do not surface as a user-visible error.
+      if (status === 403 || status === 429) {
+        searchRateLimitedUntil = Date.now() + SEARCH_RATE_LIMIT_COOLDOWN_MS;
+        sendResponse({ success: true, issues: [] });
+        return;
+      }
+      throw err;
+    }
+    // Clear cooldown on any successful response.
+    searchRateLimitedUntil = 0;
     const issues = searchResult.data.items;
 
     const visualIssues = issues.filter(issue => !issue.pull_request && issue.title.startsWith('[Visual]'));
@@ -1647,6 +1695,7 @@ const handleFetchPageIssues = async (
       matched.unshift(cached);
     }
 
+    pageIssuesCache.set(cacheKeyFull, { at: Date.now(), issues: matched });
     sendResponse({ success: true, issues: matched });
   } catch (err) {
     await check401(err);
