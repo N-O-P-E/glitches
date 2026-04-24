@@ -10,6 +10,18 @@
   var requestEvent = 'vir-request-console-errors' + (nonce ? '-' + nonce : '');
   var responseEvent = 'vir-console-errors' + (nonce ? '-' + nonce : '');
 
+  // Substrings that identify Chrome-level / third-party-extension noise we
+  // don't want attached to bug reports. These are warnings Chrome emits
+  // when ANOTHER extension (not ours) mishandles a runtime.sendMessage —
+  // they always looked like app bugs in the Page Issues list.
+  var NOISE_SUBSTRINGS = ['Unchecked runtime.lastError:', 'The message port closed before a response was received'];
+  var isNoise = function (msg) {
+    for (var i = 0; i < NOISE_SUBSTRINGS.length; i++) {
+      if (msg.indexOf(NOISE_SUBSTRINGS[i]) !== -1) return true;
+    }
+    return false;
+  };
+
   var origError = console.error;
   var origWarn = console.warn;
 
@@ -26,8 +38,10 @@
         })
         .join(' ')
         .slice(0, MAX_MSG_LENGTH);
-      entries.push({ level: 'error', message: msg, timestamp: Date.now() });
-      if (entries.length > MAX_ENTRIES) entries.shift();
+      if (!isNoise(msg)) {
+        entries.push({ level: 'error', message: msg, timestamp: Date.now() });
+        if (entries.length > MAX_ENTRIES) entries.shift();
+      }
     } catch (e) {
       /* silently ignore capture failures */
     }
@@ -47,8 +61,10 @@
         })
         .join(' ')
         .slice(0, MAX_MSG_LENGTH);
-      entries.push({ level: 'warn', message: msg, timestamp: Date.now() });
-      if (entries.length > MAX_ENTRIES) entries.shift();
+      if (!isNoise(msg)) {
+        entries.push({ level: 'warn', message: msg, timestamp: Date.now() });
+        if (entries.length > MAX_ENTRIES) entries.shift();
+      }
     } catch (e) {
       /* silently ignore capture failures */
     }

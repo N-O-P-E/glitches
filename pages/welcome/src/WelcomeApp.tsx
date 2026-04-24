@@ -1,9 +1,24 @@
 import ActivationForm from './ActivationForm';
 import DotGridBackground from './components/DotGridBackground';
 import { Footer } from './components/Footer';
-import { initTheme } from './lib/applyTheme';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ReactElement } from 'react';
+
+// Welcome intentionally does NOT call initTheme — the user-chosen theme family
+// applies from the first step of onboarding onward. Before that, this page
+// presents the brand identity, which mirrors the marketing site 1:1.
+const HEADING_FONT = "'Alice', serif";
+const BODY_FONT = "'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif";
+const BG_PRIMARY = '#0f172a';
+const BG_SECONDARY = '#1e293b';
+const TEXT_PRIMARY = '#f1f5f9';
+const TEXT_SECONDARY = 'rgba(241, 245, 249, 0.45)';
+const TEXT_MUTED = 'rgba(241, 245, 249, 0.3)';
+const BORDER_LIGHT = 'rgba(148, 163, 184, 0.1)';
+const BORDER = 'rgba(148, 163, 184, 0.15)';
+const PURPLE_400 = '#a78bfa';
+const PURPLE_500 = '#8b5cf6';
+const PURPLE_600 = '#7c3aed';
 
 // ---------------------------------------------------------------
 // Feature icons — ported verbatim from glitches-website/Home.tsx
@@ -242,13 +257,7 @@ const INTEGRATIONS = [
 ];
 
 const GlitchesMark = () => (
-  <img
-    src="./icon-128.png"
-    alt="Glitches"
-    width={72}
-    height={72}
-    className="mb-[var(--nope-space-lg)] rounded-[var(--nope-radius-lg)]"
-  />
+  <img src="./icon-128.png" alt="Glitches" width={72} height={72} style={{ marginBottom: 24, borderRadius: 16 }} />
 );
 
 // Feature tile — matches glitches-website/Home.tsx:581. Bare icon on a
@@ -262,32 +271,38 @@ const FeatureTile = ({ title, description, icon }: Feature) => {
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="flex h-full flex-col gap-[var(--nope-space-md)] rounded-[var(--nope-radius-2xl)] border p-[var(--nope-space-xl)]"
+      className="flex h-full flex-col gap-4 rounded-2xl border p-6"
       style={{
-        background: 'var(--nope-bg-secondary)',
-        borderColor: hovered ? 'var(--nope-accent-25)' : 'var(--nope-border)',
-        boxShadow: hovered ? 'var(--nope-interactive-hover-lift-shadow)' : 'none',
-        transform: hovered ? 'translateY(var(--nope-interactive-hover-lift-translate-y))' : 'translateY(0)',
-        transition:
-          'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-normal) var(--nope-ease-out-cubic), transform var(--nope-duration-normal) var(--nope-ease-out-cubic)',
+        background: BG_SECONDARY,
+        borderColor: hovered ? 'rgba(167, 139, 250, 0.35)' : BORDER_LIGHT,
+        boxShadow: hovered ? '0 20px 40px -20px rgba(139, 92, 246, 0.35)' : 'none',
+        transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
+        transition: 'border-color 240ms cubic-bezier(.215,.61,.355,1), box-shadow 240ms, transform 240ms',
       }}>
       <div className="flex h-11 items-center">{icon}</div>
       <h3
-        className="text-text-primary text-xl font-semibold"
-        style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))', letterSpacing: '-0.01em' }}>
+        style={{
+          fontFamily: HEADING_FONT,
+          fontSize: 22,
+          fontWeight: 400,
+          letterSpacing: '-0.025em',
+          color: TEXT_PRIMARY,
+          margin: 0,
+        }}>
         {title}
       </h3>
-      <p className="text-text-secondary text-sm leading-relaxed">{description}</p>
+      <p style={{ color: TEXT_SECONDARY, fontSize: 14, lineHeight: 1.6, fontFamily: BODY_FONT }}>{description}</p>
     </div>
   );
 };
 
 const IntegrationChip = ({ name, src, inline }: (typeof INTEGRATIONS)[number]) => (
   <span
-    className="flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-full)] border px-[var(--nope-space-md)] py-[var(--nope-space-xs)]"
+    className="flex items-center gap-2 rounded-full border px-4 py-1.5"
     style={{
-      background: 'var(--nope-bg-secondary)',
-      borderColor: 'var(--nope-border)',
+      background: BG_SECONDARY,
+      borderColor: BORDER_LIGHT,
+      fontFamily: BODY_FONT,
     }}
     title={name}
     aria-label={name}>
@@ -296,75 +311,131 @@ const IntegrationChip = ({ name, src, inline }: (typeof INTEGRATIONS)[number]) =
     ) : (
       <img src={src ?? ''} alt="" aria-hidden="true" className="h-6 w-6 object-contain" />
     )}
-    <span className="text-text-primary text-sm font-medium">{name}</span>
+    <span style={{ color: TEXT_PRIMARY, fontSize: 14, fontWeight: 500 }}>{name}</span>
   </span>
 );
+
+const PrimaryCTA = ({ children, href }: { children: React.ReactNode; href: string }) => {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      className="group relative inline-flex items-center gap-3 overflow-hidden rounded-full"
+      style={{
+        background: `linear-gradient(90deg, ${PURPLE_600}, ${PURPLE_500}, ${PURPLE_600})`,
+        backgroundSize: '200% 100%',
+        backgroundPosition: hovered ? 'right' : 'left',
+        padding: '16px 32px',
+        fontFamily: BODY_FONT,
+        fontSize: 15,
+        fontWeight: 500,
+        color: '#ffffff',
+        boxShadow: hovered ? '0 20px 40px -8px rgba(139, 92, 246, 0.5)' : '0 10px 24px -8px rgba(139, 92, 246, 0.3)',
+        transform: hovered ? 'translateY(-2px)' : 'translateY(0)',
+        transition: 'background-position 500ms, box-shadow 300ms, transform 300ms',
+        outline: '1px solid rgba(255,255,255,0.2)',
+        outlineOffset: '-1px',
+      }}>
+      {children}
+    </a>
+  );
+};
+
+const SecondaryCTA = ({ children, onClick }: { children: React.ReactNode; onClick: () => void }) => {
+  const [hovered, setHovered] = useState(false);
+  return (
+    <button
+      onClick={onClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      type="button"
+      className="inline-flex items-center gap-2 rounded-full"
+      style={{
+        background: hovered ? 'rgba(30, 41, 59, 0.8)' : 'rgba(30, 41, 59, 0.4)',
+        border: `1px solid ${hovered ? 'rgba(167, 139, 250, 0.5)' : BORDER}`,
+        color: TEXT_PRIMARY,
+        padding: '14px 28px',
+        fontFamily: BODY_FONT,
+        fontSize: 14,
+        fontWeight: 500,
+        cursor: 'pointer',
+        transition: 'background 200ms, border-color 200ms',
+      }}>
+      {children}
+    </button>
+  );
+};
 
 const WelcomeApp = () => {
   const [mode, setMode] = useState<'landing' | 'activate'>('landing');
 
-  useEffect(() => initTheme(), []);
-
   return (
-    <div className="bg-bg relative min-h-screen font-sans">
+    <div
+      className="relative min-h-screen"
+      style={{ background: BG_PRIMARY, color: TEXT_PRIMARY, fontFamily: BODY_FONT }}>
       <DotGridBackground />
 
       <main className="relative z-[1] flex min-h-screen items-center justify-center px-6 pb-24 pt-16">
         <div className="w-full max-w-6xl">
           {mode === 'landing' ? (
-            <div className="fade-slide-in flex flex-col items-center">
+            <div className="flex flex-col items-center">
               <GlitchesMark />
               <h1
-                className="text-text-primary text-center text-5xl font-semibold tracking-tight"
-                style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))' }}>
-                Welcome to Glitches
+                className="text-center"
+                style={{
+                  fontFamily: HEADING_FONT,
+                  fontSize: 'clamp(40px, 7vw, 72px)',
+                  lineHeight: 1.02,
+                  letterSpacing: '-0.025em',
+                  fontWeight: 400,
+                  margin: 0,
+                }}>
+                <span style={{ display: 'block' }}>Report visual issues</span>
+                <span style={{ display: 'block', color: PURPLE_400 }}>without the hassle</span>
               </h1>
-              <p className="text-text-secondary mt-[var(--nope-space-md)] max-w-xl text-center text-base leading-relaxed">
-                Report visual bugs directly from your browser — annotated screenshots, screen recordings, DOM
-                inspection, and full context, straight to your issue tracker.
+              <p
+                className="mx-auto mt-6 max-w-2xl text-center"
+                style={{ color: TEXT_SECONDARY, fontSize: 18, lineHeight: 1.55, fontFamily: BODY_FONT }}>
+                Capture, annotate, and record visual bugs from{' '}
+                <span style={{ color: TEXT_PRIMARY, fontWeight: 500 }}>any website</span>, then ship them to GitHub,
+                Jira, or Productive with <span style={{ color: TEXT_PRIMARY, fontWeight: 500 }}>smart context</span> and{' '}
+                <span style={{ color: TEXT_PRIMARY, fontWeight: 500 }}>AI-powered auto-fixes</span>.
               </p>
 
-              {/* CTAs above the fold — primary accent button + bordered
-                  secondary so the choice is visible without scrolling. */}
-              <div className="mt-[var(--nope-space-xl)] flex w-full flex-col items-center gap-[var(--nope-space-sm)]">
-                <a
-                  href="https://glitches.studionope.nl/pricing"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="btn btn-accent"
-                  style={{ height: 52, paddingLeft: 36, paddingRight: 36, fontSize: 15, minWidth: 260 }}>
-                  See plans
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" style={{ marginLeft: 6 }}>
-                    <path
-                      d="M13.75 6.75L19.25 12L13.75 17.25M5 12H19"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </a>
-                <button
-                  onClick={() => setMode('activate')}
-                  className="btn btn-secondary"
-                  style={{ height: 48, paddingLeft: 36, paddingRight: 36, fontSize: 14, minWidth: 260 }}>
-                  Already have a license key? Activate or login
-                </button>
-                <p className="text-text-tertiary mt-[var(--nope-space-xs)] text-sm">Takes about 2 minutes to set up</p>
+              {/* CTAs side-by-side. Primary goes to pricing; secondary swaps
+                  into the activation form for existing licence holders. */}
+              <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
+                <PrimaryCTA href="https://glitches.studionope.nl/pricing">See plans</PrimaryCTA>
+                <SecondaryCTA onClick={() => setMode('activate')}>Already have a license key?</SecondaryCTA>
               </div>
+              <p className="mt-4 text-center" style={{ color: TEXT_MUTED, fontSize: 13, fontFamily: BODY_FONT }}>
+                Takes about 2 minutes to set up
+              </p>
 
-              {/* 8 feature tiles — 2 cols on small, 4 cols on large, matches
-                  the marketing-site feature grid at Home.tsx:574. */}
-              <div className="stagger-in mt-[var(--nope-space-2xl)] grid w-full grid-cols-1 gap-[var(--nope-space-md)] sm:grid-cols-2 lg:grid-cols-4">
+              {/* 8 feature tiles — 2 cols on small, 4 cols on large. */}
+              <div className="mt-20 grid w-full grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {FEATURES.map(feature => (
                   <FeatureTile key={feature.title} {...feature} />
                 ))}
               </div>
 
-              {/* Integrations row — full set from the marketing site marquee. */}
-              <div className="mt-[var(--nope-space-2xl)] flex w-full flex-col items-center gap-[var(--nope-space-md)]">
-                <span className="text-text-tertiary text-micro uppercase tracking-wider">Plays nicely with</span>
-                <div className="flex flex-wrap items-center justify-center gap-[var(--nope-space-sm)]">
+              {/* Integrations row. */}
+              <div className="mt-16 flex w-full flex-col items-center gap-4">
+                <span
+                  className="uppercase"
+                  style={{
+                    color: TEXT_MUTED,
+                    fontSize: 11,
+                    letterSpacing: '0.1em',
+                    fontFamily: BODY_FONT,
+                  }}>
+                  Plays nicely with
+                </span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
                   {INTEGRATIONS.map(i => (
                     <IntegrationChip key={i.name} {...i} />
                   ))}
@@ -372,18 +443,29 @@ const WelcomeApp = () => {
               </div>
             </div>
           ) : (
-            <div className="fade-slide-in flex flex-col items-center">
+            <div className="flex flex-col items-center">
               <GlitchesMark />
               <h1
-                className="text-text-primary text-3xl font-semibold tracking-tight"
-                style={{ fontFamily: 'var(--nope-heading-font, var(--nope-font-sans))' }}>
+                className="text-center"
+                style={{
+                  fontFamily: HEADING_FONT,
+                  fontSize: 'clamp(32px, 5vw, 48px)',
+                  lineHeight: 1.05,
+                  letterSpacing: '-0.025em',
+                  fontWeight: 400,
+                  margin: 0,
+                }}>
                 Activate your key
               </h1>
-              <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-center text-sm leading-relaxed">
+              <p
+                className="mx-auto mt-4 max-w-md text-center"
+                style={{ color: TEXT_SECONDARY, fontSize: 15, lineHeight: 1.55, fontFamily: BODY_FONT }}>
                 Paste the email you bought with and the key from your activation email.
               </p>
 
-              <div className="border-border bg-bg mt-[var(--nope-space-xl)] w-full max-w-md overflow-hidden rounded-[var(--nope-card-radius)] border p-[var(--nope-card-padding)]">
+              <div
+                className="mt-8 w-full max-w-md overflow-hidden rounded-2xl border p-6"
+                style={{ borderColor: BORDER, background: BG_SECONDARY }}>
                 <ActivationForm onBack={() => setMode('landing')} />
               </div>
             </div>

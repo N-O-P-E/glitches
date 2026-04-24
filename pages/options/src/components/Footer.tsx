@@ -37,8 +37,6 @@ const useLiveClock = (): string => {
   return now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 };
 
-const SUPPORT_EMAIL = 'info@studionope.nl';
-
 export const Footer = () => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [showBranding, setShowBranding] = useState(false);
@@ -120,7 +118,9 @@ export const Footer = () => {
         </div>
         <div className="flex items-center gap-1">
           <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=Glitches%20%E2%80%94%20feature%20request`}
+            href="https://glitches.studionope.nl/feature-request"
+            target="_blank"
+            rel="noopener noreferrer"
             className="rounded-md px-2 py-1 transition-colors"
             style={{ color: 'var(--nope-text-tertiary)' }}
             onMouseEnter={e => {
@@ -137,7 +137,9 @@ export const Footer = () => {
             ·
           </span>
           <a
-            href={`mailto:${SUPPORT_EMAIL}?subject=Glitches%20%E2%80%94%20hello`}
+            href="https://glitches.studionope.nl/contact"
+            target="_blank"
+            rel="noopener noreferrer"
             className="rounded-md px-2 py-1 transition-colors"
             style={{ color: 'var(--nope-text-tertiary)' }}
             onMouseEnter={e => {

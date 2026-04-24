@@ -1033,22 +1033,23 @@ export default function CreateIssueView({
                 )}
               </div>
             )}
-            {(jiraConnected || productiveConnected) && !(jiraCommentMode && !productiveSelected) && (
-              <>
-                <label htmlFor="jira-title" className="create-issue-field-label">
-                  Title
-                </label>
-                <input
-                  id="jira-title"
-                  type="text"
-                  placeholder="Issue title..."
-                  value={jiraTitle}
-                  onChange={e => setJiraTitle(e.target.value)}
-                  className="create-issue-text-input"
-                  style={{ marginBottom: 'var(--nope-space-md)' }}
-                />
-              </>
-            )}
+            {(githubSelected || jiraConnected || productiveConnected) &&
+              !(jiraCommentMode && !githubSelected && !productiveSelected) && (
+                <>
+                  <label htmlFor="jira-title" className="create-issue-field-label">
+                    Title
+                  </label>
+                  <input
+                    id="jira-title"
+                    type="text"
+                    placeholder="Issue title..."
+                    value={jiraTitle}
+                    onChange={e => setJiraTitle(e.target.value)}
+                    className="create-issue-text-input"
+                    style={{ marginBottom: 'var(--nope-space-md)' }}
+                  />
+                </>
+              )}
             <label htmlFor="issue-description" className="create-issue-field-label">
               {jiraCommentMode ? 'Comment' : 'What happened?'}
             </label>
@@ -1340,7 +1341,7 @@ export default function CreateIssueView({
                       aria-selected={jiraMode === 'comment'}
                       className={`jira-mode-toggle-btn ${jiraMode === 'comment' ? 'jira-mode-toggle-btn--active' : ''}`}
                       onClick={() => setJiraMode('comment')}>
-                      Comment on existing
+                      Comment
                     </button>
                   </div>
                 )}

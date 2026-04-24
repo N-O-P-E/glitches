@@ -54,6 +54,77 @@ import type {
 const POLICY_RULE_ID = 9990;
 const CONFIRM_RULE_ID = 9991;
 
+/** True when the message originates from one of our own extension pages (side panel, options, popup,
+ *  onboarding, welcome, activate, admin). Content scripts have `sender.origin`/`sender.url` set to
+ *  the host page URL (http(s)://…); extension pages have them set to `chrome-extension://<id>`,
+ *  which Chrome assigns and callers cannot spoof. `sender.id === chrome.runtime.id` is already
+ *  verified by the caller — any `chrome-extension://` URL reaching us here is from *our* extension.
+ *  Note: options/welcome/onboarding/admin open in real tabs so `sender.tab` IS defined for them;
+ *  do not gate on `sender.tab === undefined`. */
+const isFromExtensionPage = (sender: chrome.runtime.MessageSender): boolean => {
+  const urlOrOrigin = sender.origin ?? sender.url ?? '';
+  return urlOrOrigin.startsWith('chrome-extension://');
+};
+
+/** Message types that may only be invoked by extension pages. Content-script-safe types
+ *  (BROWSER_METADATA, TOOL_SWITCHED, GET_HTML_SNIPPET, CAPTURE_COMPLETE) are handled elsewhere
+ *  or fall through unhandled. */
+const PRIVILEGED_MESSAGE_TYPES = new Set([
+  'SIGN_OUT',
+  'COMPLETE_ONBOARDING',
+  'ACTIVATE_TOOL',
+  'CREATE_ISSUE',
+  'FETCH_PAGE_ISSUES',
+  'FETCH_LABELS',
+  'FETCH_ASSIGNEES',
+  'FETCH_BRANCHES',
+  'FETCH_REPOS',
+  'OPEN_OPTIONS_PAGE',
+  'VALIDATE_TOKEN',
+  'REMOVE_TOKEN',
+  'CHECK_TOKEN_STATUS',
+  'REQUEST_CAPTURE',
+  'CHECK_REPO_WORKFLOW',
+  'CHECK_REPO_SECRET',
+  'SHOW_ISSUES_PANEL',
+  'UPDATE_ICON_THEME',
+  'UPLOAD_VIDEO_ATTACHMENT',
+  'START_JIRA_OAUTH',
+  'SELECT_JIRA_SITE',
+  'CHECK_JIRA_OAUTH_STATUS',
+  'DISCONNECT_JIRA_OAUTH',
+  'VALIDATE_JIRA_LICENSE',
+  'VALIDATE_JIRA_TOKEN',
+  'REMOVE_JIRA_TOKEN',
+  'CHECK_JIRA_STATUS',
+  'FETCH_JIRA_PROJECTS',
+  'FETCH_JIRA_EPICS',
+  'FETCH_JIRA_ISSUE_TYPES',
+  'FETCH_JIRA_ASSIGNEES',
+  'FETCH_JIRA_PRIORITIES',
+  'CREATE_JIRA_EPIC',
+  'CREATE_JIRA_ISSUE',
+  'FETCH_JIRA_PROJECT_ISSUES',
+  'ADD_JIRA_COMMENT',
+  'VALIDATE_PRODUCTIVE_TOKEN',
+  'REMOVE_PRODUCTIVE_TOKEN',
+  'CHECK_PRODUCTIVE_STATUS',
+  'FETCH_PRODUCTIVE_PROJECTS',
+  'FETCH_PRODUCTIVE_TASK_LISTS',
+  'FETCH_PRODUCTIVE_PEOPLE',
+  'CREATE_PRODUCTIVE_TASK',
+  'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK',
+  'WORKSPACE_API',
+  'FETCH_WORKSPACE_JIRA_PROJECTS',
+  'OPEN_ADMIN_DASHBOARD',
+]);
+
+/** Replace triple-backticks with a visually-near-identical sequence that cannot close a markdown
+ *  code fence, so untrusted strings embedded inside ``` fences cannot break out and inject markdown.
+ *  Uses a zero-width space (U+200B) after the first backtick. */
+const ZWSP = String.fromCharCode(0x200b);
+const fenceSafe = (s: string): string => String(s).replace(/`{3,}/g, m => '`' + ZWSP + '`'.repeat(m.length - 1));
+
 /** Fetch with AbortController timeout. Throws 'Request timed out' on timeout. */
 const fetchWithTimeout = (url: string, options: RequestInit = {}, timeoutMs: number): Promise<Response> => {
   const controller = new AbortController();
@@ -409,6 +480,17 @@ const openOrFocusOptionsPage = async (opts?: { section?: string; repo?: string }
   const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const currentWindowId = activeTab?.windowId;
 
+  // If the user triggered this from a Glitches extension tab (welcome,
+  // onboarding, activate, workspace-setup), navigate that tab in place
+  // instead of spawning a second extension tab next to it.
+  if (activeTab?.id !== undefined && isNonPanelPage(activeTab.url)) {
+    await chrome.tabs.update(activeTab.id, { url: targetUrl, active: true });
+    if (activeTab.windowId !== undefined) {
+      await chrome.windows.update(activeTab.windowId, { focused: true });
+    }
+    return;
+  }
+
   const existingOptionsTabs = await chrome.tabs.query({ url: `${OPTIONS_PAGE_URL}*` });
 
   if (existingOptionsTabs.length > 0) {
@@ -483,6 +565,58 @@ chrome.runtime.onMessage.addListener(
     // Only accept messages from our own extension
     if (sender.id !== chrome.runtime.id) return false;
 
+    // Gate privileged handlers to extension-page senders. Content scripts have `sender.url`/
+    // `sender.origin` set to the host page URL; extension pages have them set to
+    // chrome-extension://<id>, which Chrome assigns and callers cannot spoof.
+    if (PRIVILEGED_MESSAGE_TYPES.has(message.type) && !isFromExtensionPage(sender)) {
+      sendResponse({ success: false, error: 'unauthorized' });
+      return false;
+    }
+
+    if (message.type === 'SIGN_OUT') {
+      // AccountCard has already wiped auth storage by the time we get
+      // here. Three steps: (1) hard-close any currently-open side-panel
+      // window with chrome.sidePanel.close (Chrome 141+), one call per
+      // window; (2) disable the panel globally + per-tab so the icon
+      // can't reopen it until next sign-in; (3) respond.
+      //
+      // sidePanel.close is the only API that actually closes an open
+      // panel — setOptions({enabled:false}) only blocks future opens.
+      // Older Chrome builds without close() fall through the typed
+      // feature-detect and get the setOptions-only path.
+      void (async () => {
+        try {
+          const canClose = typeof (chrome.sidePanel as { close?: unknown }).close === 'function';
+          if (canClose) {
+            const windows = await chrome.windows.getAll();
+            await Promise.all(
+              windows
+                .filter(w => w.id !== undefined)
+                .map(w =>
+                  (chrome.sidePanel as unknown as { close: (o: { windowId: number }) => Promise<void> })
+                    .close({ windowId: w.id! })
+                    .catch(() => {}),
+                ),
+            );
+          }
+          await chrome.sidePanel.setOptions({ enabled: false, path: 'side-panel/index.html' });
+          const allTabs = await chrome.tabs.query({});
+          await Promise.all(
+            allTabs
+              .filter(t => t.id !== undefined)
+              .map(t =>
+                chrome.sidePanel
+                  .setOptions({ tabId: t.id!, enabled: false, path: 'side-panel/index.html' })
+                  .catch(() => {}),
+              ),
+          );
+        } catch {
+          /* best-effort; sign-out still succeeds */
+        }
+        sendResponse({ success: true });
+      })();
+      return true;
+    }
     if (message.type === 'COMPLETE_ONBOARDING') {
       // Last step of the welcome-flow v2 onboarding tour. The onboarding tab
       // calls window.close() right after this message, so we need to pick
@@ -496,6 +630,16 @@ chrome.runtime.onMessage.addListener(
           tabs.find(t => t.id !== onboardingTabId && t.url && /^https?:\/\//.test(t.url)) ??
           tabs.find(t => t.id !== onboardingTabId);
         if (candidate?.id !== undefined) {
+          // `sidePanel.open()` silently fails if the panel isn't already
+          // enabled for the target tab. `syncSidePanelVisibilityForTab`
+          // normally handles that via onActivated/onUpdated, but there's
+          // a race on the annotation-only exit — the user clicks Continue,
+          // finish() races to window.close(), and Chrome hasn't fired the
+          // activation listener for the candidate tab yet. Enable
+          // explicitly here so open() always has a live panel to target.
+          await chrome.sidePanel
+            .setOptions({ tabId: candidate.id, enabled: true, path: 'side-panel/index.html' })
+            .catch(() => {});
           await chrome.tabs.update(candidate.id, { active: true }).catch(() => {});
           await chrome.sidePanel.open({ tabId: candidate.id }).catch(() => {});
         }
@@ -798,7 +942,6 @@ interface UploadVideoAttachmentMessage {
     fileName: string;
     contentType: string;
     videoArrayBuffer: ArrayBuffer;
-    cookieStr: string;
   };
 }
 
@@ -839,6 +982,9 @@ const injectGitHubHeaders = async (ruleId: number, urlFilter: string, cookieStr:
         condition: {
           urlFilter,
           resourceTypes: [chrome.declarativeNetRequest.ResourceType.XMLHTTPREQUEST],
+          // Scope to service-worker-initiated requests only (tabId === -1) so cross-tab XHRs
+          // from other pages cannot pick up injected GitHub cookies during the upload window.
+          tabIds: [chrome.tabs.TAB_ID_NONE],
         },
       },
     ],
@@ -854,14 +1000,23 @@ const handleUploadVideoAttachment = async (
   sendResponse: (response: { success: boolean; videoUrl?: string; error?: string }) => void,
 ) => {
   try {
-    const { repositoryId, fileName, contentType, videoArrayBuffer, cookieStr } = message.payload;
+    const { repositoryId, fileName, contentType, videoArrayBuffer } = message.payload;
 
     // Verify optional permissions are granted before using declarativeNetRequest
     const hasPerms = await chrome.permissions.contains({
       permissions: ['cookies'],
     });
     if (!hasPerms) {
-      sendResponse({ success: false, error: 'Video upload permissions not granted' });
+      sendResponse({ success: false, error: 'MISSING_PERMISSIONS' });
+      return;
+    }
+
+    // Read GitHub session cookies directly — the service worker is the privileged party here;
+    // callers must not be able to supply the cookie header that gets injected via dNR.
+    const cookies = await chrome.cookies.getAll({ url: 'https://github.com' });
+    const cookieStr = cookies.map(c => `${c.name}=${c.value}`).join('; ');
+    if (!cookieStr.includes('user_session')) {
+      sendResponse({ success: false, error: 'No GitHub session — make sure you are logged into github.com' });
       return;
     }
 
@@ -1342,13 +1497,13 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       body += `\n## Console Errors\n\`\`\`log\n`;
       for (const err of browserMetadata.consoleErrors) {
         const time = new Date(err.timestamp).toLocaleTimeString();
-        body += `[${err.level}] ${time} — ${err.message}\n`;
+        body += `[${err.level}] ${time} — ${fenceSafe(err.message)}\n`;
       }
       body += `\`\`\`\n`;
     }
 
     if (htmlSnippet) {
-      body += `\n## HTML Snippet\n\`\`\`html\n${htmlSnippet}\n\`\`\`\n`;
+      body += `\n## HTML Snippet\n\`\`\`html\n${fenceSafe(htmlSnippet)}\n\`\`\`\n`;
     }
     body += `\n---\n*Reported via [Glitches](https://github.com/N-O-P-E/glitches)*\n`;
 

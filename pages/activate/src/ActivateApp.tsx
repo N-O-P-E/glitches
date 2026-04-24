@@ -1,6 +1,7 @@
 import DotGridBackground from './components/DotGridBackground';
 import { Footer } from './components/Footer';
 import { initTheme } from './lib/applyTheme';
+import { restoreConnectorsForAccount } from '@extension/shared';
 import { useEffect, useState } from 'react';
 
 const ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
@@ -44,11 +45,17 @@ const ActivateApp = () => {
           return;
         }
 
-        // Fresh-account heuristic: a different activating email on this profile
-        // means the tour should replay. Matches pages/welcome and the original
-        // activate handler.
-        const { 'auth.email': previousEmail } = await chrome.storage.local.get('auth.email');
-        if (!previousEmail || previousEmail.toLowerCase() !== email) {
+        // Account-bound onboarding: check the per-device history of
+        // emails that finished onboarding. Matches the same logic in
+        // pages/welcome/ActivationForm so magic-link and manual-key
+        // activations behave identically.
+        const { onboardingCompletedEmails } = (await chrome.storage.local.get('onboardingCompletedEmails')) as {
+          onboardingCompletedEmails?: string[];
+        };
+        const alreadyOnboarded = Array.isArray(onboardingCompletedEmails) && onboardingCompletedEmails.includes(email);
+        if (alreadyOnboarded) {
+          await chrome.storage.local.set({ onboardingCompleted: true });
+        } else {
           await chrome.storage.local.remove('onboardingCompleted');
         }
 
@@ -59,16 +66,48 @@ const ActivateApp = () => {
           'auth.jwt': json.token,
           'auth.entitlementCache': { claims: json.claims, expiresAt: Date.now() + json.expiresIn * 1000 },
         });
+
+        // Replay this account's previously-connected trackers (or clear
+        // the working keys if this is a first-time sign-in) so connector
+        // tokens stay scoped per email on this device.
+        await restoreConnectorsForAccount(email);
         setStatus('success');
         setMessage('Activated — redirecting…');
 
-        const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
         const needsWorkspaceSetup = json.claims.is_workspace_owner && !json.claims.workspace_site_url;
         if (needsWorkspaceSetup) {
           window.location.replace(chrome.runtime.getURL('workspace-setup/index.html'));
-        } else if (!onboardingCompleted) {
+        } else if (!alreadyOnboarded) {
           window.location.replace(chrome.runtime.getURL('onboarding/index.html'));
         } else {
+          // Returning user from a magic link: open the side panel on the
+          // previous tab and close this one. Magic-link activation runs
+          // from a useEffect on mount — there's no user gesture to
+          // preserve, so sidePanel.open may fail in strict Chrome
+          // builds. Fall back to the static message if that happens.
+          try {
+            const [currentTab, tabs] = await Promise.all([
+              chrome.tabs.getCurrent(),
+              chrome.tabs.query({ currentWindow: true }),
+            ]);
+            const thisTabId = currentTab?.id;
+            const candidate =
+              tabs.find(t => t.id !== thisTabId && t.url && /^https?:\/\//.test(t.url)) ??
+              tabs.find(t => t.id !== thisTabId);
+            if (candidate?.id !== undefined) {
+              await chrome.sidePanel.setOptions({
+                tabId: candidate.id,
+                enabled: true,
+                path: 'side-panel/index.html',
+              });
+              await chrome.tabs.update(candidate.id, { active: true });
+              await chrome.sidePanel.open({ tabId: candidate.id });
+              window.close();
+              return;
+            }
+          } catch {
+            // fall through
+          }
           setMessage('You’re activated. Click the Glitches icon in your toolbar to open the side panel.');
         }
       } catch (e) {

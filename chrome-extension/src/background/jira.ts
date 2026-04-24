@@ -378,17 +378,36 @@ const handleCheckJiraStatus = async (sendResponse: (response: CheckJiraStatusRes
   });
 };
 
-/** Fetch all JIRA projects, ordered by name */
+/** Fetch all JIRA projects via the paginated /project/search endpoint. The legacy /project
+ *  endpoint was deprecated by Atlassian and now returns an empty list. */
 const handleFetchJiraProjects = async (sendResponse: (response: FetchJiraProjectsResponse) => void): Promise<void> => {
   try {
-    const res = await jiraFetch('/rest/api/3/project?orderBy=name');
-    if (!res.ok) {
-      const text = await res.text();
-      sendResponse({ success: false, error: `Failed to fetch projects: ${res.status} ${text}` });
-      return;
+    const projects: Array<{ id: string; key: string; name: string }> = [];
+    const maxResults = 50;
+    let startAt = 0;
+    // Hard upper bound so a misbehaving API can't spin us forever.
+    const MAX_PAGES = 40;
+
+    for (let page = 0; page < MAX_PAGES; page++) {
+      const res = await jiraFetch(
+        `/rest/api/3/project/search?orderBy=name&startAt=${startAt}&maxResults=${maxResults}`,
+      );
+      if (!res.ok) {
+        const text = await res.text();
+        sendResponse({ success: false, error: `Failed to fetch projects: ${res.status} ${text}` });
+        return;
+      }
+      const data = (await res.json()) as {
+        values: Array<{ id: string; key: string; name: string }>;
+        isLast?: boolean;
+        total?: number;
+      };
+      const batch = Array.isArray(data.values) ? data.values : [];
+      for (const p of batch) projects.push({ id: p.id, key: p.key, name: p.name });
+      if (data.isLast || batch.length < maxResults) break;
+      startAt += batch.length;
     }
-    const data = (await res.json()) as Array<{ id: string; key: string; name: string }>;
-    const projects = data.map(p => ({ id: p.id, key: p.key, name: p.name }));
+
     sendResponse({ success: true, projects });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch projects.' });

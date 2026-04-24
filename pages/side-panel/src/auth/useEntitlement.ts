@@ -73,6 +73,21 @@ const useEntitlement = () => {
     void refresh();
   }, [refresh]);
 
+  // Re-check entitlement whenever any auth key changes in storage. Without
+  // this, signing out from the options page leaves the side panel rendered
+  // with stale claims until the user manually reloads the panel — `Gate`
+  // can't do its "redirect to welcome" fallback if it never notices the
+  // sign-out. `AccountCard.handleSignOut` removes these exact keys.
+  useEffect(() => {
+    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
+      const touched =
+        'auth.email' in changes || 'auth.key' in changes || 'auth.jwt' in changes || 'auth.entitlementCache' in changes;
+      if (touched) void refresh();
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, [refresh]);
+
   return { state, refresh };
 };
 
