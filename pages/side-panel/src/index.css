@@ -1822,6 +1822,12 @@ a {
   font-size: 20px;
   font-family: var(--font-heading);
   letter-spacing: var(--font-heading-tracking);
+  /* Brand-theme fonts (Poppins on Voltage, etc.) render wider than the
+     default sans, so force the label to stay on a single line and let
+     the outer flex lay it out next to the separator / Studio N.O.P.E.
+     link without wrapping. Theme labels are all one word after the
+     2026-04 rename so clipping is never needed. */
+  white-space: nowrap;
 }
 
 @keyframes spin {

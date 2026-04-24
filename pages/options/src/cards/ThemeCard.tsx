@@ -18,14 +18,14 @@ const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; previe
   },
   {
     value: 'mission-control',
-    label: 'Mission Control',
+    label: 'Console',
     blurb: 'Console, phosphor cyan',
     preview: 'mission-control-dark',
     accent: '#5cead4',
   },
   {
     value: 'field-manual',
-    label: 'Field Manual',
+    label: 'Folio',
     blurb: 'Editorial, serif, amber',
     preview: 'field-manual-light',
     accent: '#b86e1d',

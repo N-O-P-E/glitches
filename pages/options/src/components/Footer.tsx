@@ -12,8 +12,8 @@ interface ThemeFamilyInfo {
 const THEME_FAMILIES: ThemeFamilyInfo[] = [
   { value: 'classic', label: 'Classic', accent: '#0070f3' },
   { value: 'ask-phill', label: 'Ink', accent: '#e5202c' },
-  { value: 'mission-control', label: 'Mission Control', accent: '#5cead4' },
-  { value: 'field-manual', label: 'Field Manual', accent: '#b86e1d' },
+  { value: 'mission-control', label: 'Console', accent: '#5cead4' },
+  { value: 'field-manual', label: 'Folio', accent: '#b86e1d' },
   { value: 'observatory', label: 'Observatory', accent: '#a78bfa' },
   { value: 'strix', label: 'Voltage', accent: '#ffdb32' },
 ];

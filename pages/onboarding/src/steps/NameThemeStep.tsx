@@ -18,8 +18,8 @@ type ThemeMode = 'auto' | 'light' | 'dark';
 const THEME_FAMILIES: { value: ThemeFamily; label: string; blurb: string; accent: string }[] = [
   { value: 'classic', label: 'Classic', blurb: 'Neutral Nope default', accent: '#0070f3' },
   { value: 'ask-phill', label: 'Ink', blurb: 'Editorial, cream & signature red', accent: '#e5202c' },
-  { value: 'mission-control', label: 'Mission Control', blurb: 'Console, phosphor cyan', accent: '#5cead4' },
-  { value: 'field-manual', label: 'Field Manual', blurb: 'Editorial, serif, amber', accent: '#b86e1d' },
+  { value: 'mission-control', label: 'Console', blurb: 'Console, phosphor cyan', accent: '#5cead4' },
+  { value: 'field-manual', label: 'Folio', blurb: 'Editorial, serif, amber', accent: '#b86e1d' },
   { value: 'observatory', label: 'Observatory', blurb: 'Calm space, violet aurora', accent: '#a78bfa' },
   { value: 'strix', label: 'Voltage', blurb: 'High-contrast yellow, Poppins', accent: '#ffdb32' },
 ];
