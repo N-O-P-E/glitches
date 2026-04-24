@@ -26,6 +26,27 @@ Deno.serve(async req => {
 
   const supa = serviceClient();
 
+  // Rate-limit: cheap guard before expensive key lookup / email enumeration.
+  // Intentionally does NOT write to activation_events for the 429 case —
+  // otherwise a sustained attack would grow the table unbounded.
+  const ipHash = await hashIp(req.headers.get('x-forwarded-for') ?? req.headers.get('cf-connecting-ip') ?? '');
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+
+  const { count: ipCount } = await supa
+    .from('activation_events')
+    .select('*', { count: 'exact', head: true })
+    .eq('ip_hash', ipHash)
+    .gte('created_at', fiveMinAgo);
+  if ((ipCount ?? 0) >= 60) return json({ error: 'rate_limited' }, 429);
+
+  const { count: emailFailCount } = await supa
+    .from('activation_events')
+    .select('*', { count: 'exact', head: true })
+    .eq('email', email)
+    .eq('success', false)
+    .gte('created_at', fiveMinAgo);
+  if ((emailFailCount ?? 0) >= 10) return json({ error: 'rate_limited' }, 429);
+
   const { data: keyRow } = await supa
     .from('license_keys')
     .select('key, type, workspace_id, owner_email, revoked_at, seat_limit')
@@ -33,17 +54,17 @@ Deno.serve(async req => {
     .maybeSingle();
 
   if (!keyRow) {
-    await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'invalid_key', req });
+    await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'invalid_key', req, ipHash });
     return json({ error: 'invalid_key' }, 401);
   }
   if (keyRow.revoked_at) {
-    await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'key_revoked', req });
+    await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'key_revoked', req, ipHash });
     return json({ error: 'key_revoked' }, 401);
   }
 
   if (keyRow.type === 'solo' || keyRow.type === 'lifetime') {
     if (keyRow.owner_email !== email) {
-      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'email_not_authorized', req });
+      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'email_not_authorized', req, ipHash });
       return json({ error: 'email_not_authorized' }, 403);
     }
   } else if (keyRow.type === 'workspace') {
@@ -54,7 +75,7 @@ Deno.serve(async req => {
       .eq('email', email)
       .maybeSingle();
     if (!member) {
-      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'email_not_authorized', req });
+      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'email_not_authorized', req, ipHash });
       return json({ error: 'email_not_authorized' }, 403);
     }
     if (!member.activated_at) {
@@ -79,7 +100,7 @@ Deno.serve(async req => {
         .select('id, label, last_seen_at')
         .eq('account_email', email)
         .order('last_seen_at', { ascending: true });
-      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'device_limit_exceeded', req });
+      await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'device_limit_exceeded', req, ipHash });
       return json({ error: 'device_limit_exceeded', devices: list ?? [] }, 403);
     }
     const label = parseLabel(req.headers.get('user-agent') ?? 'unknown');
@@ -92,24 +113,29 @@ Deno.serve(async req => {
   if (!secret) return json({ error: 'server_misconfig' }, 500);
   const token = await signEntitlement(claims, secret, TOKEN_TTL_SECONDS);
 
-  await logEvent(supa, { email, key, deviceId, success: true, req });
+  await logEvent(supa, { email, key, deviceId, success: true, req, ipHash });
   return json({ token, claims, expiresIn: TOKEN_TTL_SECONDS });
 });
 
 async function logEvent(
   supa: ReturnType<typeof serviceClient>,
-  args: { email: string; key?: string; deviceId?: string; success: boolean; errorCode?: string; req: Request },
+  args: {
+    email: string;
+    key?: string;
+    deviceId?: string;
+    success: boolean;
+    errorCode?: string;
+    req: Request;
+    ipHash: string;
+  },
 ) {
-  const ipHash = await hashIp(
-    args.req.headers.get('x-forwarded-for') ?? args.req.headers.get('cf-connecting-ip') ?? '',
-  );
   await supa.from('activation_events').insert({
     email: args.email,
     key: args.key ?? null,
     device_id: args.deviceId ?? null,
     success: args.success,
     error_code: args.errorCode ?? null,
-    ip_hash: ipHash,
+    ip_hash: args.ipHash,
     user_agent: args.req.headers.get('user-agent') ?? null,
   });
 }
