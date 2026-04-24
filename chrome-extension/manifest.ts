@@ -18,7 +18,7 @@ const manifest = {
   manifest_version: 3,
   ...(extensionKey ? { key: extensionKey } : {}),
   default_locale: 'en',
-  name: 'Glitches by Studio N.O.P.E.',
+  name: '__MSG_extensionName__',
   version: packageJson.version,
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],
