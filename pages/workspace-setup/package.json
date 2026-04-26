@@ -1,6 +1,6 @@
 {
   "name": "@extension/workspace-setup",
-  "version": "1.3.11",
+  "version": "1.3.12",
   "description": "chrome extension - workspace setup page",
   "type": "module",
   "private": true,
