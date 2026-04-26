@@ -75,6 +75,12 @@ const CURSOR_IMAGE = makeCursor(
   `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12.875 8.75C12.875 7.43832 13.9383 6.375 15.25 6.375C16.5617 6.375 17.625 7.43832 17.625 8.75C17.625 10.0617 16.5617 11.125 15.25 11.125C13.9383 11.125 12.875 10.0617 12.875 8.75Z" fill="white"/><path fill-rule="evenodd" clip-rule="evenodd" d="M5.75 3C4.23122 3 3 4.23122 3 5.75V18.25C3 19.7688 4.23122 21.0002 5.75 21.0002H18.25C19.6976 21.0002 20.884 19.8816 20.992 18.4616C20.9973 18.3918 21 18.3213 21 18.2502V5.75C21 4.23122 19.7688 3 18.25 3H5.75ZM19.5 12.7012V5.75C19.5 5.05964 18.9404 4.5 18.25 4.5H5.75C5.05964 4.5 4.5 5.05964 4.5 5.75V12.8997L6.3956 11.4815C6.40647 11.4734 6.41756 11.4656 6.42886 11.458C7.55152 10.7096 9.05135 10.8862 9.96947 11.8749C11.4437 13.4625 12.9814 14.7037 15 14.7037C16.9278 14.7037 18.1858 14.0134 19.4661 12.7342C19.4772 12.7228 19.4885 12.7118 19.5 12.7012Z" fill="white"/></svg>`,
 );
 
+const CURSOR_ERASER = makeCursor(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M20.25 14.25L14.25 20.25H10L4.75 15L13 6.75C13.5523 6.19772 14.4477 6.19772 15 6.75L20.25 12C20.8023 12.5523 20.8023 13.4477 20.25 14.25Z" fill="white"/><path d="M14.5 20.25H20.25" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>`,
+  4,
+  20,
+);
+
 const STROKE_COLORS_BASE = [
   '#EF4444', // red
   '#F59E0B', // amber
@@ -103,6 +109,74 @@ const DEFAULT_OVERLAY_THEME: OverlayTheme = {
 };
 const UI_FONT_STACK = `var(--nope-font-sans, "Geist Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif)`;
 const getStrokeColors = () => STROKE_COLORS_BASE;
+
+// "x" bubble shown in the top-right corner of selections / comments when the
+// user hovers them. Background is the current theme's accent so it reads as
+// an interactive control, not a decorative dot.
+const getDeleteBubbleStyle = (accent: string): React.CSSProperties => ({
+  position: 'absolute',
+  top: -10,
+  right: -10,
+  width: 22,
+  height: 22,
+  borderRadius: '50%',
+  border: '1px solid rgba(0, 0, 0, 0.25)',
+  background: accent,
+  color: '#fff',
+  fontSize: 16,
+  lineHeight: 1,
+  fontWeight: 600,
+  cursor: 'pointer',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 0,
+  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
+  zIndex: 99999,
+  fontFamily: UI_FONT_STACK,
+  pointerEvents: 'auto',
+  userSelect: 'none',
+});
+
+/**
+ * Distance from a point P to the line segment AB. Used by the eraser's
+ * hit-test: a stroke is erased if any of its segments comes within
+ * (stroke.width / 2 + ERASER_SLOP) pixels of the click point.
+ */
+const distancePointToSegment = (px: number, py: number, ax: number, ay: number, bx: number, by: number): number => {
+  const abx = bx - ax;
+  const aby = by - ay;
+  const lenSq = abx * abx + aby * aby;
+  if (lenSq === 0) {
+    const dx = px - ax;
+    const dy = py - ay;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  let t = ((px - ax) * abx + (py - ay) * aby) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t * abx;
+  const cy = ay + t * aby;
+  const dx = px - cx;
+  const dy = py - cy;
+  return Math.sqrt(dx * dx + dy * dy);
+};
+
+/** Eraser slop — extra pixels beyond stroke half-width that still count as a hit. */
+const ERASER_SLOP = 4;
+
+/** Returns the index of the topmost stroke under (px, py), or -1 if none. */
+const findStrokeAt = (strokesArr: Stroke[], px: number, py: number): number => {
+  for (let i = strokesArr.length - 1; i >= 0; i--) {
+    const s = strokesArr[i];
+    const radius = s.width / 2 + ERASER_SLOP;
+    for (let j = 0; j < s.points.length; j++) {
+      const a = s.points[j];
+      const b = s.points[Math.min(j + 1, s.points.length - 1)];
+      if (distancePointToSegment(px, py, a.x, a.y, b.x, b.y) <= radius) return i;
+    }
+  }
+  return -1;
+};
 
 /**
  * Snap a point to the nearest axis-aligned or 45-degree diagonal line
@@ -221,7 +295,7 @@ const renderPlacedImages = (
 const App = () => {
   const [state, setState] = useState<OverlayState>('idle');
   const [screenshotUrl, setScreenshotUrl] = useState<string | null>(null);
-  const [activeTool, setActiveTool] = useState<'select' | 'pencil' | 'inspect'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'pencil' | 'inspect' | 'cursor' | 'eraser'>('select');
   const [recordingMode, setRecordingMode] = useState(false);
   const recordingModeRef = useRef(false);
   const [recordingPointerMode, setRecordingPointerMode] = useState(false);
@@ -329,6 +403,13 @@ const App = () => {
   // Accumulated annotations from select/inspect tools
   const [selections, setSelections] = useState<Selection[]>([]);
   const [htmlSnippets, setHtmlSnippets] = useState<string[]>([]);
+  // Hover state for the delete-on-hover X buttons. Per-array indexes; null when nothing hovered.
+  const [hoveredSelectionIndex, setHoveredSelectionIndex] = useState<number | null>(null);
+  const [hoveredCommentIndex, setHoveredCommentIndex] = useState<number | null>(null);
+  // Selection drag state — mirrors the comment / image patterns. Offset is the
+  // mouse-in-viewport minus the selection's rendered top-left at grab time.
+  const [draggingSelectionIndex, setDraggingSelectionIndex] = useState<number | null>(null);
+  const dragSelectionOffset = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
 
   // Inspect tool state
   const [inspectActive, setInspectActive] = useState(false);
@@ -380,6 +461,7 @@ const App = () => {
     setEditingComment(null);
     setCanvasSubTool('draw');
     setDraggingCommentIndex(null);
+    setDraggingSelectionIndex(null);
     setInspectActive(false);
     setInspectHighlight(null);
     inspectHoveredEl.current = null;
@@ -1066,18 +1148,28 @@ const App = () => {
 
       const selectedRegion = { x, y, width, height };
 
-      // Store as fraction of image display size for consistent rendering
+      // In recording mode coords are document-relative absolute pixels — we
+      // want the selection pinned to the page, not the viewport, so the
+      // recording captures it sliding off-screen as the user scrolls. In
+      // screenshot mode coords are relative to the (fixed-size) screenshot,
+      // so we store as fractions for resilience to display-size changes.
       const imgRect = imgRef.current.getBoundingClientRect();
-      setSelections(prev => [
-        ...prev,
-        {
-          x: selectedRegion.x / imgRect.width,
-          y: selectedRegion.y / imgRect.height,
-          width: selectedRegion.width / imgRect.width,
-          height: selectedRegion.height / imgRect.height,
-          color: strokeColorRef.current,
-        },
-      ]);
+      const newSelection = recordingModeRef.current
+        ? {
+            x: selectedRegion.x,
+            y: selectedRegion.y,
+            width: selectedRegion.width,
+            height: selectedRegion.height,
+            color: strokeColorRef.current,
+          }
+        : {
+            x: selectedRegion.x / imgRect.width,
+            y: selectedRegion.y / imgRect.height,
+            width: selectedRegion.width / imgRect.width,
+            height: selectedRegion.height / imgRect.height,
+            color: strokeColorRef.current,
+          };
+      setSelections(prev => [...prev, newSelection]);
       actionHistory.current.push('selection');
 
       // Try to get HTML snippet at center of selection
@@ -1102,15 +1194,23 @@ const App = () => {
     [screenshotUrl],
   );
 
-  // Document-level mousemove/mouseup for reliable drag tracking (select tool)
+  // Document-level mousemove/mouseup for reliable drag tracking (select tool).
+  // In recording mode, dragStart was stored document-relative (mousedown adds
+  // scrollX/Y) so we have to add scroll here too — otherwise width/height
+  // computed from (end - start) flip sign whenever scroll > 0, which shows up
+  // as the selection rectangle inverting on release.
   useEffect(() => {
     if (state !== 'selecting' || activeTool !== 'select') return;
 
     const handleMouseMove = (e: MouseEvent) => {
       if (!isDragging.current || !imgRef.current) return;
       const rect = imgRef.current.getBoundingClientRect();
-      const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-      const y = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
+      let x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+      let y = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
+      if (recordingModeRef.current) {
+        x += window.scrollX;
+        y += window.scrollY;
+      }
       dragCurrentRef.current = { x, y };
       forceRender(n => n + 1);
     };
@@ -1118,8 +1218,12 @@ const App = () => {
     const handleMouseUp = (e: MouseEvent) => {
       if (!isDragging.current || !imgRef.current) return;
       const rect = imgRef.current.getBoundingClientRect();
-      const x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
-      const y = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
+      let x = Math.max(0, Math.min(e.clientX - rect.left, rect.width));
+      let y = Math.max(0, Math.min(e.clientY - rect.top, rect.height));
+      if (recordingModeRef.current) {
+        x += window.scrollX;
+        y += window.scrollY;
+      }
       finishDrag(x, y);
     };
 
@@ -1154,6 +1258,35 @@ const App = () => {
       document.removeEventListener('mouseup', handleMouseUp, true);
     };
   }, [draggingCommentIndex]);
+
+  // Selection dragging — convert mouse position to the storage coord system
+  // for that selection (fraction of imgRect in screenshot mode, document
+  // pixels in recording mode).
+  useEffect(() => {
+    if (draggingSelectionIndex === null) return;
+    const handleMouseMove = (e: MouseEvent) => {
+      if (!imgRef.current) return;
+      const rect = imgRef.current.getBoundingClientRect();
+      const mxRel = e.clientX - rect.left - dragSelectionOffset.current.dx;
+      const myRel = e.clientY - rect.top - dragSelectionOffset.current.dy;
+      setSelections(prev =>
+        prev.map((sel, i) => {
+          if (i !== draggingSelectionIndex) return sel;
+          if (recordingModeRef.current) {
+            return { ...sel, x: mxRel + window.scrollX, y: myRel + window.scrollY };
+          }
+          return { ...sel, x: mxRel / Math.max(rect.width, 1), y: myRel / Math.max(rect.height, 1) };
+        }),
+      );
+    };
+    const handleMouseUp = () => setDraggingSelectionIndex(null);
+    document.addEventListener('mousemove', handleMouseMove, true);
+    document.addEventListener('mouseup', handleMouseUp, true);
+    return () => {
+      document.removeEventListener('mousemove', handleMouseMove, true);
+      document.removeEventListener('mouseup', handleMouseUp, true);
+    };
+  }, [draggingSelectionIndex]);
 
   // Image dragging
   useEffect(() => {
@@ -1318,6 +1451,11 @@ const App = () => {
   const handleMouseDown = useCallback(
     (e: React.MouseEvent<HTMLImageElement | HTMLDivElement>) => {
       if (state !== 'selecting') return;
+      // Cursor tool is move-only — clicks on the canvas/screenshot do nothing
+      // so the user can grab existing comments / images / selections (each has
+      // its own onMouseDown that stops propagation) without accidentally
+      // starting a drag-select or drawing a stroke.
+      if (activeTool === 'cursor') return;
       e.preventDefault();
       const rect = e.currentTarget.getBoundingClientRect();
       const pos = { x: e.clientX - rect.left, y: e.clientY - rect.top };
@@ -1325,6 +1463,17 @@ const App = () => {
       if (recordingModeRef.current) {
         pos.x += window.scrollX;
         pos.y += window.scrollY;
+      }
+
+      // Eraser: hit-test the click against existing strokes; remove the
+      // topmost one under the cursor. Strokes are stored in the same coord
+      // system pos uses, so we can hit-test directly.
+      if (activeTool === 'eraser') {
+        const idx = findStrokeAt(strokes, pos.x, pos.y);
+        if (idx !== -1) {
+          setStrokes(prev => prev.filter((_, j) => j !== idx));
+        }
+        return;
       }
 
       if (activeTool === 'pencil') {
@@ -1358,7 +1507,7 @@ const App = () => {
       dragCurrentRef.current = pos;
       forceRender(n => n + 1);
     },
-    [state, activeTool, strokeColor, strokeWidth, canvasSubTool, placeImageFromFile],
+    [state, activeTool, strokeColor, strokeWidth, canvasSubTool, placeImageFromFile, strokes],
   );
 
   strokeColorRef.current = strokeColor;
@@ -1638,7 +1787,15 @@ const App = () => {
                   width: '100vw',
                   height: '100vh',
                   cursor:
-                    canvasSubTool === 'draw' ? CURSOR_DRAW : canvasSubTool === 'text' ? CURSOR_COMMENT : 'crosshair',
+                    activeTool === 'eraser'
+                      ? CURSOR_ERASER
+                      : activeTool === 'select'
+                        ? CURSOR_SELECT
+                        : canvasSubTool === 'draw'
+                          ? CURSOR_DRAW
+                          : canvasSubTool === 'text'
+                            ? CURSOR_COMMENT
+                            : 'crosshair',
                 }}
                 onMouseDown={handleMouseDown}
               />
@@ -1650,15 +1807,17 @@ const App = () => {
                 style={{
                   ...styles.screenshot,
                   cursor:
-                    activeTool === 'select'
-                      ? CURSOR_SELECT
-                      : isPencilMode && canvasSubTool === 'draw'
-                        ? CURSOR_DRAW
-                        : isPencilMode && canvasSubTool === 'text'
-                          ? CURSOR_COMMENT
-                          : isPencilMode && canvasSubTool === 'image'
-                            ? CURSOR_IMAGE
-                            : 'crosshair',
+                    activeTool === 'eraser'
+                      ? CURSOR_ERASER
+                      : activeTool === 'select'
+                        ? CURSOR_SELECT
+                        : isPencilMode && canvasSubTool === 'draw'
+                          ? CURSOR_DRAW
+                          : isPencilMode && canvasSubTool === 'text'
+                            ? CURSOR_COMMENT
+                            : isPencilMode && canvasSubTool === 'image'
+                              ? CURSOR_IMAGE
+                              : 'crosshair',
                 }}
                 draggable={false}
                 onMouseDown={handleMouseDown}
@@ -1683,25 +1842,71 @@ const App = () => {
               />
             )}
 
-            {/* Stored selection rectangles (stored as fractions, scale to image display) */}
+            {/* Stored selection rectangles. In screenshot mode they're stored
+                as fractions of the screenshot, so we scale to the displayed
+                image. In recording mode they're stored as document-relative
+                absolute pixels and rendered minus the current scroll, so they
+                stick to page content while the user scrolls during the take. */}
             {selections.map((sel, i) => {
               const imgEl = imgRef.current;
               const iw = imgEl?.clientWidth ?? 1;
               const ih = imgEl?.clientHeight ?? 1;
+              const left = recordingMode ? sel.x - recordingScroll.x : sel.x * iw;
+              const top = recordingMode ? sel.y - recordingScroll.y : sel.y * ih;
+              const width = recordingMode ? sel.width : sel.width * iw;
+              const height = recordingMode ? sel.height : sel.height * ih;
+              const isHovered = hoveredSelectionIndex === i;
+              const isDraggingThis = draggingSelectionIndex === i;
               return (
                 <div
                   key={`sel-${i}`}
+                  onMouseEnter={() => setHoveredSelectionIndex(i)}
+                  onMouseLeave={() => setHoveredSelectionIndex(prev => (prev === i ? null : prev))}
+                  onMouseDown={e => {
+                    e.stopPropagation();
+                    e.preventDefault();
+                    // Offset of click point relative to the selection's rendered top-left.
+                    const rect = imgRef.current?.getBoundingClientRect();
+                    dragSelectionOffset.current = {
+                      dx: e.clientX - (rect?.left ?? 0) - left,
+                      dy: e.clientY - (rect?.top ?? 0) - top,
+                    };
+                    setDraggingSelectionIndex(i);
+                  }}
                   style={{
                     position: 'absolute',
-                    left: sel.x * iw,
-                    top: sel.y * ih,
-                    width: sel.width * iw,
-                    height: sel.height * ih,
+                    left,
+                    top,
+                    width,
+                    height,
                     border: `2px dashed ${sel.color}`,
                     backgroundColor: `${sel.color}20`,
-                    pointerEvents: 'none',
-                  }}
-                />
+                    pointerEvents: 'auto',
+                    cursor: isDraggingThis ? 'grabbing' : 'grab',
+                    userSelect: 'none',
+                    zIndex: isDraggingThis ? 9999 : undefined,
+                  }}>
+                  {isHovered && (
+                    <button
+                      type="button"
+                      onMouseDown={e => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setSelections(prev => prev.filter((_, j) => j !== i));
+                        setHoveredSelectionIndex(null);
+                      }}
+                      title="Delete selection"
+                      aria-label="Delete selection"
+                      style={getDeleteBubbleStyle(overlayTheme.accent)}>
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                        <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               );
             })}
 
@@ -1748,6 +1953,9 @@ const App = () => {
                     borderRadius: 4,
                     overflow: 'hidden',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                    // Explicit so it stays grabbable in recording mode where the
+                    // overlay container has pointerEvents:'none' for page passthrough.
+                    pointerEvents: 'auto',
                   }}>
                   <img
                     src={pi.dataUrl}
@@ -1787,6 +1995,8 @@ const App = () => {
               comments.map((comment, i) => (
                 <div
                   key={i}
+                  onMouseEnter={() => setHoveredCommentIndex(i)}
+                  onMouseLeave={() => setHoveredCommentIndex(prev => (prev === i ? null : prev))}
                   onMouseDown={e => {
                     e.stopPropagation();
                     e.preventDefault();
@@ -1809,7 +2019,30 @@ const App = () => {
                     cursor: draggingCommentIndex === i ? 'grabbing' : 'grab',
                     userSelect: 'none',
                     zIndex: draggingCommentIndex === i ? 9999 : comment.order + 10,
+                    // Explicit so the comment stays grabbable in recording mode where the
+                    // overlay container has pointerEvents:'none' for page passthrough.
+                    pointerEvents: 'auto',
                   }}>
+                  {hoveredCommentIndex === i && (
+                    <button
+                      type="button"
+                      onMouseDown={e => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                      }}
+                      onClick={e => {
+                        e.stopPropagation();
+                        setComments(prev => prev.filter((_, j) => j !== i));
+                        setHoveredCommentIndex(null);
+                      }}
+                      title="Delete comment"
+                      aria-label="Delete comment"
+                      style={getDeleteBubbleStyle(overlayTheme.accent)}>
+                      <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+                        <path d="M2 2L8 8M8 2L2 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+                      </svg>
+                    </button>
+                  )}
                   {comment.text}
                 </div>
               ))}
@@ -1934,14 +2167,64 @@ const App = () => {
                   border-radius: 10px;
                 }
               `}</style>
-              {/* Tool toggle: Select area / Draw / Text */}
+              {/* Tool toggle: Cursor / Select / Draw / Text */}
               <div role="group" aria-label="Tools" style={{ display: 'flex', gap: '2px', alignItems: 'center' }}>
-                {/* Select area — hidden in recording mode */}
-                {!recordingMode && (
+                {/* Cursor — move placed elements. Clicks on the canvas do
+                    nothing so the user can grab existing comments / images /
+                    selections without accidentally drawing or selecting. In
+                    recording mode also enables pointer-passthrough so the
+                    page beneath receives clicks. */}
+                <button
+                  onClick={() => {
+                    setActiveTool('cursor');
+                    setEditingComment(null);
+                    if (recordingModeRef.current) setRecordingPointerMode(true);
+                    chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'cursor' } });
+                  }}
+                  title="Cursor — move placed elements (V)"
+                  aria-label="Cursor"
+                  aria-pressed={activeTool === 'cursor'}
+                  data-active={activeTool === 'cursor' ? 'true' : undefined}
+                  className="tb-btn"
+                  style={{
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
+                    background: activeTool === 'cursor' ? toolActiveBg : 'transparent',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    transition: 'all 0.15s ease-out',
+                    padding: '0 6px',
+                    color: activeTool === 'cursor' ? overlayTheme.accent : overlayTheme.textSecondary,
+                    fontFamily: UI_FONT_STACK,
+                  }}>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                      d="M3.45158 4.72779L9.06387 20.5551C9.36964 21.4174 10.577 21.4503 10.9293 20.6059L13.6196 14.157C13.721 13.9138 13.9143 13.7205 14.1575 13.6191L20.6064 10.9288C21.4508 10.5765 21.4179 9.36915 20.5556 9.06338L4.72828 3.45109C3.93501 3.1698 3.17029 3.93452 3.45158 4.72779Z"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: activeTool === 'cursor' ? '#fff' : 'inherit',
+                    }}>
+                    V
+                  </span>
+                </button>
+                {/* Select area — drag a region. Always visible. */}
+                {
                   <button
                     onClick={() => {
                       setActiveTool('select');
                       setEditingComment(null);
+                      if (recordingModeRef.current) setRecordingPointerMode(false);
                       chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'select' } });
                     }}
                     title="Select area (S)"
@@ -1982,45 +2265,10 @@ const App = () => {
                       S
                     </span>
                   </button>
-                )}
-                {/* Pointer mode — recording only */}
-                {recordingMode && (
-                  <button
-                    onClick={() => setRecordingPointerMode(true)}
-                    title="Pointer — interact with the page (V)"
-                    aria-label="Pointer — interact with page"
-                    aria-pressed={recordingPointerMode}
-                    data-active={recordingPointerMode ? 'true' : undefined}
-                    className="tb-btn"
-                    style={{
-                      height: 36,
-                      borderRadius: '10px',
-                      border: '1px solid transparent',
-                      background: recordingPointerMode ? toolActiveBg : 'transparent',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 4,
-                      transition: 'all 0.15s ease-out',
-                      padding: '0 6px',
-                      color: recordingPointerMode ? overlayTheme.accent : overlayTheme.textSecondary,
-                      fontFamily: UI_FONT_STACK,
-                    }}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path
-                        d="M3.45158 4.72779L9.06387 20.5551C9.36964 21.4174 10.577 21.4503 10.9293 20.6059L13.6196 14.157C13.721 13.9138 13.9143 13.7205 14.1575 13.6191L20.6064 10.9288C21.4508 10.5765 21.4179 9.36915 20.5556 9.06338L4.72828 3.45109C3.93501 3.1698 3.17029 3.93452 3.45158 4.72779Z"
-                        stroke="currentColor"
-                        strokeWidth="1.5"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <span
-                      style={{ fontSize: '12px', fontWeight: 600, color: recordingPointerMode ? '#fff' : 'inherit' }}>
-                      V
-                    </span>
-                  </button>
-                )}
+                }
+                {/* The recording-only Pointer (V) and Select (S) buttons that
+                    used to live here were removed — the unified V (Cursor) and
+                    S (Select area) above now handle both modes. */}
                 <button
                   onClick={() => {
                     setRecordingPointerMode(false);
@@ -2077,6 +2325,54 @@ const App = () => {
                           : 'inherit',
                     }}>
                     D
+                  </span>
+                </button>
+                {/* Eraser — click a stroke to delete it. Sits next to Draw so
+                    the create / undo pair feels related. */}
+                <button
+                  onClick={() => {
+                    setActiveTool('eraser');
+                    setEditingComment(null);
+                    if (recordingModeRef.current) setRecordingPointerMode(false);
+                    chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'eraser' } });
+                  }}
+                  title="Eraser — click a drawing to remove it (E)"
+                  aria-label="Eraser"
+                  aria-pressed={activeTool === 'eraser'}
+                  data-active={activeTool === 'eraser' ? 'true' : undefined}
+                  className="tb-btn"
+                  style={{
+                    height: 36,
+                    borderRadius: '10px',
+                    border: '1px solid transparent',
+                    background: activeTool === 'eraser' ? toolActiveBg : 'transparent',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 4,
+                    transition: 'all 0.15s ease-out',
+                    padding: '0 6px',
+                    color: activeTool === 'eraser' ? overlayTheme.accent : overlayTheme.textSecondary,
+                    fontFamily: UI_FONT_STACK,
+                  }}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path
+                      d="M20.25 14.25L14.25 20.25H10L4.75 15L13 6.75C13.5523 6.19772 14.4477 6.19772 15 6.75L20.25 12C20.8023 12.5523 20.8023 13.4477 20.25 14.25Z"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M14.5 20.25H20.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                  </svg>
+                  <span
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      color: activeTool === 'eraser' ? '#fff' : 'inherit',
+                    }}>
+                    E
                   </span>
                 </button>
                 <button
