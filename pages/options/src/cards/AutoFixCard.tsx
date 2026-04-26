@@ -76,7 +76,7 @@ Do not refactor surrounding code. Do not add unrelated features. Fix only what w
 
 const buildWorkflowYaml = (systemPrompt: string, model: string): string => {
   const escaped = systemPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-  return `# auto-fix-workflow: v12
+  return `# auto-fix-workflow: v13
 name: Claude Code
 
 on:
@@ -275,7 +275,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
         setAnthropicKeyStatus('valid');
       }
       if (autoFix?.systemPrompt) setSystemPrompt(autoFix.systemPrompt);
-      if (autoFix?.model) setSelectedModel(autoFix.model);
+      if (autoFix?.model && MODELS.some(m => m.id === autoFix.model)) setSelectedModel(autoFix.model);
       if (autoFix?.autoFixByDefault) setAutoFixByDefault(true);
       if (result.yamlCopiedSnapshot) {
         setLastCopiedSnapshot(result.yamlCopiedSnapshot as { model: string; systemPrompt: string });
