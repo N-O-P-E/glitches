@@ -384,6 +384,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.disconnect-workspace-jira]
 verify_jwt = false
+[functions.evict-device]
+verify_jwt = false
 [functions.jira-oauth-exchange]
 verify_jwt = false
 [functions.list-devices]

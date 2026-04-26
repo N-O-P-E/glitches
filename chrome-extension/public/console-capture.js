@@ -11,10 +11,17 @@
   var responseEvent = 'vir-console-errors' + (nonce ? '-' + nonce : '');
 
   // Substrings that identify Chrome-level / third-party-extension noise we
-  // don't want attached to bug reports. These are warnings Chrome emits
-  // when ANOTHER extension (not ours) mishandles a runtime.sendMessage —
-  // they always looked like app bugs in the Page Issues list.
-  var NOISE_SUBSTRINGS = ['Unchecked runtime.lastError:', 'The message port closed before a response was received'];
+  // don't want attached to bug reports.
+  // - "Unchecked runtime.lastError" / "The message port closed": Chrome emits
+  //   these when ANOTHER extension (not ours) mishandles runtime.sendMessage.
+  // - "[Statsig]": Atlassian (Jira / Confluence / Compass) bundles the Statsig
+  //   feature-flag SDK and warns about multi-instance setups that have nothing
+  //   to do with the user's actual bug.
+  var NOISE_SUBSTRINGS = [
+    'Unchecked runtime.lastError:',
+    'The message port closed before a response was received',
+    '[Statsig]',
+  ];
   var isNoise = function (msg) {
     for (var i = 0; i < NOISE_SUBSTRINGS.length; i++) {
       if (msg.indexOf(NOISE_SUBSTRINGS[i]) !== -1) return true;

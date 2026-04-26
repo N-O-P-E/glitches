@@ -1,7 +1,14 @@
 import { restoreConnectorsForAccount } from '@extension/shared';
 import { useState } from 'react';
 
-const ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
+const ACTIVATE_ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
+const EVICT_ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/evict-device';
+
+interface DeviceRow {
+  id: string;
+  label: string | null;
+  last_seen_at: string | null;
+}
 
 const getOrCreateDeviceId = async (): Promise<string> => {
   const { 'auth.deviceId': existing } = await chrome.storage.local.get('auth.deviceId');
@@ -20,10 +27,27 @@ const friendlyError = (code: string): string => {
     case 'key_revoked':
       return 'This license key has been revoked. Contact support.';
     case 'device_limit_exceeded':
-      return 'You have reached the 3-device limit. Sign out of a device from another browser first.';
+      return 'You have reached the 3-device limit. Sign out of one to activate this device.';
+    case 'rate_limited':
+      return 'Too many attempts. Wait a few minutes and try again.';
     default:
       return `Activation failed: ${code}`;
   }
+};
+
+const formatDeviceLastSeen = (iso: string | null): string => {
+  if (!iso) return 'unknown';
+  const then = new Date(iso).getTime();
+  const diffMs = Date.now() - then;
+  if (Number.isNaN(then)) return 'unknown';
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Date(iso).toLocaleDateString();
 };
 
 const ActivationForm = ({ onBack }: { onBack: () => void }) => {
@@ -32,13 +56,16 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [succeeded, setSucceeded] = useState(false);
+  const [devices, setDevices] = useState<DeviceRow[] | null>(null);
+  const [evictingId, setEvictingId] = useState<string | null>(null);
 
   const submit = async () => {
     setSubmitting(true);
     setError(null);
+    setDevices(null);
     try {
       const deviceId = await getOrCreateDeviceId();
-      const res = await fetch(ENDPOINT, {
+      const res = await fetch(ACTIVATE_ENDPOINT, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: email.trim(), key: key.trim(), deviceId }),
@@ -46,6 +73,9 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
       const json = await res.json();
       if (!res.ok) {
         setError(friendlyError(json.error ?? 'unknown_error'));
+        if (json.error === 'device_limit_exceeded' && Array.isArray(json.devices)) {
+          setDevices(json.devices);
+        }
         return;
       }
 
@@ -117,6 +147,32 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const evictDevice = async (deviceId: string) => {
+    setEvictingId(deviceId);
+    setError(null);
+    try {
+      const res = await fetch(EVICT_ENDPOINT, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: email.trim(), key: key.trim(), deviceId }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(friendlyError(json.error ?? 'unknown_error'));
+        return;
+      }
+      const remaining = Array.isArray(json.devices) ? (json.devices as DeviceRow[]) : [];
+      setDevices(remaining);
+      // Auto-retry once we're under the cap so the user doesn't have to click again.
+      if (remaining.length < 3) {
+        setDevices(null);
+        await submit();
+      }
+    } finally {
+      setEvictingId(null);
     }
   };
 
@@ -245,6 +301,70 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
         </button>
       </div>
       {error && <p style={{ color: '#f87171', fontSize: 13, margin: 0 }}>{error}</p>}
+      {devices && devices.length > 0 && (
+        <div
+          style={{
+            border: `1px solid ${BORDER}`,
+            borderRadius: 12,
+            padding: 12,
+            background: 'rgba(15, 23, 42, 0.4)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}>
+          <span style={{ color: TEXT_SECONDARY, fontSize: 12, fontWeight: 500 }}>Signed-in devices</span>
+          {devices.map(d => (
+            <div
+              key={d.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                background: INPUT_BG,
+                border: `1px solid ${BORDER}`,
+                borderRadius: 8,
+                padding: '8px 12px',
+              }}>
+              <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                <span
+                  style={{
+                    color: TEXT_PRIMARY,
+                    fontSize: 13,
+                    fontWeight: 500,
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    whiteSpace: 'nowrap',
+                  }}>
+                  {d.label ?? 'Unknown device'}
+                </span>
+                <span style={{ color: TEXT_SECONDARY, fontSize: 11 }}>
+                  Last seen {formatDeviceLastSeen(d.last_seen_at)}
+                </span>
+              </div>
+              <button
+                onClick={() => evictDevice(d.id)}
+                disabled={evictingId !== null}
+                type="button"
+                style={{
+                  background: 'transparent',
+                  border: `1px solid ${BORDER}`,
+                  color: '#f87171',
+                  fontFamily: BODY_FONT,
+                  fontSize: 12,
+                  fontWeight: 500,
+                  borderRadius: 999,
+                  padding: '6px 12px',
+                  cursor: evictingId !== null ? 'not-allowed' : 'pointer',
+                  opacity: evictingId !== null && evictingId !== d.id ? 0.5 : 1,
+                  flexShrink: 0,
+                }}>
+                {evictingId === d.id ? 'Signing out…' : 'Sign out'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

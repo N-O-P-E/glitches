@@ -8,19 +8,12 @@ interface JiraIssueSelectProps {
   onChange: (issueKey: string) => void;
 }
 
-const ISSUE_KEY_RE = /^[A-Z][A-Z0-9]+-\d+$/;
-
 export default function JiraIssueSelect({ projectKey, selected, onChange }: JiraIssueSelectProps) {
   const [issues, setIssues] = useState<JiraIssueSummary[]>([]);
   const [loading, setLoading] = useState(false);
-  const [pasteKey, setPasteKey] = useState('');
-  const [pasteError, setPasteError] = useState('');
-  const [pasteValidating, setPasteValidating] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    setPasteKey('');
-    setPasteError('');
     if (!projectKey) {
       setIssues([]);
       return;
@@ -73,56 +66,6 @@ export default function JiraIssueSelect({ projectKey, selected, onChange }: Jira
     return () => controller.abort();
   }, [projectKey]);
 
-  const applyPaste = async () => {
-    const raw = pasteKey.trim().toUpperCase();
-    if (!raw) return;
-    if (!ISSUE_KEY_RE.test(raw)) {
-      setPasteError('Expected format like PROJ-123.');
-      return;
-    }
-    const prefix = raw.split('-')[0];
-    if (prefix !== projectKey.toUpperCase()) {
-      setPasteError(`Key belongs to "${prefix}", not the selected project "${projectKey}".`);
-      return;
-    }
-    setPasteValidating(true);
-    setPasteError('');
-    try {
-      const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
-        'jiraDomain',
-        'jiraEmail',
-        'jiraToken',
-      ]);
-      const auth = btoa(`${jiraEmail}:${jiraToken}`);
-      const res = await fetch(
-        `https://${jiraDomain}/rest/api/3/issue/${encodeURIComponent(raw)}?fields=summary,issuetype`,
-        {
-          headers: { Authorization: `Basic ${auth}`, Accept: 'application/json' },
-        },
-      );
-      if (!res.ok) {
-        setPasteError('Issue not found.');
-        return;
-      }
-      const data = (await res.json()) as {
-        key: string;
-        fields: { summary: string; issuetype?: { name?: string } };
-      };
-      const issue: JiraIssueSummary = {
-        key: data.key,
-        summary: data.fields.summary,
-        issueType: data.fields.issuetype?.name,
-      };
-      setIssues(prev => (prev.some(i => i.key === issue.key) ? prev : [issue, ...prev]));
-      onChange(issue.key);
-      setPasteKey('');
-    } catch {
-      setPasteError('Could not look up that issue.');
-    } finally {
-      setPasteValidating(false);
-    }
-  };
-
   const options = [
     { value: '', label: 'Select an issue…' },
     ...issues.map(i => ({
@@ -143,36 +86,6 @@ export default function JiraIssueSelect({ projectKey, selected, onChange }: Jira
           placeholder={loading ? 'Loading recent tickets…' : 'Select an issue…'}
           loading={loading}
         />
-      </div>
-
-      <div className="jira-epic-select-create" style={{ marginTop: 6 }}>
-        <div className="jira-epic-select-create-row">
-          <input
-            type="text"
-            placeholder="Or paste a key like PROJ-123"
-            value={pasteKey}
-            disabled={pasteValidating}
-            onChange={e => {
-              setPasteKey(e.target.value);
-              setPasteError('');
-            }}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                void applyPaste();
-              }
-            }}
-            className="jira-epic-select-input"
-          />
-          <button
-            type="button"
-            disabled={pasteValidating || !pasteKey.trim()}
-            onClick={() => void applyPaste()}
-            className={`jira-epic-select-create-btn ${pasteValidating || !pasteKey.trim() ? 'jira-epic-select-create-btn--disabled' : ''}`}>
-            {pasteValidating ? 'Checking…' : 'Use'}
-          </button>
-        </div>
-        {pasteError && <p className="jira-epic-select-error">{pasteError}</p>}
       </div>
     </section>
   );
