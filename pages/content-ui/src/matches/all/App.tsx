@@ -225,6 +225,11 @@ const App = () => {
   const [recordingMode, setRecordingMode] = useState(false);
   const recordingModeRef = useRef(false);
   const [recordingPointerMode, setRecordingPointerMode] = useState(false);
+  // Scroll position in recording mode. Click coords for comments / selections /
+  // images are stored document-relative (so they stay pinned to page elements
+  // during the recording), but they render inside a viewport-fixed container
+  // — so we subtract this on render. The redraw effect below keeps it in sync.
+  const [recordingScroll, setRecordingScroll] = useState({ x: 0, y: 0 });
   const imgRef = useRef<HTMLImageElement>(null);
   const isDragging = useRef(false);
   const justFinishedDrag = useRef(false);
@@ -557,10 +562,16 @@ const App = () => {
     }
   }, [strokes, currentStroke, activeTool, state, redrawPencilCanvas]);
 
-  // In recording mode, redraw on scroll so strokes stay at document position
+  // In recording mode, redraw on scroll so strokes stay at document position,
+  // and update recordingScroll so DOM-positioned overlay elements (comments,
+  // selections, images) follow the page as it scrolls.
   useEffect(() => {
     if (!recordingMode || state !== 'selecting') return;
-    const onScroll = () => redrawPencilCanvas(strokes, currentStroke);
+    setRecordingScroll({ x: window.scrollX, y: window.scrollY });
+    const onScroll = () => {
+      setRecordingScroll({ x: window.scrollX, y: window.scrollY });
+      redrawPencilCanvas(strokes, currentStroke);
+    };
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, [recordingMode, state, strokes, currentStroke, redrawPencilCanvas]);
@@ -1699,8 +1710,8 @@ const App = () => {
               <div
                 style={{
                   position: 'absolute',
-                  left: dragSelection.x,
-                  top: dragSelection.y,
+                  left: recordingMode ? dragSelection.x - recordingScroll.x : dragSelection.x,
+                  top: recordingMode ? dragSelection.y - recordingScroll.y : dragSelection.y,
                   width: dragSelection.width,
                   height: dragSelection.height,
                   border: `2px dashed ${strokeColor}`,
@@ -1788,8 +1799,8 @@ const App = () => {
                   style={{
                     ...commentPillStyle,
                     position: 'absolute',
-                    left: comment.x,
-                    top: comment.y,
+                    left: recordingMode ? comment.x - recordingScroll.x : comment.x,
+                    top: recordingMode ? comment.y - recordingScroll.y : comment.y,
                     background: comment.color,
                     color: isLightColor(comment.color) ? '#000' : '#fff',
                     whiteSpace: 'pre-wrap',
@@ -1808,8 +1819,8 @@ const App = () => {
               <div
                 style={{
                   position: 'absolute',
-                  left: editingComment.x,
-                  top: editingComment.y,
+                  left: recordingMode ? editingComment.x - recordingScroll.x : editingComment.x,
+                  top: recordingMode ? editingComment.y - recordingScroll.y : editingComment.y,
                   zIndex: 10,
                 }}
                 onClick={e => e.stopPropagation()}
