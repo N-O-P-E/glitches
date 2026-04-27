@@ -76,7 +76,7 @@ Do not refactor surrounding code. Do not add unrelated features. Fix only what w
 
 const buildWorkflowYaml = (systemPrompt: string, model: string): string => {
   const escaped = systemPrompt.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
-  return `# auto-fix-workflow: v12
+  return `# auto-fix-workflow: v13
 name: Claude Code
 
 on:
@@ -124,6 +124,11 @@ jobs:
             echo "Deleting stale branch: $branch"
             git push origin --delete "$branch" 2>/dev/null || true
           done
+
+      - name: Install ImageMagick
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq imagemagick
 
       - name: Download issue screenshot
         env:
