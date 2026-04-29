@@ -9,8 +9,44 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    groups:
+      types:
+        patterns: ["@types/*"]
+      eslint:
+        patterns:
+          - "eslint*"
+          - "@eslint/*"
+          - "@typescript-eslint/*"
+          - "typescript-eslint"
+      prettier:
+        patterns: ["prettier*"]
+      vite:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "vite-plugin-*"
+          - "@laynezh/*"
+      build-tools:
+        patterns: ["esbuild", "rollup", "turbo", "tsx", "swc*", "@swc/*"]
+      testing:
+        patterns: ["webdriverio", "@wdio/*", "vitest", "@vitest/*"]
     ignore:
       # Browser-only extension — @types/node majors clobber DOM lib
       # types (DOMTokenList/DataTransferItemList iterators) without benefit.
       - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # Tailwind 3→4 is a config rewrite (JS config → CSS-based) and
+      # interacts with Shadow DOM in content-ui — needs a manual migration.
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "prettier-plugin-tailwindcss"
+        update-types: ["version-update:semver-major"]
+      # React majors require an explicit migration plan, not a drive-by bump.
+      - dependency-name: "react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "react-dom"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/react-dom"
         update-types: ["version-update:semver-major"]
