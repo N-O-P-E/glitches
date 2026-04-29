@@ -9,3 +9,8 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
+    ignore:
+      # Browser-only extension — @types/node majors clobber DOM lib
+      # types (DOMTokenList/DataTransferItemList iterators) without benefit.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
