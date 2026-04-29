@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from 'react';
 
 const MODELS = [
   { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', desc: 'Latest & fast' },
-  { id: 'claude-opus-4-6', label: 'Opus 4.6', desc: 'Most capable' },
+  { id: 'claude-opus-4-7', label: 'Opus 4.7', desc: 'Most capable' },
   { id: 'claude-sonnet-4', label: 'Sonnet 4', desc: 'Fast & stable' },
   { id: 'claude-haiku-4-5', label: 'Haiku 4.5', desc: 'Cheapest' },
 ] as const;
@@ -280,7 +280,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
         setAnthropicKeyStatus('valid');
       }
       if (autoFix?.systemPrompt) setSystemPrompt(autoFix.systemPrompt);
-      if (autoFix?.model) setSelectedModel(autoFix.model);
+      if (autoFix?.model && MODELS.some(m => m.id === autoFix.model)) setSelectedModel(autoFix.model);
       if (autoFix?.autoFixByDefault) setAutoFixByDefault(true);
       if (result.yamlCopiedSnapshot) {
         setLastCopiedSnapshot(result.yamlCopiedSnapshot as { model: string; systemPrompt: string });
