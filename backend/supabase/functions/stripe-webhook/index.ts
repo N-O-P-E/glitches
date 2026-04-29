@@ -235,5 +235,69 @@ Deno.serve(async req => {
     }
   }
 
+  // -----------------------------------------------------------------------
+  // One-time payments (Solo lifetime). Subscriptions never produce
+  // `checkout.session.completed` with mode=payment, so the only event
+  // handled here is the lifetime purchase. We gate on metadata.app +
+  // metadata.plan so a future one-time SKU can't accidentally provision a
+  // lifetime key for the wrong product.
+  // -----------------------------------------------------------------------
+  if (event.type === 'checkout.session.completed') {
+    const session = event.data.object as {
+      id: string;
+      mode: 'payment' | 'subscription' | 'setup';
+      payment_status: string;
+      customer: string | null;
+      customer_details: { email?: string | null } | null;
+      metadata: Record<string, string> | null;
+    };
+
+    if (
+      session.mode === 'payment' &&
+      session.payment_status === 'paid' &&
+      session.metadata?.app === 'glitches' &&
+      session.metadata?.plan === 'solo-lifetime'
+    ) {
+      const ownerEmail = session.customer_details?.email?.toLowerCase();
+      if (!ownerEmail) {
+        console.error('lifetime_checkout_no_email', session.id);
+        return new Response('ok', { status: 200 });
+      }
+
+      // Idempotent: Stripe retries this event on 5xx, and a second checkout
+      // by the same email shouldn't issue a second lifetime. Match on
+      // owner_email + type + active.
+      const { data: existing } = await supa
+        .from('license_keys')
+        .select('key')
+        .eq('owner_email', ownerEmail)
+        .eq('type', 'lifetime')
+        .is('revoked_at', null)
+        .maybeSingle();
+
+      let key = existing?.key;
+      if (!key) {
+        key = generateLicenseKey();
+        await supa.from('accounts').upsert({ email: ownerEmail });
+        await supa.from('license_keys').insert({
+          key,
+          type: 'lifetime',
+          owner_email: ownerEmail,
+          note: `stripe checkout ${session.id}`,
+        });
+        await supa.from('accounts').update({ license_key: key }).eq('email', ownerEmail);
+      }
+
+      try {
+        await sendActivationEmail({ email: ownerEmail, key, context: { type: 'lifetime' } });
+      } catch (e) {
+        // Same as the subscription branch — return 200 so Stripe doesn't
+        // retry indefinitely. The key is minted; the user can request a
+        // resend or we can re-trigger from /admin.
+        console.error('send_activation_failed', ownerEmail, e);
+      }
+    }
+  }
+
   return new Response('ok', { status: 200 });
 });
