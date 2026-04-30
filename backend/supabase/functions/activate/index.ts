@@ -49,7 +49,7 @@ Deno.serve(async req => {
 
   const { data: keyRow } = await supa
     .from('license_keys')
-    .select('key, type, workspace_id, owner_email, revoked_at, seat_limit')
+    .select('key, type, workspace_id, owner_email, revoked_at, seat_limit, claim_by, duration_days, access_expires_at')
     .eq('key', key)
     .maybeSingle();
 
@@ -61,8 +61,52 @@ Deno.serve(async req => {
     await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'key_revoked', req, ipHash });
     return json({ error: 'key_revoked' }, 401);
   }
+  // Promo keys can carry an access window (set on first claim from
+  // duration_days). Once it's elapsed, no email can re-activate from a
+  // new device — including the original claimer. Lifetime / solo /
+  // workspace keys have no access_expires_at, so this is a no-op for
+  // those types.
+  if (keyRow.access_expires_at && new Date(keyRow.access_expires_at).getTime() < Date.now()) {
+    await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'key_expired', req, ipHash });
+    return json({ error: 'key_expired' }, 401);
+  }
 
-  if (keyRow.type === 'solo' || keyRow.type === 'lifetime') {
+  if (keyRow.type === 'solo' || keyRow.type === 'lifetime' || keyRow.type === 'promo') {
+    // First-claim-wins for unbound promo / lifetime keys (admin minted
+    // them via /admin without binding to an email): the activate-form is
+    // the claim moment. Atomic UPDATE so two concurrent activations
+    // can't both win — the second sees owner_email != email and gets
+    // email_not_authorized like any other unauthorized email. Solo keys
+    // are always pre-bound at issuance (Stripe webhook sets
+    // owner_email), so this branch is unreachable for type=solo.
+    if ((keyRow.type === 'promo' || keyRow.type === 'lifetime') && keyRow.owner_email === null) {
+      if (keyRow.claim_by && new Date(keyRow.claim_by).getTime() < Date.now()) {
+        await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'claim_window_closed', req, ipHash });
+        return json({ error: 'claim_window_closed' }, 403);
+      }
+      const nowIso = new Date().toISOString();
+      const access_expires_at = keyRow.duration_days
+        ? new Date(Date.now() + keyRow.duration_days * 86_400_000).toISOString()
+        : null;
+      // accounts.email FK on redeemed_email — make sure the row exists
+      // before the update to avoid a foreign-key violation on first claim.
+      await supa.from('accounts').upsert({ email });
+      const { data: claimed } = await supa
+        .from('license_keys')
+        .update({ owner_email: email, redeemed_email: email, redeemed_at: nowIso, access_expires_at })
+        .eq('key', key)
+        .is('owner_email', null)
+        .is('revoked_at', null)
+        .select('owner_email')
+        .maybeSingle();
+      if (claimed) {
+        // We won the race. Mutate keyRow so the equality check below
+        // passes naturally without another round trip.
+        keyRow.owner_email = email;
+      }
+      // If !claimed, another email won the race — fall through to the
+      // email-match check below, which will return email_not_authorized.
+    }
     if (keyRow.owner_email !== email) {
       await logEvent(supa, { email, key, deviceId, success: false, errorCode: 'email_not_authorized', req, ipHash });
       return json({ error: 'email_not_authorized' }, 403);
