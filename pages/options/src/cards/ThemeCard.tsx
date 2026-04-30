@@ -1,6 +1,7 @@
 import { resolveFamilyLabel, useIsSuperAdmin } from '@extension/shared';
 import { SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect } from 'react';
+import type { JSX } from 'react';
 
 // Mirror of THEME_FAMILIES / THEME_MODES from pages/side-panel/src/useTheme.ts.
 // Duplicated here because the options page does not depend on the side-panel package.
@@ -108,7 +109,7 @@ const migrateLegacy = (extensionTheme?: string): ThemeFamily => {
   return 'classic';
 };
 
-const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
+const ThemeCard = forwardRef<HTMLElement, object>((_, ref) => {
   const [family, setFamily] = useState<ThemeFamily>('classic');
   const [mode, setMode] = useState<ThemeMode>('auto');
   // Footer branding is off by default for everyone; only super admins see
@@ -182,8 +183,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
     <section ref={ref}>
       <SettingsCard title="Theme">
         <div className="card-section">
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">Theme family</span>
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+          <span className="mb-0.5 block text-xs font-medium text-text-primary">Theme family</span>
+          <span className="mb-[var(--nope-space-md)] block text-xxs leading-relaxed text-text-tertiary">
             Pick a visual identity. Each family has its own palette, typography, and accent.
           </span>
           <div
@@ -216,7 +217,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                       flex: 'none',
                     }}
                   />
-                  <span className="text-text-primary truncate text-xs font-semibold" style={{ minWidth: 0, flex: 1 }}>
+                  <span className="truncate text-xs font-semibold text-text-primary" style={{ minWidth: 0, flex: 1 }}>
                     {displayLabel}
                   </span>
                 </button>
@@ -224,8 +225,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
             })}
           </div>
 
-          <span className="text-text-primary mb-0.5 block text-xs font-medium">Mode</span>
-          <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+          <span className="mb-0.5 block text-xs font-medium text-text-primary">Mode</span>
+          <span className="mb-[var(--nope-space-md)] block text-xxs leading-relaxed text-text-tertiary">
             Light, dark, or match your system setting.
           </span>
           <div className="flex flex-wrap gap-[var(--nope-space-sm)]">
@@ -258,8 +259,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               className="mt-[var(--nope-space-lg)] flex items-start gap-[var(--nope-space-md)] border-t pt-[var(--nope-space-lg)]"
               style={{ borderColor: 'var(--nope-border)' }}>
               <div className="min-w-0 flex-1">
-                <span className="text-text-primary block text-xs font-medium">Show theme branding</span>
-                <span className="text-text-tertiary text-xxs mt-0.5 block leading-relaxed">
+                <span className="block text-xs font-medium text-text-primary">Show theme branding</span>
+                <span className="mt-0.5 block text-xxs leading-relaxed text-text-tertiary">
                   Super admin only. Surfaces the active theme name (Classic / Ink / Voltage …) in the footer instead of
                   the Studio N.O.P.E. mark.
                 </span>

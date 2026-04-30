@@ -11,7 +11,9 @@ interface DeviceRow {
 }
 
 const getOrCreateDeviceId = async (): Promise<string> => {
-  const { 'auth.deviceId': existing } = await chrome.storage.local.get('auth.deviceId');
+  const { 'auth.deviceId': existing } = (await chrome.storage.local.get('auth.deviceId')) as {
+    'auth.deviceId'?: string;
+  };
   if (existing) return existing;
   const fresh = crypto.randomUUID();
   await chrome.storage.local.set({ 'auth.deviceId': fresh });

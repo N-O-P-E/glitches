@@ -120,11 +120,11 @@ export default function PlatformStep({
   return (
     <div className="fade-slide-in flex flex-col items-center">
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
-        <span className="text-accent mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider">
+        <span className="mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider text-accent">
           Connectors
         </span>
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Where do you track issues?</h1>
-        <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
+        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Where do you track issues?</h1>
+        <p className="mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed text-text-secondary">
           Pick any trackers you’d like to push issues to, or use Glitches as a standalone annotation tool.
         </p>
       </div>
@@ -178,8 +178,8 @@ export default function PlatformStep({
             }}
           />
           <div>
-            <span className="text-text-primary block text-sm font-medium">Jira is set up for your workspace</span>
-            <span className="text-text-tertiary mt-0.5 block text-sm leading-relaxed">
+            <span className="block text-sm font-medium text-text-primary">Jira is set up for your workspace</span>
+            <span className="mt-0.5 block text-sm leading-relaxed text-text-tertiary">
               Your team’s Jira site is already connected. Tickets you file will post there — no personal token needed.
             </span>
           </div>
@@ -213,14 +213,14 @@ export default function PlatformStep({
             }}
           />
           <div className="flex-1">
-            <span className="text-text-primary block text-sm font-medium">Pin Glitches to your toolbar</span>
-            <span className="text-text-tertiary mt-0.5 block text-sm leading-relaxed">
+            <span className="block text-sm font-medium text-text-primary">Pin Glitches to your toolbar</span>
+            <span className="mt-0.5 block text-sm leading-relaxed text-text-tertiary">
               Click the puzzle icon in Chrome’s toolbar, then the pushpin next to Glitches. Pinned makes the extension
               one click away on every page.
             </span>
             <button
               onClick={dismissPinNudge}
-              className="text-accent mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent p-0 text-sm underline-offset-2 hover:underline">
+              className="mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent p-0 text-sm text-accent underline-offset-2 hover:underline">
               {pinned ? 'Pinned ✓' : 'Done, I pinned it'}
             </button>
           </div>

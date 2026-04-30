@@ -108,7 +108,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ children }, ref) 
         title="GitHub"
         status={githubConnected ? 'green' : 'red'}
         headerRight={
-          <span className="text-text-tertiary text-xs">
+          <span className="text-xs text-text-tertiary">
             {githubConnected ? `@${githubUsername} · repo scope` : 'Not connected'}
           </span>
         }>
@@ -222,7 +222,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ children }, ref) 
               {githubTokenError && (
                 <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
                   <StatusDot status="red" />
-                  <span className="text-accent-red text-xs">{githubTokenError}</span>
+                  <span className="text-xs text-accent-red">{githubTokenError}</span>
                 </div>
               )}
             </div>
@@ -231,7 +231,7 @@ const GitHubCard = forwardRef<HTMLElement, GitHubCardProps>(({ children }, ref) 
 
         {!githubConnected && (
           <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(o => !o)}>
-            <ol className="text-text-tertiary text-xxs list-inside list-decimal space-y-1">
+            <ol className="list-inside list-decimal space-y-1 text-xxs text-text-tertiary">
               <li>
                 Open{' '}
                 <a

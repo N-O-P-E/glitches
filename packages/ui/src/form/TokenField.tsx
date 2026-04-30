@@ -101,17 +101,17 @@ export const TokenField = ({
       {isConnected && connectedInfo && (
         <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
           <StatusDot status="green" size={6} />
-          <span className="text-text-secondary text-xxs">{connectedInfo}</span>
+          <span className="text-xxs text-text-secondary">{connectedInfo}</span>
         </div>
       )}
       {!isConnected && helpContent && (
         <>
           <button
             onClick={() => setHelpOpen(o => !o)}
-            className="text-text-tertiary text-micro mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent hover:underline">
+            className="mt-[var(--nope-space-sm)] cursor-pointer border-none bg-transparent text-micro text-text-tertiary hover:underline">
             Need help?
           </button>
-          {helpOpen && <div className="text-text-tertiary mt-[var(--nope-space-md)] text-xs">{helpContent}</div>}
+          {helpOpen && <div className="mt-[var(--nope-space-md)] text-xs text-text-tertiary">{helpContent}</div>}
         </>
       )}
     </FormField>

@@ -26,7 +26,7 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
   useEffect(() => {
     // Load cached projects first
     chrome.storage.local.get('jiraProjectList', result => {
-      const cached: JiraProject[] | undefined = result.jiraProjectList;
+      const cached: JiraProject[] | undefined = (result as { jiraProjectList?: JiraProject[] }).jiraProjectList;
       if (cached && cached.length > 0) {
         const sorted = sortJiraProjects(cached);
         setProjects(sorted);

@@ -34,19 +34,20 @@ export default function AccordionStep({
         requestAnimationFrame(() => setHeight(0));
       });
     }
+    return undefined;
   }, [open]);
 
   return (
-    <li className="border-border list-none border-b last:border-b-0">
+    <li className="list-none border-b border-border last:border-b-0">
       <button
         onClick={() => setOpen(o => !o)}
         className="group flex w-full cursor-pointer items-center gap-[var(--nope-card-gap)] p-[var(--nope-card-padding)] text-left">
         <span
-          className="text-micro flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full font-semibold"
+          className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full text-micro font-semibold"
           style={{ background: 'var(--nope-accent)', color: '#fff', ...numberStyle }}>
           {number}
         </span>
-        <h2 className="text-text-primary flex-1 text-sm font-medium">{title}</h2>
+        <h2 className="flex-1 text-sm font-medium text-text-primary">{title}</h2>
         <svg
           width={12}
           height={12}

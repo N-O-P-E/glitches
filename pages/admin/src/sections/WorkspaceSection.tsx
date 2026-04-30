@@ -21,7 +21,7 @@ const WorkspaceSection = ({ workspace, isOwner, isFrozen }: Props) => {
       title="Workspace"
       status={isFrozen ? 'red' : statusTone === 'green' ? 'green' : 'red'}
       headerRight={
-        <span className="text-text-tertiary text-xs">
+        <span className="text-xs text-text-tertiary">
           {workspace.plan_status}
           {isOwner ? ' · owner' : ''}
         </span>
@@ -41,7 +41,7 @@ const WorkspaceSection = ({ workspace, isOwner, isFrozen }: Props) => {
               border: '1px solid rgba(239, 68, 68, 0.3)',
             }}>
             <StatusDot status="red" />
-            <span className="text-accent-red text-xs">
+            <span className="text-xs text-accent-red">
               Workspace is frozen. Reactivate your Agency subscription to restore new invites and role changes.
             </span>
           </div>

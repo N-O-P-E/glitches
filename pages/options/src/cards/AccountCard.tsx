@@ -139,23 +139,23 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
         headerRight={
           <button
             onClick={() => void handleSignOut()}
-            className="text-text-tertiary hover:text-accent-red text-micro cursor-pointer border-none bg-transparent transition-colors">
+            className="cursor-pointer border-none bg-transparent text-micro text-text-tertiary transition-colors hover:text-accent-red">
             Sign out
           </button>
         }>
         <div className="card-section space-y-[var(--nope-space-lg)]">
           {/* Email */}
           <div>
-            <span className="text-text-primary mb-0.5 block text-xs font-medium">Signed in as</span>
-            <span className="text-text-secondary text-xs">{email}</span>
+            <span className="mb-0.5 block text-xs font-medium text-text-primary">Signed in as</span>
+            <span className="text-xs text-text-secondary">{email}</span>
           </div>
 
           {/* First name — used in the themed greeting header */}
           <div>
-            <label htmlFor="first-name-input" className="text-text-primary mb-0.5 block text-xs font-medium">
+            <label htmlFor="first-name-input" className="mb-0.5 block text-xs font-medium text-text-primary">
               First name
             </label>
-            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block leading-relaxed">
+            <span className="mb-[var(--nope-space-sm)] block text-xxs leading-relaxed text-text-tertiary">
               Used in your greeting. Leave blank to fall back to your email.
             </span>
             <input
@@ -172,15 +172,15 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
 
           {/* Devices */}
           <div>
-            <span className="text-text-primary mb-0.5 block text-xs font-medium">Devices ({devices.length}/3)</span>
-            <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+            <span className="mb-0.5 block text-xs font-medium text-text-primary">Devices ({devices.length}/3)</span>
+            <span className="mb-[var(--nope-space-md)] block text-xxs leading-relaxed text-text-tertiary">
               Your license is active on these devices. Remove a device to free up a slot.
             </span>
 
             {loading ? (
-              <span className="text-text-tertiary text-xxs">Loading devices…</span>
+              <span className="text-xxs text-text-tertiary">Loading devices…</span>
             ) : devices.length === 0 ? (
-              <span className="text-text-tertiary text-xxs">No devices found.</span>
+              <span className="text-xxs text-text-tertiary">No devices found.</span>
             ) : (
               <div className="space-y-[var(--nope-space-sm)]">
                 {devices.map(d => {
@@ -188,7 +188,7 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
                   return (
                     <div
                       key={d.id}
-                      className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                      className="flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border border-border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                       style={{ background: 'var(--nope-bg-secondary)' }}>
                       {isCurrent ? (
                         <StatusDot status="green" size={7} className="flex-shrink-0" />
@@ -198,17 +198,17 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
                           style={{ width: 7, height: 7, background: 'var(--nope-border)' }}
                         />
                       )}
-                      <span className="text-text-primary flex-1 text-xs font-medium">{d.label ?? 'Unknown'}</span>
-                      <span className="text-text-tertiary text-micro flex-shrink-0">
+                      <span className="flex-1 text-xs font-medium text-text-primary">{d.label ?? 'Unknown'}</span>
+                      <span className="flex-shrink-0 text-micro text-text-tertiary">
                         {new Date(d.last_seen_at).toLocaleDateString()}
                       </span>
                       {isCurrent ? (
-                        <span className="text-text-tertiary text-micro flex-shrink-0 italic">this device</span>
+                        <span className="flex-shrink-0 text-micro italic text-text-tertiary">this device</span>
                       ) : (
                         <button
                           onClick={() => void handleRemove(d.id)}
                           disabled={removing === d.id}
-                          className="text-text-tertiary hover:text-accent-red text-micro flex-shrink-0 cursor-pointer border-none bg-transparent transition-colors disabled:opacity-50">
+                          className="flex-shrink-0 cursor-pointer border-none bg-transparent text-micro text-text-tertiary transition-colors hover:text-accent-red disabled:opacity-50">
                           {removing === d.id ? 'Removing…' : 'Remove'}
                         </button>
                       )}

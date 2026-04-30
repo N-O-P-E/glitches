@@ -399,7 +399,15 @@ chrome.action.onClicked.addListener(async () => {
     'auth.key': key,
     onboardingCompleted,
     'auth.entitlementCache': cache,
-  } = await chrome.storage.local.get(['auth.email', 'auth.key', 'onboardingCompleted', 'auth.entitlementCache']);
+  } = (await chrome.storage.local.get(['auth.email', 'auth.key', 'onboardingCompleted', 'auth.entitlementCache'])) as {
+    'auth.email'?: string;
+    'auth.key'?: string;
+    onboardingCompleted?: boolean;
+    'auth.entitlementCache'?: {
+      expiresAt: number;
+      claims?: { status?: string; is_workspace_owner?: boolean; workspace_site_url?: string };
+    };
+  };
 
   if (!email || !key) {
     await openOrFocusTab('welcome/index.html');
@@ -429,7 +437,9 @@ chrome.action.onClicked.addListener(async () => {
 });
 
 const isEntitled = async (): Promise<boolean> => {
-  const { 'auth.entitlementCache': cache } = await chrome.storage.local.get('auth.entitlementCache');
+  const { 'auth.entitlementCache': cache } = (await chrome.storage.local.get('auth.entitlementCache')) as {
+    'auth.entitlementCache'?: { expiresAt: number; claims?: { status?: string } };
+  };
   if (!cache) return false;
   if (cache.expiresAt < Date.now()) return false;
   const s = cache.claims?.status;
@@ -561,7 +571,7 @@ chrome.runtime.setUninstallURL('https://glitches.studionope.nl/uninstall-feedbac
 
 chrome.runtime.onMessage.addListener(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (message: { type: string; payload?: any }, sender, sendResponse: (response: any) => void) => {
+  (message: any, sender, sendResponse: (response: any) => void) => {
     // Only accept messages from our own extension
     if (sender.id !== chrome.runtime.id) return false;
 
@@ -1228,7 +1238,7 @@ const check401 = async (err: unknown): Promise<void> => {
 };
 
 const getRepoConfig = async (): Promise<{ owner: string; repo: string }> => {
-  const { selectedRepo } = await chrome.storage.local.get('selectedRepo');
+  const { selectedRepo } = (await chrome.storage.local.get('selectedRepo')) as { selectedRepo?: string };
   const parsed = selectedRepo ? parseRepoName(selectedRepo) : null;
   if (!parsed) {
     throw new Error('No repository selected. Go to extension options to configure.');

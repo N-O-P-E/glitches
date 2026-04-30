@@ -242,7 +242,7 @@ export default function SidePanel() {
         setVideoUploadStatus(null);
       }
     };
-    const onUpdated = (_tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+    const onUpdated = (_tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo) => {
       if ((changeInfo.url || changeInfo.status === 'loading') && view === 'create-issue' && !successUrlRef.current) {
         setView('home');
         setCaptureData(null);

@@ -337,7 +337,7 @@ export default function HomeView({
         void fetchIssues(pageUrl);
       }, 450);
     };
-    const onUpdated = (tabId: number, changeInfo: chrome.tabs.TabChangeInfo) => {
+    const onUpdated = (tabId: number, changeInfo: chrome.tabs.OnUpdatedInfo) => {
       if (!changeInfo.url && changeInfo.status !== 'complete') {
         return;
       }
@@ -403,8 +403,8 @@ export default function HomeView({
           reader.readAsDataURL(blob);
         });
 
-        const { githubPat } = await chrome.storage.local.get('githubPat');
-        const { selectedRepo } = await chrome.storage.local.get('selectedRepo');
+        const { githubPat } = (await chrome.storage.local.get('githubPat')) as { githubPat?: string };
+        const { selectedRepo } = (await chrome.storage.local.get('selectedRepo')) as { selectedRepo?: string };
         if (!githubPat || !selectedRepo) {
           // GitHub not configured (JIRA-only) — just use the data URL
           onVideoUploadUpdate?.({ status: 'success', videoDataUrl });

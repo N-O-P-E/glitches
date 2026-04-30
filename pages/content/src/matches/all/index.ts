@@ -84,15 +84,16 @@ for (const scriptFile of scriptsToInject) {
   }
 }
 
+type IncomingMessage = GetHtmlSnippetMessage | { type: 'GET_BROWSER_METADATA' };
+
 chrome.runtime.onMessage.addListener(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (message: GetHtmlSnippetMessage & { type: string }, _sender, sendResponse: (response: any) => void) => {
+  (message: IncomingMessage, _sender, sendResponse: (response: any) => void) => {
     if (message.type === 'GET_HTML_SNIPPET') {
       const { x, y } = message.payload;
       const html = getCleanHtml(x, y);
       sendResponse({ html });
-    }
-    if (message.type === 'GET_BROWSER_METADATA') {
+    } else if (message.type === 'GET_BROWSER_METADATA') {
       collectBrowserMetadata().then(metadata => {
         chrome.runtime.sendMessage({ type: 'BROWSER_METADATA', payload: metadata });
       });

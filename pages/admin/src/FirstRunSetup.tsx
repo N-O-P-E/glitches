@@ -146,7 +146,7 @@ const FirstRunSetup = ({ onCreated }: Props) => {
 
         <div style={{ marginTop: 16 }}>
           <div
-            className="text-text-tertiary text-xxs"
+            className="text-xxs text-text-tertiary"
             style={{ textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
             Jira connection
           </div>
@@ -208,7 +208,7 @@ const FirstRunSetup = ({ onCreated }: Props) => {
                   />
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                     <strong style={{ fontSize: 13 }}>{s.name}</strong>
-                    <span className="text-text-tertiary truncate" style={{ fontSize: 11 }}>
+                    <span className="truncate text-text-tertiary" style={{ fontSize: 11 }}>
                       {s.url}
                     </span>
                   </div>
@@ -273,7 +273,7 @@ const FirstRunSetup = ({ onCreated }: Props) => {
         {error && (
           <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
             <StatusDot status="red" />
-            <span className="text-accent-red text-xs">{error}</span>
+            <span className="text-xs text-accent-red">{error}</span>
           </div>
         )}
       </div>

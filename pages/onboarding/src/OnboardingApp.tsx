@@ -157,7 +157,7 @@ export default function OnboardingApp() {
   const stepIndex = VALID_STEPS.indexOf(step);
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans">
+    <div className="relative min-h-screen bg-bg font-sans">
       <DotGridBackground />
 
       <ProgressBar totalSteps={totalSteps} currentIndex={stepIndex} />

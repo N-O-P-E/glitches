@@ -6,9 +6,9 @@ interface ProgressBarProps {
 export default function ProgressBar({ totalSteps = 3, currentIndex = 0 }: ProgressBarProps) {
   return (
     <>
-      <div className="bg-border fixed left-0 right-0 top-0 z-10 h-[2px]">
+      <div className="fixed left-0 right-0 top-0 z-10 h-[2px] bg-border">
         <div
-          className="bg-text-primary h-full transition-all duration-500 ease-out"
+          className="h-full bg-text-primary transition-all duration-500 ease-out"
           style={{ width: `${((currentIndex + 1) / totalSteps) * 100}%` }}
         />
       </div>
@@ -18,10 +18,10 @@ export default function ProgressBar({ totalSteps = 3, currentIndex = 0 }: Progre
             key={i}
             className={`h-1.5 rounded-full transition-all duration-300 ${
               i === currentIndex
-                ? 'bg-text-primary w-6'
+                ? 'w-6 bg-text-primary'
                 : i < currentIndex
-                  ? 'bg-text-tertiary w-1.5'
-                  : 'bg-border w-1.5'
+                  ? 'w-1.5 bg-text-tertiary'
+                  : 'w-1.5 bg-border'
             }`}
           />
         ))}

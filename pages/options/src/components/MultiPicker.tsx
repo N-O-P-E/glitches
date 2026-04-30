@@ -72,12 +72,12 @@ export const MultiPicker = ({
           {selected.map(item => (
             <span
               key={item}
-              className="bg-bg-tertiary text-text-primary inline-flex max-w-full items-center gap-1.5 rounded-[var(--nope-radius-sm)] px-2 py-1 text-xs"
+              className="inline-flex max-w-full items-center gap-1.5 rounded-[var(--nope-radius-sm)] bg-bg-tertiary px-2 py-1 text-xs text-text-primary"
               style={{ minWidth: 0 }}>
               <span className="truncate">{label(item)}</span>
               <button
                 onClick={() => remove(item)}
-                className="text-text-tertiary hover:text-text-primary -mr-0.5 cursor-pointer border-none bg-transparent p-0 transition-colors">
+                className="-mr-0.5 cursor-pointer border-none bg-transparent p-0 text-text-tertiary transition-colors hover:text-text-primary">
                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none">
                   <path
                     d="M7.75 7.75L16.25 16.25M16.25 7.75L7.75 16.25"
@@ -112,7 +112,7 @@ export const MultiPicker = ({
         filtered.length > 0 &&
         createPortal(
           <div
-            className="bg-bg-secondary overflow-y-auto rounded-[var(--nope-radius-md)] border"
+            className="overflow-y-auto rounded-[var(--nope-radius-md)] border bg-bg-secondary"
             style={{
               ...dropdownStyle,
               maxHeight: 192,
@@ -126,7 +126,7 @@ export const MultiPicker = ({
                   e.preventDefault(); // prevent blur closing before click
                   add(item);
                 }}
-                className="text-text-primary hover:bg-bg-tertiary w-full cursor-pointer border-none bg-transparent px-[var(--nope-space-md)] py-2 text-left text-xs transition-colors"
+                className="w-full cursor-pointer border-none bg-transparent px-[var(--nope-space-md)] py-2 text-left text-xs text-text-primary transition-colors hover:bg-bg-tertiary"
                 style={{ fontFamily: 'var(--nope-font-sans)' }}>
                 {label(item)}
               </button>

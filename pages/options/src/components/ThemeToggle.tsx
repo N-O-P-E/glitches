@@ -28,7 +28,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={toggle}
-      className="text-text-tertiary hover:text-text-primary hover:bg-bg-tertiary cursor-pointer rounded-[var(--nope-radius-md)] p-1.5 transition-colors"
+      className="cursor-pointer rounded-[var(--nope-radius-md)] p-1.5 text-text-tertiary transition-colors hover:bg-bg-tertiary hover:text-text-primary"
       aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}>
       {theme === 'dark' ? (
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none">

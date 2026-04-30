@@ -55,7 +55,7 @@ const WorkspaceCard = () => {
           title="Workspace"
           status="green"
           headerRight={
-            <span className="text-text-tertiary text-xs">
+            <span className="text-xs text-text-tertiary">
               {claims.workspace_site_name ?? 'Agency'}
               {claims.is_workspace_owner ? ' · owner' : ''}
             </span>
@@ -93,7 +93,7 @@ const WorkspaceCard = () => {
         <SettingsCard
           title="Workspace"
           status="green"
-          headerRight={<span className="text-text-tertiary text-xs">{claims.workspace_site_name ?? 'Agency'}</span>}>
+          headerRight={<span className="text-xs text-text-tertiary">{claims.workspace_site_name ?? 'Agency'}</span>}>
           <div className="card-section">
             <div className="flex items-center gap-[var(--nope-space-sm)]">
               <StatusDot status="green" />
@@ -117,7 +117,7 @@ const WorkspaceCard = () => {
         <SettingsCard
           title="Workspace"
           status="orange"
-          headerRight={<span className="text-text-tertiary text-xs">{tierLabel} · setup pending</span>}>
+          headerRight={<span className="text-xs text-text-tertiary">{tierLabel} · setup pending</span>}>
           <div className="card-section">
             <FormField
               label="Finish setting up your workspace"
@@ -153,7 +153,7 @@ const WorkspaceCard = () => {
           <FormField
             label="Got an invite link?"
             subtitle="If your company uses Glitches, open the invite link they sent you — it'll set up everything automatically.">
-            <span className="text-text-tertiary text-xxs block">Contact your admin if you need a fresh invite.</span>
+            <span className="block text-xxs text-text-tertiary">Contact your admin if you need a fresh invite.</span>
           </FormField>
         </div>
       </SettingsCard>

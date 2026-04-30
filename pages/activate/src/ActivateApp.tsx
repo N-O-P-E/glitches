@@ -7,7 +7,9 @@ import { useEffect, useState } from 'react';
 const ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
 
 const getOrCreateDeviceId = async (): Promise<string> => {
-  const { 'auth.deviceId': existing } = await chrome.storage.local.get('auth.deviceId');
+  const { 'auth.deviceId': existing } = (await chrome.storage.local.get('auth.deviceId')) as {
+    'auth.deviceId'?: string;
+  };
   if (existing) return existing;
   const fresh = crypto.randomUUID();
   await chrome.storage.local.set({ 'auth.deviceId': fresh });
@@ -118,7 +120,7 @@ const ActivateApp = () => {
   }, []);
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans">
+    <div className="relative min-h-screen bg-bg font-sans">
       <DotGridBackground />
 
       <main className="relative z-[1] flex min-h-screen items-center justify-center px-6 pb-24 pt-16">
@@ -168,10 +170,10 @@ const ActivateApp = () => {
             )}
           </div>
 
-          <h1 className="text-text-primary text-2xl font-semibold tracking-tight">
+          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">
             {status === 'error' ? 'Activation failed' : status === 'success' ? 'Activated' : 'Activating Glitches…'}
           </h1>
-          <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-sm text-sm leading-relaxed">{message}</p>
+          <p className="mt-[var(--nope-space-sm)] max-w-sm text-sm leading-relaxed text-text-secondary">{message}</p>
 
           {status === 'error' && (
             <a

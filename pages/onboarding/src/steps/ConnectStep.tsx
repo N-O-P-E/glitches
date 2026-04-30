@@ -93,19 +93,19 @@ const GitHubSection = () => {
 
   return (
     <section
-      className="border-border bg-bg flex h-full flex-col overflow-hidden rounded-[var(--nope-card-radius)] border"
+      className="flex h-full flex-col overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg"
       aria-label="GitHub setup">
-      <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
+      <header className="flex items-center gap-[var(--nope-space-sm)] border-b border-border p-[var(--nope-card-padding)]">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="text-text-primary">
           <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
         </svg>
-        <span className="text-text-primary text-sm font-semibold">GitHub</span>
+        <span className="text-sm font-semibold text-text-primary">GitHub</span>
         <StatusPill connected={connected} />
       </header>
 
       <div className="flex-1 p-[var(--nope-card-padding)]">
-        <span className="text-text-primary mb-0.5 block text-sm font-medium">Personal Access Token</span>
-        <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-sm leading-relaxed">
+        <span className="mb-0.5 block text-sm font-medium text-text-primary">Personal Access Token</span>
+        <span className="mb-[var(--nope-space-sm)] block text-sm leading-relaxed text-text-tertiary">
           Create one at{' '}
           <a
             href="https://github.com/settings/tokens"
@@ -173,9 +173,9 @@ const AutoFixSection = () => {
 
   return (
     <section
-      className="border-border bg-bg flex h-full flex-col overflow-hidden rounded-[var(--nope-card-radius)] border"
+      className="flex h-full flex-col overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg"
       aria-label="Auto-fix setup">
-      <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
+      <header className="flex items-center gap-[var(--nope-space-sm)] border-b border-border p-[var(--nope-card-padding)]">
         {/* Claude Code "tools" mark — orange silhouette with two inset blocks.
             Matches the welcome-page AutoFixIcon and the marketing site. */}
         <svg width="28" height="18.67" viewBox="0 0 60 40" fill="none" aria-hidden="true">
@@ -186,13 +186,13 @@ const AutoFixSection = () => {
           <path d="M19.8916 9.9458H14.5872V4.64137L19.8916 4.64137V9.9458Z" fill="#0B0002" />
           <path d="M45.0876 9.9458H39.7832V4.64137H45.0876V9.9458Z" fill="#0B0002" />
         </svg>
-        <span className="text-text-primary text-sm font-semibold">Auto-fix with Claude Code</span>
-        <span className="text-text-tertiary ml-auto text-sm">Optional</span>
+        <span className="text-sm font-semibold text-text-primary">Auto-fix with Claude Code</span>
+        <span className="ml-auto text-sm text-text-tertiary">Optional</span>
       </header>
 
       <div className="flex-1 p-[var(--nope-card-padding)]">
-        <span className="text-text-primary mb-0.5 block text-sm font-medium">Anthropic API key</span>
-        <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-sm leading-relaxed">
+        <span className="mb-0.5 block text-sm font-medium text-text-primary">Anthropic API key</span>
+        <span className="mb-[var(--nope-space-sm)] block text-sm leading-relaxed text-text-tertiary">
           Issues you create in GitHub can trigger Claude Code to open fix PRs automatically. Add repos and tune the
           prompt later from Settings.
         </span>
@@ -217,7 +217,7 @@ const AutoFixSection = () => {
           </button>
         </div>
         {anthropicStatus === 'invalid' && (
-          <span className="text-accent-red mt-[var(--nope-space-sm)] block text-sm">
+          <span className="mt-[var(--nope-space-sm)] block text-sm text-accent-red">
             Invalid key — check and try again.
           </span>
         )}
@@ -299,14 +299,14 @@ const JiraSection = () => {
 
   return (
     <section
-      className="border-border bg-bg overflow-hidden rounded-[var(--nope-card-radius)] border"
+      className="overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg"
       aria-label="Jira setup">
-      <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
+      <header className="flex items-center gap-[var(--nope-space-sm)] border-b border-border p-[var(--nope-card-padding)]">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="#2684FF">
           <path d="M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z" />
         </svg>
-        <span className="text-text-primary text-sm font-semibold">Jira</span>
-        <span className="text-text-tertiary text-sm">(personal token)</span>
+        <span className="text-sm font-semibold text-text-primary">Jira</span>
+        <span className="text-sm text-text-tertiary">(personal token)</span>
         <span
           className="ml-auto flex items-center gap-1.5"
           style={{ color: connected ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)' }}>
@@ -324,9 +324,9 @@ const JiraSection = () => {
         </span>
       </header>
 
-      <div className="border-border grid grid-cols-2 gap-[var(--nope-space-md)] border-b p-[var(--nope-card-padding)]">
+      <div className="grid grid-cols-2 gap-[var(--nope-space-md)] border-b border-border p-[var(--nope-card-padding)]">
         <div>
-          <label htmlFor="jira-domain" className="text-text-secondary mb-1 block text-sm">
+          <label htmlFor="jira-domain" className="mb-1 block text-sm text-text-secondary">
             Domain
           </label>
           <input
@@ -339,7 +339,7 @@ const JiraSection = () => {
           />
         </div>
         <div>
-          <label htmlFor="jira-email" className="text-text-secondary mb-1 block text-sm">
+          <label htmlFor="jira-email" className="mb-1 block text-sm text-text-secondary">
             Email
           </label>
           <input
@@ -354,8 +354,8 @@ const JiraSection = () => {
       </div>
 
       <div className="p-[var(--nope-card-padding)]">
-        <span className="text-text-primary mb-0.5 block text-sm font-medium">API token</span>
-        <span className="text-text-tertiary mb-[var(--nope-space-sm)] block text-sm leading-relaxed">
+        <span className="mb-0.5 block text-sm font-medium text-text-primary">API token</span>
+        <span className="mb-[var(--nope-space-sm)] block text-sm leading-relaxed text-text-tertiary">
           Generate one at{' '}
           <a
             href="https://id.atlassian.com/manage/api-tokens"
@@ -441,9 +441,9 @@ const ProductiveSection = () => {
 
   return (
     <section
-      className="border-border bg-bg overflow-hidden rounded-[var(--nope-card-radius)] border"
+      className="overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg"
       aria-label="Productive setup">
-      <header className="border-border flex items-center gap-[var(--nope-space-sm)] border-b p-[var(--nope-card-padding)]">
+      <header className="flex items-center gap-[var(--nope-space-sm)] border-b border-border p-[var(--nope-card-padding)]">
         {/* Full gradient Productive mark — same SVG used in the PlatformStep
             connectors grid so both onboarding screens read as one brand. */}
         <svg width="22" height="18" viewBox="0 0 114 90" fill="none" aria-hidden="true">
@@ -478,7 +478,7 @@ const ProductiveSection = () => {
             </linearGradient>
           </defs>
         </svg>
-        <span className="text-text-primary text-sm font-semibold">Productive</span>
+        <span className="text-sm font-semibold text-text-primary">Productive</span>
         <span
           className="ml-auto flex items-center gap-1.5"
           style={{ color: connected ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)' }}>
@@ -496,8 +496,8 @@ const ProductiveSection = () => {
         </span>
       </header>
 
-      <div className="border-border border-b p-[var(--nope-card-padding)]">
-        <label htmlFor="productive-org-id" className="text-text-secondary mb-1 block text-sm font-medium">
+      <div className="border-b border-border p-[var(--nope-card-padding)]">
+        <label htmlFor="productive-org-id" className="mb-1 block text-sm font-medium text-text-secondary">
           Organization ID
         </label>
         <input
@@ -509,13 +509,13 @@ const ProductiveSection = () => {
           disabled={tokenState === 'connected'}
           className="input w-full"
         />
-        <p className="text-text-tertiary mt-1.5 text-sm">
+        <p className="mt-1.5 text-sm text-text-tertiary">
           The number in your URL: <code className={inlineCode}>app.productive.io/12345/…</code>
         </p>
       </div>
 
       <div className="p-[var(--nope-card-padding)]">
-        <label htmlFor="productive-api-token" className="text-text-secondary mb-1 block text-sm font-medium">
+        <label htmlFor="productive-api-token" className="mb-1 block text-sm font-medium text-text-secondary">
           API token
         </label>
         {tokenState === 'connected' ? (
@@ -527,7 +527,7 @@ const ProductiveSection = () => {
               className="input flex-1"
               style={{ borderColor: 'var(--nope-input-border-success)' }}
             />
-            <span className="text-text-tertiary text-sm">{displayName}</span>
+            <span className="text-sm text-text-tertiary">{displayName}</span>
           </div>
         ) : (
           <>
@@ -553,7 +553,7 @@ const ProductiveSection = () => {
                 {tokenState === 'validating' ? '…' : tokenState === 'error' ? 'Retry' : 'Connect'}
               </button>
             </div>
-            {error && <span className="text-accent-red mt-[var(--nope-space-sm)] block text-sm">{error}</span>}
+            {error && <span className="mt-[var(--nope-space-sm)] block text-sm text-accent-red">{error}</span>}
           </>
         )}
       </div>
@@ -576,11 +576,11 @@ export default function ConnectStep({
   return (
     <div className="fade-slide-in flex flex-col items-center">
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
-        <span className="text-accent mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider">
+        <span className="mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider text-accent">
           Connect your trackers
         </span>
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Set up your connections</h1>
-        <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
+        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Set up your connections</h1>
+        <p className="mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed text-text-secondary">
           Paste your credentials for each tracker. Everything is stored locally in Chrome — we never see your tokens.
         </p>
       </div>
@@ -596,7 +596,7 @@ export default function ConnectStep({
         {showProductive && <ProductiveSection />}
       </div>
 
-      <p className="text-text-tertiary mt-[var(--nope-space-md)] text-center text-sm">
+      <p className="mt-[var(--nope-space-md)] text-center text-sm text-text-tertiary">
         You can come back to fill any of these in later from Settings — nothing here is required to finish.
       </p>
 

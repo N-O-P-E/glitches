@@ -20,7 +20,7 @@ type OauthResult = {
 };
 
 const getJwt = async (): Promise<string> => {
-  const { 'auth.jwt': stored } = await chrome.storage.local.get('auth.jwt');
+  const { 'auth.jwt': stored } = (await chrome.storage.local.get('auth.jwt')) as { 'auth.jwt'?: string };
   if (stored) return stored;
   // JWT missing (rare — extension reinstall or manual storage wipe). Reactivate
   // with the stored email/key pair to mint a fresh one.
@@ -28,7 +28,11 @@ const getJwt = async (): Promise<string> => {
     'auth.email': email,
     'auth.key': key,
     'auth.deviceId': deviceId,
-  } = await chrome.storage.local.get(['auth.email', 'auth.key', 'auth.deviceId']);
+  } = (await chrome.storage.local.get(['auth.email', 'auth.key', 'auth.deviceId'])) as {
+    'auth.email'?: string;
+    'auth.key'?: string;
+    'auth.deviceId'?: string;
+  };
   if (!email || !key || !deviceId) throw new Error('not_authenticated');
   const res = await fetch(ACTIVATE_ENDPOINT, {
     method: 'POST',
@@ -154,21 +158,21 @@ const WorkspaceSetupApp = () => {
   };
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans">
+    <div className="relative min-h-screen bg-bg font-sans">
       <DotGridBackground />
 
       <main className="relative z-[1] flex min-h-screen items-center justify-center px-6 pb-24 pt-16">
         <div className="fade-slide-in flex w-full max-w-xl flex-col items-center">
           <GlitchesMark />
-          <h1 className="text-text-primary text-2xl font-semibold tracking-tight">Finish setting up your workspace</h1>
-          <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-center text-sm leading-relaxed">
+          <h1 className="text-2xl font-semibold tracking-tight text-text-primary">Finish setting up your workspace</h1>
+          <p className="mt-[var(--nope-space-sm)] max-w-md text-center text-sm leading-relaxed text-text-secondary">
             Give your team workspace a name and connect your Jira site. Everyone who joins your workspace will file
             tickets against this site.
           </p>
 
-          <section className="border-border bg-bg mt-[var(--nope-space-xl)] w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-            <div className="border-border border-b p-[var(--nope-card-padding)]">
-              <label htmlFor="workspace-name" className="text-text-secondary mb-1.5 block text-sm font-medium">
+          <section className="mt-[var(--nope-space-xl)] w-full overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg">
+            <div className="border-b border-border p-[var(--nope-card-padding)]">
+              <label htmlFor="workspace-name" className="mb-1.5 block text-sm font-medium text-text-secondary">
                 Workspace name
               </label>
               <input
@@ -183,7 +187,7 @@ const WorkspaceSetupApp = () => {
             </div>
 
             <div className="p-[var(--nope-card-padding)]">
-              <label htmlFor="jira-site" className="text-text-secondary mb-1.5 block text-sm font-medium">
+              <label htmlFor="jira-site" className="mb-1.5 block text-sm font-medium text-text-secondary">
                 Jira site
               </label>
               {!sites ? (
@@ -205,8 +209,8 @@ const WorkspaceSetupApp = () => {
                       boxShadow: '0 0 6px var(--nope-accent-green)',
                     }}
                   />
-                  <strong className="text-text-primary text-sm">{sites[0].name}</strong>
-                  <span className="text-text-tertiary text-sm">({sites[0].url})</span>
+                  <strong className="text-sm text-text-primary">{sites[0].name}</strong>
+                  <span className="text-sm text-text-tertiary">({sites[0].url})</span>
                 </div>
               ) : (
                 <select
@@ -226,7 +230,7 @@ const WorkspaceSetupApp = () => {
               )}
             </div>
 
-            <div className="border-border border-t p-[var(--nope-card-padding)]">
+            <div className="border-t border-border p-[var(--nope-card-padding)]">
               <button
                 onClick={submit}
                 disabled={!name || !selectedSite || submitting}
@@ -236,9 +240,9 @@ const WorkspaceSetupApp = () => {
             </div>
           </section>
 
-          {error && <p className="text-accent-red mt-[var(--nope-space-md)] text-sm">{error}</p>}
+          {error && <p className="mt-[var(--nope-space-md)] text-sm text-accent-red">{error}</p>}
 
-          <p className="text-text-tertiary mt-[var(--nope-space-lg)] text-center text-sm">
+          <p className="mt-[var(--nope-space-lg)] text-center text-sm text-text-tertiary">
             You can change these later in the Admin dashboard.
           </p>
         </div>

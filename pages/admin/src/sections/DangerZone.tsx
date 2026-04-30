@@ -64,7 +64,7 @@ const DangerZone = ({ workspaceId, workspaceName, isOwner, onChange }: Props) =>
         {error && (
           <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
             <StatusDot status="red" />
-            <span className="text-accent-red text-xs">{error}</span>
+            <span className="text-xs text-accent-red">{error}</span>
           </div>
         )}
       </AccordionRow>

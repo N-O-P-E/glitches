@@ -8,18 +8,16 @@ import { WorkspaceCard } from './cards/WorkspaceCard';
 import { DotGridBackground } from './components/DotGridBackground';
 import { Footer } from './components/Footer';
 import { GreetingHeader } from './components/GreetingHeader';
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 
 const SectionHeading = ({ title, subtitle }: { title: string; subtitle: string }) => (
   <div className="flex flex-col gap-[2px]">
-    <span className="text-text-primary text-xs font-semibold uppercase tracking-[0.1em]">{title}</span>
-    <span className="text-text-tertiary text-xxs leading-relaxed">{subtitle}</span>
+    <span className="text-xs font-semibold uppercase tracking-[0.1em] text-text-primary">{title}</span>
+    <span className="text-xxs leading-relaxed text-text-tertiary">{subtitle}</span>
   </div>
 );
 
 export default function OptionsApp() {
-  const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
-
   const accountRef = useRef<HTMLElement>(null);
   const githubRef = useRef<HTMLElement>(null);
   const jiraRef = useRef<HTMLElement>(null);
@@ -47,7 +45,7 @@ export default function OptionsApp() {
   }, [section]);
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans" style={{ paddingBottom: 72 }}>
+    <div className="relative min-h-screen bg-bg font-sans" style={{ paddingBottom: 72 }}>
       <DotGridBackground />
       <div className="relative z-[1] mx-auto max-w-5xl px-6 pb-6 pt-12">
         <GreetingHeader />
@@ -65,8 +63,8 @@ export default function OptionsApp() {
                   renders with `embedded` so its outer border is dropped
                   and its header sits directly on GitHub's content as a
                   divided sub-section. One visual unit, one border. */}
-              <GitHubCard ref={githubRef} onReposChange={setSelectedRepos}>
-                <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} embedded />
+              <GitHubCard ref={githubRef}>
+                <AutoFixCard ref={autofixRef} embedded />
               </GitHubCard>
               <JiraCard ref={jiraRef} />
               <ProductiveCard ref={productiveRef} />

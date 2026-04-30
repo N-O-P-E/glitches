@@ -30,18 +30,18 @@ export const AccordionRow = ({ title, open, onToggle, badge, children }: Accordi
   }, [open]);
 
   return (
-    <div className="border-border border-t">
+    <div className="border-t border-border">
       <button
         onClick={onToggle}
         className="group flex w-full cursor-pointer items-center justify-between border-none bg-transparent p-[var(--nope-card-padding)] text-left">
         <div className="flex items-center gap-[var(--nope-space-sm)]">
-          <span className="text-text-primary text-xs font-medium">{title}</span>
+          <span className="text-xs font-medium text-text-primary">{title}</span>
           {badge}
         </div>
         <Icon
           name="chevron-down"
           size="xs"
-          className="text-text-tertiary group-hover:text-text-primary flex-shrink-0 transition-colors"
+          className="flex-shrink-0 text-text-tertiary transition-colors group-hover:text-text-primary"
           style={{
             transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
             transition: `transform var(--nope-duration-normal) var(--nope-ease-out-cubic), color var(--nope-duration-fast) var(--nope-ease-out-cubic)`,

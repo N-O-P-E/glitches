@@ -137,18 +137,18 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
   return (
     <div className="fade-slide-in flex flex-col items-center">
       <div className="mb-[var(--nope-space-xl)] flex flex-col items-center text-center">
-        <span className="text-accent mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider">
+        <span className="mb-[var(--nope-space-sm)] text-sm font-semibold uppercase tracking-wider text-accent">
           Let’s get you set up
         </span>
-        <h1 className="text-text-primary text-2xl font-semibold tracking-tight">What’s your name?</h1>
-        <p className="text-text-secondary mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed">
+        <h1 className="text-2xl font-semibold tracking-tight text-text-primary">What’s your name?</h1>
+        <p className="mt-[var(--nope-space-sm)] max-w-md text-sm leading-relaxed text-text-secondary">
           We’ll greet you by name inside the extension. You can change this later from Settings.
         </p>
       </div>
 
-      <section className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
-        <div className="border-border border-b p-[var(--nope-card-padding)]">
-          <label htmlFor="first-name" className="text-text-secondary mb-1.5 block text-sm font-medium">
+      <section className="w-full overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg">
+        <div className="border-b border-border p-[var(--nope-card-padding)]">
+          <label htmlFor="first-name" className="mb-1.5 block text-sm font-medium text-text-secondary">
             First name
           </label>
           <input
@@ -162,9 +162,9 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
           />
         </div>
 
-        <div className="border-border border-b p-[var(--nope-card-padding)]">
-          <span className="text-text-primary mb-0.5 block text-sm font-medium">Pick a theme</span>
-          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-sm leading-relaxed">
+        <div className="border-b border-border p-[var(--nope-card-padding)]">
+          <span className="mb-0.5 block text-sm font-medium text-text-primary">Pick a theme</span>
+          <span className="mb-[var(--nope-space-md)] block text-sm leading-relaxed text-text-tertiary">
             Each family has its own palette and typography. You can cycle them from the footer anytime.
           </span>
           <div className="grid gap-[var(--nope-space-sm)]" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
@@ -195,7 +195,7 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
                       flex: 'none',
                     }}
                   />
-                  <span className="text-text-primary truncate text-sm font-semibold" style={{ minWidth: 0, flex: 1 }}>
+                  <span className="truncate text-sm font-semibold text-text-primary" style={{ minWidth: 0, flex: 1 }}>
                     {displayLabel}
                   </span>
                 </button>
@@ -204,9 +204,9 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
           </div>
         </div>
 
-        <div className="border-border border-b p-[var(--nope-card-padding)]">
-          <span className="text-text-primary mb-0.5 block text-sm font-medium">Mode</span>
-          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-sm leading-relaxed">
+        <div className="border-b border-border p-[var(--nope-card-padding)]">
+          <span className="mb-0.5 block text-sm font-medium text-text-primary">Mode</span>
+          <span className="mb-[var(--nope-space-md)] block text-sm leading-relaxed text-text-tertiary">
             Light, dark, or match your system setting.
           </span>
           <div className="flex flex-wrap gap-[var(--nope-space-sm)]">
@@ -236,8 +236,8 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
         {isSuperAdmin && (
           <div className="flex items-start gap-[var(--nope-space-md)] p-[var(--nope-card-padding)]">
             <div className="min-w-0 flex-1">
-              <span className="text-text-primary block text-sm font-medium">Show theme branding</span>
-              <span className="text-text-tertiary mt-0.5 block text-sm leading-relaxed">
+              <span className="block text-sm font-medium text-text-primary">Show theme branding</span>
+              <span className="mt-0.5 block text-sm leading-relaxed text-text-tertiary">
                 Super admin only. Surfaces the active theme name in the footer instead of the Studio N.O.P.E. mark.
               </span>
             </div>

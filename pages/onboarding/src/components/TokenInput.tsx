@@ -83,15 +83,15 @@ export default function TokenInput({
         <button
           onClick={state === 'connected' ? handleChange : handleConnect}
           disabled={state === 'validating'}
-          className="bg-text-primary text-bg h-8 cursor-pointer rounded-[var(--nope-radius-md)] px-[var(--nope-space-lg)] text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50">
+          className="h-8 cursor-pointer rounded-[var(--nope-radius-md)] bg-text-primary px-[var(--nope-space-lg)] text-sm font-medium text-bg transition-opacity hover:opacity-90 disabled:opacity-50">
           {state === 'validating' ? '...' : state === 'connected' ? 'Change' : state === 'error' ? 'Retry' : 'Connect'}
         </button>
       </div>
       {state === 'connected' && info && (
         <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
           <StatusDot status="green" />
-          <span className="text-text-secondary text-xs">
-            <strong className="text-text-primary font-medium">{info.username}</strong>
+          <span className="text-xs text-text-secondary">
+            <strong className="font-medium text-text-primary">{info.username}</strong>
             {info.detail && ` · ${info.detail}`}
           </span>
         </div>
@@ -99,7 +99,7 @@ export default function TokenInput({
       {state === 'error' && (
         <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
           <StatusDot status="red" />
-          <span className="text-accent-red text-xs">{error}</span>
+          <span className="text-xs text-accent-red">{error}</span>
         </div>
       )}
     </div>

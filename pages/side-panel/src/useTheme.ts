@@ -99,8 +99,10 @@ const migrateLegacyTheme = (legacy?: string): ThemeFamily => {
 /** Apply saved theme on load (call once at app startup, before React renders). */
 const initTheme = () => {
   chrome.storage.local.get([FAMILY_KEY, MODE_KEY, 'extensionTheme'], result => {
-    const family = (result[FAMILY_KEY] as ThemeFamily | undefined) ?? migrateLegacyTheme(result.extensionTheme);
-    const mode = (result[MODE_KEY] as ThemeMode | undefined) ?? 'auto';
+    const r = result as Record<string, unknown>;
+    const family =
+      (r[FAMILY_KEY] as ThemeFamily | undefined) ?? migrateLegacyTheme(r.extensionTheme as string | undefined);
+    const mode = (r[MODE_KEY] as ThemeMode | undefined) ?? 'auto';
     applyTheme(family, mode);
   });
 };

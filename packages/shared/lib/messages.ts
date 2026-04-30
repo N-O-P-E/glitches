@@ -315,6 +315,8 @@ export interface MessageResponse {
   error?: string;
   issueUrl?: string;
   issueNumber?: number;
+  autoFixResult?: 'triggered' | 'no-workflow' | 'failed';
+  autoFixError?: string;
 }
 
 export interface HtmlSnippetResponse {

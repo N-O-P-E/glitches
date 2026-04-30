@@ -13,9 +13,9 @@ export default function SettingsSection({ icon, title, children }: SettingsSecti
         <span style={{ color: 'var(--nope-accent)' }} className="flex-shrink-0">
           {icon}
         </span>
-        <h2 className="text-text-primary text-sm font-medium">{title}</h2>
+        <h2 className="text-sm font-medium text-text-primary">{title}</h2>
       </div>
-      <div className="border-border bg-bg divide-border divide-y overflow-hidden rounded-[var(--nope-card-radius)] border">
+      <div className="divide-y divide-border overflow-hidden rounded-[var(--nope-card-radius)] border border-border bg-bg">
         {children}
       </div>
     </section>

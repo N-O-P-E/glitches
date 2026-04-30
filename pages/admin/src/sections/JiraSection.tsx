@@ -60,7 +60,7 @@ const JiraSection = ({ workspaceId, integration, onChange }: Props) => {
       title="Jira connection"
       status={integration ? 'green' : 'red'}
       headerRight={
-        <span className="text-text-tertiary text-xs">{integration ? integration.siteName : 'Not connected'}</span>
+        <span className="text-xs text-text-tertiary">{integration ? integration.siteName : 'Not connected'}</span>
       }>
       <div className="card-section card-section--divided">
         {integration ? (
@@ -119,7 +119,7 @@ const JiraSection = ({ workspaceId, integration, onChange }: Props) => {
         {error && (
           <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
             <StatusDot status="red" />
-            <span className="text-accent-red text-xs">{error}</span>
+            <span className="text-xs text-accent-red">{error}</span>
           </div>
         )}
       </div>

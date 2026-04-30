@@ -1,7 +1,7 @@
 import { AccordionRow, FormField, Icon, SettingsCard } from '@extension/ui';
 import { forwardRef, useState, useEffect, useCallback } from 'react';
 
-const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
+const ProductiveCard = forwardRef<HTMLElement, object>((_, ref) => {
   const [connected, setConnected] = useState(false);
   const [displayName, setDisplayName] = useState('');
   const [maskedToken, setMaskedToken] = useState('');
@@ -73,7 +73,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
         title="Productive"
         status={connected ? 'green' : 'red'}
         headerRight={
-          <span className="text-text-tertiary text-xs">{connected ? displayName || 'Connected' : 'Not connected'}</span>
+          <span className="text-xs text-text-tertiary">{connected ? displayName || 'Connected' : 'Not connected'}</span>
         }>
         {/* Organization ID — always first */}
         <div className="card-section">
@@ -228,7 +228,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                   }}>
                   Finding your Organization ID
                 </p>
-                <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
+                <ol className="text-xs text-text-secondary" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
                   <li>
                     Log in at <code>app.productive.io</code>
                   </li>
@@ -252,7 +252,7 @@ const ProductiveCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) =
                   }}>
                   Generating an API token
                 </p>
-                <ol className="text-text-secondary text-xs" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
+                <ol className="text-xs text-text-secondary" style={{ paddingLeft: 16, lineHeight: 1.7 }}>
                   <li>
                     Go to{' '}
                     <a

@@ -52,7 +52,7 @@ const WorkspaceMembersSection = ({ workspaceId, seatLimit }: Props) => {
       title="Members"
       status="green"
       headerRight={
-        <span className="text-text-tertiary text-xs">
+        <span className="text-xs text-text-tertiary">
           {seatsUsed === null ? 'loading…' : `${seatsUsed}/${seatLimit} seats`}
         </span>
       }>

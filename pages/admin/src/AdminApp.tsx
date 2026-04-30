@@ -27,7 +27,7 @@ const AdminApp = () => {
   const { state, refresh } = useWorkspace();
 
   return (
-    <div className="bg-bg relative min-h-screen font-sans" style={{ paddingBottom: 72 }}>
+    <div className="relative min-h-screen bg-bg font-sans" style={{ paddingBottom: 72 }}>
       <DotGridBackground />
       <div className="relative z-[1] mx-auto max-w-5xl px-6 pb-6 pt-12">
         <button
@@ -59,8 +59,8 @@ const AdminApp = () => {
             maxWidth: 720,
           }}>
           <div className="flex flex-col gap-[2px]">
-            <span className="text-text-primary text-xs font-semibold uppercase tracking-[0.1em]">Workspace admin</span>
-            <span className="text-text-tertiary text-xxs leading-relaxed">
+            <span className="text-xs font-semibold uppercase tracking-[0.1em] text-text-primary">Workspace admin</span>
+            <span className="text-xxs leading-relaxed text-text-tertiary">
               Manage your team, invites, and Jira connection.
             </span>
           </div>

@@ -480,7 +480,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
     ) : (
       <section ref={ref} className={className} style={style}>
         <div
-          className="border-border w-full overflow-hidden rounded-[var(--nope-card-radius)] border"
+          className="w-full overflow-hidden rounded-[var(--nope-card-radius)] border border-border"
           style={{ background: 'var(--nope-bg-secondary)' }}>
           {inner}
         </div>
@@ -494,14 +494,14 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
             card's outer border so the section still reads as a divided unit
             within its host. */}
         <div
-          className="border-border flex items-center gap-[var(--nope-card-gap)] border-b p-[var(--nope-card-padding)]"
+          className="flex items-center gap-[var(--nope-card-gap)] border-b border-border p-[var(--nope-card-padding)]"
           style={embedded ? { borderTop: '1px solid var(--nope-border)' } : undefined}>
           <StatusDot status={allReady ? 'green' : isConnected ? 'orange' : 'red'} />
-          <span className="text-text-primary text-sm font-medium">Auto-fix with Claude Code</span>
-          {!isConnected && <span className="text-text-tertiary ml-auto text-xs">Not connected</span>}
+          <span className="text-sm font-medium text-text-primary">Auto-fix with Claude Code</span>
+          {!isConnected && <span className="ml-auto text-xs text-text-tertiary">Not connected</span>}
           {isConnected && allReady && (
             <div className="ml-auto flex items-center gap-[var(--nope-space-sm)]">
-              <span className="text-text-tertiary text-xs">Enable by default</span>
+              <span className="text-xs text-text-tertiary">Enable by default</span>
               {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
               <div
                 onClick={() => {
@@ -542,8 +542,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
             <div className="flex flex-col gap-[var(--nope-space-lg)] p-[var(--nope-card-padding)]">
               {/* API Key */}
               <div>
-                <span className="text-text-primary mb-0.5 block text-xs font-medium">Anthropic API Key</span>
-                <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block">
+                <span className="mb-0.5 block text-xs font-medium text-text-primary">Anthropic API Key</span>
+                <span className="mb-[var(--nope-space-md)] block text-xxs text-text-tertiary">
                   Required to run Claude Code.
                 </span>
                 <div className="flex gap-[var(--nope-space-sm)]">
@@ -649,7 +649,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                   )}
                 </div>
                 {anthropicKeyStatus === 'invalid' && (
-                  <span className="text-accent-red text-xxs mt-[var(--nope-space-sm)] block">
+                  <span className="mt-[var(--nope-space-sm)] block text-xxs text-accent-red">
                     Invalid API key — check and try again.
                   </span>
                 )}
@@ -658,8 +658,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
               {/* Model — only when connected */}
               {isConnected && (
                 <div>
-                  <span className="text-text-primary mb-0.5 block text-xs font-medium">Model</span>
-                  <span className="text-text-tertiary text-xxs mb-[var(--nope-space-sm)] block">
+                  <span className="mb-0.5 block text-xs font-medium text-text-primary">Model</span>
+                  <span className="mb-[var(--nope-space-sm)] block text-xxs text-text-tertiary">
                     Override per-repo via the <span className="code-inline">CLAUDE_MODEL</span> variable.
                   </span>
                   <select
@@ -687,7 +687,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                 onToggle={() => setSystemPromptOpen(o => !o)}
                 badge={
                   systemPrompt !== DEFAULT_SYSTEM_PROMPT ? (
-                    <span className="text-accent-orange text-micro">Modified</span>
+                    <span className="text-micro text-accent-orange">Modified</span>
                   ) : undefined
                 }>
                 <textarea
@@ -695,7 +695,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                   onChange={e => setSystemPrompt(e.target.value)}
                   onBlur={saveAutoFixSettings}
                   placeholder="Instructions for Claude when fixing issues..."
-                  className="border-border bg-bg-secondary text-text-tertiary text-xxs w-full rounded-[var(--nope-input-radius)] border p-[var(--nope-space-md)] leading-relaxed outline-none transition-colors"
+                  className="w-full rounded-[var(--nope-input-radius)] border border-border bg-bg-secondary p-[var(--nope-space-md)] text-xxs leading-relaxed text-text-tertiary outline-none transition-colors"
                   style={{ minHeight: 180, resize: 'vertical', fontFamily: 'var(--nope-font-mono)' }}
                 />
                 <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-md)]">
@@ -705,7 +705,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                       setPromptCopied(true);
                       setTimeout(() => setPromptCopied(false), 2000);
                     }}
-                    className="text-micro cursor-pointer border-none bg-transparent transition-colors hover:underline"
+                    className="cursor-pointer border-none bg-transparent text-micro transition-colors hover:underline"
                     style={{
                       color: promptCopied ? 'var(--nope-accent-green)' : 'var(--nope-text-tertiary)',
                     }}>
@@ -716,7 +716,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                       setSystemPrompt(DEFAULT_SYSTEM_PROMPT);
                       setTimeout(saveAutoFixSettings, 0);
                     }}
-                    className="text-text-tertiary hover:text-text-secondary text-micro cursor-pointer border-none bg-transparent transition-colors hover:underline">
+                    className="cursor-pointer border-none bg-transparent text-micro text-text-tertiary transition-colors hover:text-text-secondary hover:underline">
                     Reset to default
                   </button>
                 </div>
@@ -725,11 +725,11 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
           </div>
 
           {/* RIGHT: Repositories + workflow setup */}
-          <div className="border-border flex flex-col border-l">
+          <div className="flex flex-col border-l border-border">
             <div className="p-[var(--nope-card-padding)]">
               {githubConnected && (
                 <div className="mb-[var(--nope-space-md)]">
-                  <span className="text-text-primary mb-2 block text-xs font-medium">Repositories</span>
+                  <span className="mb-2 block text-xs font-medium text-text-primary">Repositories</span>
                   <MultiPicker
                     items={allRepos}
                     selected={selectedRepos}
@@ -741,8 +741,8 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
               )}
 
               <div className="mb-[var(--nope-space-md)]">
-                <span className="text-text-primary mb-0.5 block text-xs font-medium">Repository setup</span>
-                <span className="text-text-tertiary text-xxs mb-[var(--nope-space-md)] block leading-relaxed">
+                <span className="mb-0.5 block text-xs font-medium text-text-primary">Repository setup</span>
+                <span className="mb-[var(--nope-space-md)] block text-xxs leading-relaxed text-text-tertiary">
                   Each repo needs the API key as a secret and a workflow file to trigger Claude Code fixes.
                 </span>
               </div>
@@ -768,7 +768,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                             <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
                           </svg>
                         )}
-                        <span className="text-text-secondary text-xxs">{item.label}</span>
+                        <span className="text-xxs text-text-secondary">{item.label}</span>
                       </div>
                     ))}
                 </div>
@@ -831,7 +831,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                       <button
                         key={btn.id}
                         onClick={btn.onClick}
-                        className="text-xxs flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] font-medium transition-all hover:opacity-80"
+                        className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-xxs font-medium transition-all hover:opacity-80"
                         style={{
                           background: btn.copied ? 'var(--nope-accent-green-10)' : 'var(--nope-bg-secondary)',
                           borderColor: btn.copied
@@ -888,12 +888,12 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                               size={7}
                             />
                             <span
-                              className="text-text-primary min-w-0 flex-1 truncate text-xs font-medium"
+                              className="min-w-0 flex-1 truncate text-xs font-medium text-text-primary"
                               title={repo}>
                               {repoShort}
                             </span>
                             {!hasOrgPrefix && (
-                              <span className="text-accent-orange text-micro flex-shrink-0">
+                              <span className="flex-shrink-0 text-micro text-accent-orange">
                                 Needs owner/repo format
                               </span>
                             )}
@@ -901,7 +901,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                               <button
                                 onClick={() => !recheckingRepos.has(repo) && recheckRepo(repo)}
                                 disabled={recheckingRepos.has(repo) || isChecking}
-                                className="text-text-tertiary text-micro flex-shrink-0 cursor-pointer border-none bg-transparent transition-all disabled:cursor-default">
+                                className="flex-shrink-0 cursor-pointer border-none bg-transparent text-micro text-text-tertiary transition-all disabled:cursor-default">
                                 {recheckingRepos.has(repo) || isChecking ? (
                                   <div className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
                                 ) : (
@@ -914,7 +914,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                           {/* Sub-rows — only when not fully ready */}
                           {!isChecking && !isReady && (
                             <div
-                              className="border-border space-y-[var(--nope-space-xs)] border-t px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
+                              className="space-y-[var(--nope-space-xs)] border-t border-border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
                               style={{ background: 'var(--nope-bg)' }}>
                               {[
                                 {
@@ -937,7 +937,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="text-accent-green flex-shrink-0">
+                                      className="flex-shrink-0 text-accent-green">
                                       <path
                                         d="M5.75 12.75L9.25 16.25L18.25 7.75"
                                         stroke="currentColor"
@@ -952,7 +952,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="text-accent-orange flex-shrink-0">
+                                      className="flex-shrink-0 text-accent-orange">
                                       <path
                                         d="M12 9.75V13.25M12 16.25V16.26M10.284 4.298L3.19 16.725C2.456 18.016 3.39 19.625 4.906 19.625H19.094C20.61 19.625 21.544 18.016 20.81 16.725L13.716 4.298C12.979 3.002 11.021 3.002 10.284 4.298Z"
                                         stroke="currentColor"
@@ -966,11 +966,11 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                                       height="12"
                                       viewBox="0 0 24 24"
                                       fill="none"
-                                      className="text-text-tertiary flex-shrink-0">
+                                      className="flex-shrink-0 text-text-tertiary">
                                       <circle cx="12" cy="12" r="7.25" stroke="currentColor" strokeWidth="1.5" />
                                     </svg>
                                   )}
-                                  <span className="text-text-secondary text-micro min-w-0 flex-1 truncate">
+                                  <span className="min-w-0 flex-1 truncate text-micro text-text-secondary">
                                     {item.label}
                                     {item.outdated && <span className="text-accent-orange"> — outdated</span>}
                                   </span>
@@ -979,12 +979,12 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                                       href={item.href}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      className="text-accent text-micro flex-shrink-0 no-underline hover:underline">
+                                      className="flex-shrink-0 text-micro text-accent no-underline hover:underline">
                                       Add →
                                     </a>
                                   )}
                                   {item.outdated && (
-                                    <span className="text-accent-orange text-micro flex-shrink-0">Re-copy YAML</span>
+                                    <span className="flex-shrink-0 text-micro text-accent-orange">Re-copy YAML</span>
                                   )}
                                 </div>
                               ))}
@@ -1021,11 +1021,11 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                 ].map(item => (
                   <div key={item.step} className="flex gap-[var(--nope-space-sm)]">
                     <span
-                      className="text-micro flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full font-semibold"
+                      className="flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full text-micro font-semibold"
                       style={{ background: 'var(--nope-accent)', color: '#fff' }}>
                       {item.step}
                     </span>
-                    <span className="text-text-secondary text-xxs leading-relaxed">{item.text}</span>
+                    <span className="text-xxs leading-relaxed text-text-secondary">{item.text}</span>
                   </div>
                 ))}
               </div>

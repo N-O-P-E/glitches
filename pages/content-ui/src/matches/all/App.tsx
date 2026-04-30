@@ -1,13 +1,7 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions, jsx-a11y/no-noninteractive-element-interactions */
 import { collectBrowserMetadata } from '@extension/shared/lib/utils/browser-metadata.js';
 import { useEffect, useState, useCallback, useRef } from 'react';
-import type {
-  Region,
-  ShowScreenshotMessage,
-  ActivateToolMessage,
-  CaptureCompleteMessage,
-  OverlayTheme,
-} from '@extension/shared';
+import type { Region, CaptureCompleteMessage, OverlayTheme } from '@extension/shared';
 
 type OverlayState = 'idle' | 'selecting';
 
@@ -482,9 +476,8 @@ const App = () => {
   }, [restoreHostDialogs]);
 
   useEffect(() => {
-    const listener = (
-      message: ShowScreenshotMessage | ActivateToolMessage | { type: string; payload?: OverlayTheme },
-    ) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const listener = (message: any) => {
       if (message.type === 'UPDATE_OVERLAY_THEME') {
         setOverlayTheme(message.payload ? (message.payload as OverlayTheme) : DEFAULT_OVERLAY_THEME);
         return;
@@ -696,6 +689,7 @@ const App = () => {
         document.body.style.overflow = prev;
       };
     }
+    return undefined;
   }, [state, recordingMode]);
 
   // Copy annotated canvas to clipboard
@@ -889,7 +883,7 @@ const App = () => {
     const handlePaste = (e: ClipboardEvent) => {
       const items = e.clipboardData?.items;
       if (!items) return;
-      for (const item of items) {
+      for (const item of Array.from(items)) {
         if (item.type.startsWith('image/')) {
           e.preventDefault();
           const file = item.getAsFile();
@@ -1348,7 +1342,7 @@ const App = () => {
 
       // Build element info string: tag.class1.class2 · WxH
       const tag = el.tagName.toLowerCase();
-      const classes = [...el.classList]
+      const classes = Array.from(el.classList)
         .slice(0, 3)
         .map(c => `.${c.length > 20 ? c.slice(0, 20) + '…' : c}`)
         .join('');
@@ -1406,7 +1400,7 @@ const App = () => {
 
       // Store element info for display (reuses `tag` from above)
       const elId = el.id ? `#${el.id}` : '';
-      const classes = [...el.classList]
+      const classes = Array.from(el.classList)
         .slice(0, 3)
         .map(c => `.${c.length > 25 ? c.slice(0, 25) + '…' : c}`)
         .join('');

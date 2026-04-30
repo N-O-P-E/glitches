@@ -3,7 +3,7 @@ import { forwardRef, useState, useEffect, useCallback } from 'react';
 
 const inlineCode = 'code-inline';
 
-const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
+const JiraCard = forwardRef<HTMLElement, object>((_, ref) => {
   const [jiraConnected, setJiraConnected] = useState(false);
   const [jiraDisplayName, setJiraDisplayName] = useState('');
   const [jiraMaskedToken, setJiraMaskedToken] = useState('');
@@ -115,7 +115,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
         title="Jira"
         status={jiraConnected ? 'green' : 'red'}
         headerRight={
-          <span className="text-text-tertiary text-xs">
+          <span className="text-xs text-text-tertiary">
             {jiraConnected ? (jiraDisplayName ? `${jiraDisplayName} · ${jiraDomain}` : jiraDomain) : 'Not connected'}
           </span>
         }>
@@ -265,7 +265,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
               {jiraTokenError && (
                 <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
                   <StatusDot status="red" />
-                  <span className="text-accent-red text-xs">{jiraTokenError}</span>
+                  <span className="text-xs text-accent-red">{jiraTokenError}</span>
                 </div>
               )}
             </div>
@@ -274,7 +274,7 @@ const JiraCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
 
         {!jiraConnected && (
           <AccordionRow title="Need help?" open={helpOpen} onToggle={() => setHelpOpen(o => !o)}>
-            <ol className="text-text-tertiary text-xxs list-inside list-decimal space-y-1">
+            <ol className="list-inside list-decimal space-y-1 text-xxs text-text-tertiary">
               <li>
                 Open{' '}
                 <a
