@@ -33,6 +33,8 @@ CLAUDE.md
 store-assets/
 .gitguardian.yaml
 packages/env/use-env-example.png
+.claude/
+.playwright-mcp/
 
 # supabase CLI temp dir (only created if `supabase` is run from the repo root
 # instead of backend/ — the real workspace lives in backend/supabase/)
