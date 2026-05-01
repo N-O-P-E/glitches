@@ -181,14 +181,17 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
             ) : devices.length === 0 ? (
               <span className="text-text-tertiary text-xxs">No devices found.</span>
             ) : (
-              <div className="space-y-[var(--nope-space-sm)]">
-                {devices.map(d => {
+              <div
+                className="border-border overflow-hidden rounded-[var(--nope-input-radius)] border"
+                style={{ background: 'var(--nope-bg-secondary)' }}>
+                {devices.map((d, i) => {
                   const isCurrent = d.id === currentId;
                   return (
                     <div
                       key={d.id}
-                      className="border-border flex items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-input-radius)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)]"
-                      style={{ background: 'var(--nope-bg-secondary)' }}>
+                      className={`flex items-center gap-[var(--nope-space-sm)] px-[var(--nope-space-md)] py-[var(--nope-space-sm)] ${
+                        i > 0 ? 'border-border border-t' : ''
+                      }`}>
                       {isCurrent ? (
                         <StatusDot status="green" size={7} className="flex-shrink-0" />
                       ) : (

@@ -1236,8 +1236,9 @@ const platformDisplayName = (platform: LinkedTracker['platform']): string =>
   platform === 'github' ? 'GitHub' : platform === 'jira' ? 'Jira' : 'Productive';
 
 const buildCrossLinkAdfBlocks = (links: LinkedTracker[]): AdfNode[] => [
-  { type: 'rule' },
-  adfHeading('Linked tickets', 3),
+  // Heading level matches the other sections (Description, Details, ...) so
+  // Linked tickets sits visually inline when slotted between them.
+  adfHeading('Linked tickets', 2),
   adfBulletList(
     links.map(l => [
       adfText(`${platformDisplayName(l.platform)}: `, [{ type: 'strong' }]),
@@ -1245,6 +1246,15 @@ const buildCrossLinkAdfBlocks = (links: LinkedTracker[]): AdfNode[] => [
     ]),
   ),
 ];
+
+/** Find the index of the `Details` heading node, or -1 if not present. */
+const findDetailsHeadingIndex = (content: AdfNode[]): number =>
+  content.findIndex(
+    node =>
+      node.type === 'heading' &&
+      Array.isArray(node.content) &&
+      node.content.some(child => child.type === 'text' && child.text === 'Details'),
+  );
 
 const handleAppendCrossLinksToJiraIssue = async (
   message: AppendCrossLinksToJiraIssueMessage,
@@ -1265,7 +1275,15 @@ const handleAppendCrossLinksToJiraIssue = async (
     const existing = (await getRes.json()) as { fields?: { description?: AdfNode | null } };
     const existingDescription = existing.fields?.description;
     const existingContent: AdfNode[] = Array.isArray(existingDescription?.content) ? existingDescription!.content! : [];
-    const newDescription = adfDoc([...existingContent, ...buildCrossLinkAdfBlocks(links)]);
+    const blocks = buildCrossLinkAdfBlocks(links);
+    // Slot Linked tickets between Description and Details. If Details is
+    // missing, fall back to appending so the data still lands somewhere.
+    const detailsIdx = findDetailsHeadingIndex(existingContent);
+    const mergedContent =
+      detailsIdx >= 0
+        ? [...existingContent.slice(0, detailsIdx), ...blocks, ...existingContent.slice(detailsIdx)]
+        : [...existingContent, { type: 'rule' as const }, ...blocks];
+    const newDescription = adfDoc(mergedContent);
     const putRes = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}`, {
       method: 'PUT',
       body: JSON.stringify({ fields: { description: newDescription } }),

@@ -120,6 +120,51 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
 const platformDisplayName = (platform: LinkedTracker['platform']): string =>
   platform === 'github' ? 'GitHub' : platform === 'jira' ? 'Jira' : 'Productive';
 
+// Find-or-create the `visual-issue` tag in the active workspace and cache the
+// id in storage so we only hit `/tags` once per workspace. Mirrors the
+// `visual-issue` label we attach to GitHub issues, so Productive views can
+// filter or group Glitches-created tasks the same way. Returns null on any
+// failure (auth, missing scope, network) — task creation still succeeds.
+const VISUAL_ISSUE_TAG_NAME = 'visual-issue';
+const ensureVisualIssueTag = async (): Promise<string | null> => {
+  try {
+    const cached = await chrome.storage.local.get('productiveVisualIssueTagId');
+    const cachedId = cached.productiveVisualIssueTagId;
+    if (typeof cachedId === 'string' && cachedId.length > 0) return cachedId;
+
+    // Look up first — avoids creating duplicates if the tag already exists.
+    const lookup = await productiveFetch(
+      `/tags?filter[name]=${encodeURIComponent(VISUAL_ISSUE_TAG_NAME)}&page[size]=1`,
+    );
+    if (lookup.ok) {
+      const data = (await lookup.json()) as { data?: Array<{ id: string; attributes?: { name?: string } }> };
+      const match = data.data?.find(t => t.attributes?.name === VISUAL_ISSUE_TAG_NAME) ?? data.data?.[0];
+      if (match?.id) {
+        await chrome.storage.local.set({ productiveVisualIssueTagId: match.id });
+        return match.id;
+      }
+    }
+
+    // Create — color 13 is Productive's amber/orange palette slot, close to
+    // the Glitches accent and visually distinct from common workflow tags.
+    const create = await productiveFetch('/tags', {
+      method: 'POST',
+      body: JSON.stringify({ data: { type: 'tags', attributes: { name: VISUAL_ISSUE_TAG_NAME, color: 13 } } }),
+    });
+    if (create.ok) {
+      const created = (await create.json()) as { data?: { id?: string } };
+      const id = created.data?.id;
+      if (id) {
+        await chrome.storage.local.set({ productiveVisualIssueTagId: id });
+        return id;
+      }
+    }
+  } catch {
+    /* best-effort — task creation must not fail because tagging failed */
+  }
+  return null;
+};
+
 // --- Page-issues lookup helpers (used by handleFetchPageIssuesProductive) ---
 
 const normalizeHostnameForLookup = (hostname: string): string => hostname.toLowerCase().replace(/^www\./, '');
@@ -164,7 +209,10 @@ const buildCrossLinkHtml = (links: LinkedTracker[]): string => {
       return `<li><strong>${esc(platformDisplayName(l.platform))}:</strong> ${labelPart}<a href="${esc(l.url)}">${esc(l.url)}</a></li>`;
     })
     .join('');
-  return `<hr><h3>Linked tickets</h3><ul>${items}</ul>`;
+  // No leading <hr> — this block now slots between Description and Details
+  // (handled by handleAppendCrossLinksToProductiveTask), so the existing
+  // section headings provide the visual separation.
+  return `<h3>Linked tickets</h3><ul>${items}</ul>`;
 };
 
 const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.com';
@@ -176,8 +224,16 @@ const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.co
  * so multiple files can be linked in a single PATCH (JSON:API replaces the whole set).
  */
 const uploadAttachmentFile = async (dataUrl: string, fileName: string): Promise<string | null> => {
-  const [header, base64] = dataUrl.split(',');
-  const contentType = header.split(':')[1]?.split(';')[0] ?? 'application/octet-stream';
+  // Split on the unambiguous `;base64,` marker rather than the first comma.
+  // WebM recordings produce `data:video/webm;codecs=vp9,opus;base64,...`,
+  // and `dataUrl.split(',')` would peel off `opus;base64,<binary>` as the
+  // "data" part — the upload then writes that raw text into Productive.
+  const marker = ';base64,';
+  const markerIdx = dataUrl.indexOf(marker);
+  if (markerIdx === -1) return null;
+  const header = dataUrl.slice(5, markerIdx); // strip leading "data:"
+  const base64 = dataUrl.slice(markerIdx + marker.length);
+  const contentType = header || 'application/octet-stream';
   const binary = atob(base64);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -401,6 +457,7 @@ export const handleCreateProductiveTask = async (
   try {
     const { projectId, taskListId, title, assigneeId, screenshotDataUrl } = message.payload;
     const descriptionText = buildProductiveDescription(message.payload);
+    const tagId = await ensureVisualIssueTag();
 
     const body: Record<string, unknown> = {
       data: {
@@ -412,6 +469,7 @@ export const handleCreateProductiveTask = async (
         relationships: {
           project: { data: { type: 'projects', id: projectId } },
           task_list: { data: { type: 'task_lists', id: taskListId } },
+          ...(tagId ? { tags: { data: [{ type: 'tags', id: tagId }] } } : {}),
           ...(assigneeId ? { assignee: { data: { type: 'people', id: assigneeId } } } : {}),
         },
       },
@@ -431,17 +489,22 @@ export const handleCreateProductiveTask = async (
 
     // Auto-attach screenshot + video in the background — upload both in parallel, link in one PATCH
     // (JSON:API PATCH replaces the whole relationship set, so a single call is required to avoid
-    //  the second attachment overwriting the first)
-    if (taskId && (screenshotDataUrl || message.payload.videoDataUrl)) {
+    //  the second attachment overwriting the first).
+    // The side panel may have already uploaded the video directly (recording
+    // bytes routinely exceed the runtime-message limit, so videoDataUrl is
+    // unreliable). We accept those ids via `preUploadedAttachmentIds` and
+    // skip re-uploading them here.
+    const preUploadedIds = message.payload.preUploadedAttachmentIds ?? [];
+    const videoDataUrl = message.payload.videoDataUrl;
+    if (taskId && (screenshotDataUrl || videoDataUrl || preUploadedIds.length > 0)) {
       void (async () => {
         try {
-          const videoDataUrl = message.payload.videoDataUrl;
           const ext = videoDataUrl ? (videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4') : 'mp4';
           const [screenshotId, videoId] = await Promise.all([
             screenshotDataUrl ? uploadAttachmentFile(screenshotDataUrl, 'screenshot.jpg') : null,
             videoDataUrl ? uploadAttachmentFile(videoDataUrl, `recording.${ext}`) : null,
           ]);
-          const ids = [screenshotId, videoId].filter((id): id is string => !!id);
+          const ids = [...preUploadedIds, screenshotId, videoId].filter((id): id is string => !!id);
           await linkAttachmentsToTask(taskId, ids);
         } catch {
           // Attachment failure is non-fatal
@@ -495,7 +558,15 @@ export const handleAppendCrossLinksToProductiveTask = async (
     }
     const existing = (await getRes.json()) as { data?: { attributes?: { description?: string | null } } };
     const currentDescription = existing.data?.attributes?.description ?? '';
-    const newDescription = `${currentDescription}\n${buildCrossLinkHtml(links)}`;
+    const linkedHtml = buildCrossLinkHtml(links);
+    // Insert before the Details heading so cross-links sit between
+    // Description and Details. Fall back to appending if the heading is
+    // missing (older tasks, manual edits).
+    const detailsIdx = currentDescription.indexOf('<h3>Details</h3>');
+    const newDescription =
+      detailsIdx >= 0
+        ? `${currentDescription.slice(0, detailsIdx)}${linkedHtml}${currentDescription.slice(detailsIdx)}`
+        : `${currentDescription}\n<hr>${linkedHtml}`;
     const patchRes = await productiveFetch(`/tasks/${taskId}`, {
       method: 'PATCH',
       body: JSON.stringify({
@@ -535,25 +606,52 @@ export const handleFetchPageIssuesProductive = async (
       return;
     }
 
-    // Productive's /tasks endpoint accepts `filter[query]` for full-text
-    // search. We send the bare hostname as the needle (URLs tokenize poorly)
-    // and then verify hostname+path on the description HTML client-side. We
-    // also require the Glitches signature link in the description so we
-    // never surface unrelated tasks that happen to mention the same domain.
-    const params = new URLSearchParams({
-      'filter[query]': normalizedHostname,
-      'page[size]': '50',
-      sort: '-updated_at',
-    });
-    const res = await productiveFetch(`/tasks?${params.toString()}`);
-    if (!res.ok) {
-      sendResponse({ success: true, issues: [] });
-      return;
+    // Strategy: query in parallel and merge.
+    //   1. `filter[tag_id]` against the `visual-issue` tag — every task
+    //      created since we started tagging is guaranteed to surface here.
+    //   2. `filter[query]` against the bare hostname — catches older tasks
+    //      created before the tag existed, plus any tasks the tag didn't
+    //      stick on (e.g. token without `tags:write` scope on the first
+    //      run).
+    // Then dedupe by id and run the URL match client-side.
+    const tagId = await ensureVisualIssueTag();
+
+    const queries: string[] = [];
+    if (tagId) {
+      const tagged = new URLSearchParams({
+        'filter[tag_id]': tagId,
+        'page[size]': '200',
+        sort: '-updated_at',
+      });
+      queries.push(`/tasks?${tagged.toString()}`);
     }
-    const data = (await res.json()) as ProductiveTaskListResponse;
-    const records = data.data ?? [];
+    // Productive's `filter[query]` searches title text reliably but can
+    // miss things buried inside HTML descriptions. Two queries cover both
+    // surfaces: hostname (matches the page-URL line in the body when the
+    // index is in a good mood), and `[Visual]` to catch older tasks that
+    // still carry the legacy title prefix.
+    for (const q of [normalizedHostname, '[Visual]']) {
+      const params = new URLSearchParams({
+        'filter[query]': q,
+        'page[size]': '200',
+        sort: '-updated_at',
+      });
+      queries.push(`/tasks?${params.toString()}`);
+    }
+
+    const responses = await Promise.allSettled(queries.map(q => productiveFetch(q)));
+    const recordsById = new Map<string, ProductiveTaskRecord>();
+    for (const r of responses) {
+      if (r.status !== 'fulfilled' || !r.value.ok) continue;
+      const data = (await r.value.json()) as ProductiveTaskListResponse;
+      for (const record of data.data ?? []) {
+        recordsById.set(record.id, record);
+      }
+    }
+    const records = Array.from(recordsById.values());
     const issues: PageIssue[] = [];
     for (const record of records) {
+      const title = record.attributes?.title ?? '';
       const desc = record.attributes?.description ?? '';
       // Skip non-Glitches tasks — every Glitches submission injects this
       // signature link into the description (see productive.ts ~115).

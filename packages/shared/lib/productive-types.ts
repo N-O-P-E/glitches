@@ -97,9 +97,23 @@ export interface CreateProductiveTaskMessage {
     browserMetadata?: BrowserMetadata;
     videoUrl?: string;
     videoDurationMs?: number;
+    /**
+     * Raw video bytes as a data URL. Only used for tiny clips that fit
+     * inside `chrome.runtime.sendMessage`'s ~32 MB structured-clone budget.
+     * For real recordings the side panel uploads the blob directly to
+     * Productive's S3 bucket and passes the resulting attachment id via
+     * `preUploadedAttachmentIds` instead.
+     */
     videoDataUrl?: string;
     /** Annotated screenshot data URL — auto-attached to the task after creation */
     screenshotDataUrl?: string;
+    /**
+     * Productive attachment ids the side panel uploaded directly (bypassing
+     * the message channel). The background only needs to link them to the
+     * created task, not re-upload the bytes. Used for screen recordings
+     * which routinely exceed the runtime-message size limit.
+     */
+    preUploadedAttachmentIds?: string[];
   };
 }
 

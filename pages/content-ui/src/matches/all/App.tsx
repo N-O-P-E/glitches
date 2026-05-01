@@ -570,11 +570,14 @@ const App = () => {
         // when we're already in recording mode — otherwise switching back
         // to a tab where the user had drawn strokes would wipe them.
         if (recordingModeRef.current) return;
-        // Recording mode: transparent overlay with pencil toolbar, no screenshot
+        // Recording mode: transparent overlay with the Select-area tool
+        // pre-armed so the user can drag a region immediately, no extra
+        // click required. They can flip to pointer mode (cursor / V) to
+        // interact with the page underneath.
         setRecordingMode(true);
         recordingModeRef.current = true;
-        setRecordingPointerMode(true); // Start in pointer mode so user can interact
-        setActiveTool('pencil');
+        setRecordingPointerMode(false);
+        setActiveTool('select');
         setScreenshotUrl('recording'); // placeholder to make overlayActive truthy
         setStrokes([]);
         setCurrentStroke(null);
@@ -1555,12 +1558,11 @@ const App = () => {
       setEditingComment(null);
       return;
     }
-    if (state === 'selecting' && !isDragging.current && !justFinishedDrag.current && !isPencilDrawing.current) {
-      // Don't dismiss if there's existing content
-      if (activeTool === 'pencil' && (strokes.length > 0 || comments.length > 0)) return;
-      if (activeTool === 'select' && selections.length > 0) return;
-      dismiss();
-    }
+    // Backdrop clicks are intentionally a no-op now: the user always has
+    // the Close (X) button and Cmd+Escape to dismiss explicitly, and
+    // dismissing implicitly here was wiping the half-filled create-issue
+    // form whenever the user clicked outside the screenshot bounds before
+    // adding their first stroke / comment / selection.
   };
 
   const hasCanvasContent = strokes.length > 0 || comments.length > 0 || selections.length > 0;
@@ -2216,6 +2218,7 @@ const App = () => {
                   data-active={activeTool === 'cursor' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
+                    width: 36,
                     height: 36,
                     borderRadius: '10px',
                     border: '1px solid transparent',
@@ -2226,7 +2229,7 @@ const App = () => {
                     justifyContent: 'center',
                     gap: 4,
                     transition: 'all 0.15s ease-out',
-                    padding: '0 6px',
+                    padding: 0,
                     color: activeTool === 'cursor' ? overlayTheme.accent : overlayTheme.textSecondary,
                     fontFamily: UI_FONT_STACK,
                   }}>
@@ -2238,14 +2241,6 @@ const App = () => {
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: activeTool === 'cursor' ? '#fff' : 'inherit',
-                    }}>
-                    V
-                  </span>
                 </button>
                 {/* Select area — drag a region. Always visible. */}
                 {
@@ -2272,7 +2267,7 @@ const App = () => {
                       justifyContent: 'center',
                       gap: 4,
                       transition: 'all 0.15s ease-out',
-                      padding: '0 6px',
+                      padding: 0,
                       color: activeTool === 'select' ? overlayTheme.accent : overlayTheme.textSecondary,
                       fontFamily: UI_FONT_STACK,
                     }}>
@@ -2285,14 +2280,6 @@ const App = () => {
                         strokeLinejoin="round"
                       />
                     </svg>
-                    <span
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: activeTool === 'select' ? '#fff' : 'inherit',
-                      }}>
-                      S
-                    </span>
                   </button>
                 }
                 {/* The recording-only Pointer (V) and Select (S) buttons that
@@ -2314,6 +2301,7 @@ const App = () => {
                   }
                   className="tb-btn"
                   style={{
+                    width: 36,
                     height: 36,
                     borderRadius: '10px',
                     border: '1px solid transparent',
@@ -2327,7 +2315,7 @@ const App = () => {
                     justifyContent: 'center',
                     gap: 4,
                     transition: 'all 0.15s ease-out',
-                    padding: '0 6px',
+                    padding: 0,
                     color:
                       !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
                         ? overlayTheme.accent
@@ -2343,18 +2331,6 @@ const App = () => {
                       strokeLinejoin="round"
                     />
                   </svg>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      letterSpacing: '0.02em',
-                      color:
-                        !recordingPointerMode && activeTool === 'pencil' && canvasSubTool === 'draw'
-                          ? '#fff'
-                          : 'inherit',
-                    }}>
-                    D
-                  </span>
                 </button>
                 {/* Eraser — click a stroke to delete it. Sits next to Draw so
                     the create / undo pair feels related. */}
@@ -2371,6 +2347,7 @@ const App = () => {
                   data-active={activeTool === 'eraser' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
+                    width: 36,
                     height: 36,
                     borderRadius: '10px',
                     border: '1px solid transparent',
@@ -2381,28 +2358,26 @@ const App = () => {
                     justifyContent: 'center',
                     gap: 4,
                     transition: 'all 0.15s ease-out',
-                    padding: '0 6px',
+                    padding: 0,
                     color: activeTool === 'eraser' ? overlayTheme.accent : overlayTheme.textSecondary,
                     fontFamily: UI_FONT_STACK,
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
-                      d="M20.25 14.25L14.25 20.25H10L4.75 15L13 6.75C13.5523 6.19772 14.4477 6.19772 15 6.75L20.25 12C20.8023 12.5523 20.8023 13.4477 20.25 14.25Z"
+                      d="M6.5 10.5L13.5 17.5"
                       stroke="currentColor"
                       strokeWidth="1.5"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
-                    <path d="M14.5 20.25H20.25" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+                    <path
+                      d="M12.8355 4.16416L4.16391 12.8357C3.38286 13.6168 3.38286 14.8831 4.16391 15.6642L8.33548 19.8357C9.11653 20.6168 10.3829 20.6168 11.1639 19.8357L19.8355 11.1642C20.6165 10.3831 20.6165 9.11678 19.8355 8.33573L15.6639 4.16416C14.8829 3.38311 13.6165 3.38311 12.8355 4.16416Z"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
                   </svg>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: activeTool === 'eraser' ? '#fff' : 'inherit',
-                    }}>
-                    E
-                  </span>
                 </button>
                 <button
                   onClick={() => {
@@ -2417,6 +2392,7 @@ const App = () => {
                   data-active={activeTool === 'pencil' && canvasSubTool === 'text' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
+                    width: 36,
                     height: 36,
                     borderRadius: '10px',
                     border: '1px solid transparent',
@@ -2427,7 +2403,7 @@ const App = () => {
                     justifyContent: 'center',
                     gap: 4,
                     transition: 'all 0.15s ease-out',
-                    padding: '0 6px',
+                    padding: 0,
                     color:
                       activeTool === 'pencil' && canvasSubTool === 'text'
                         ? overlayTheme.accent
@@ -2436,21 +2412,13 @@ const App = () => {
                   }}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
                     <path
-                      fillRule="evenodd"
-                      clipRule="evenodd"
-                      d="M21.002 5.75C21.002 4.23122 19.7707 3 18.252 3H5.75195C4.23317 3 3.00195 4.23122 3.00195 5.75V21.75C3.00195 22.0226 3.14991 22.2738 3.38838 22.406C3.62684 22.5382 3.91825 22.5305 4.14945 22.386L7.90625 20.038C7.94598 20.0132 7.99189 20 8.03875 20H18.252C19.7707 20 21.002 18.7688 21.002 17.25V5.75ZM6.49976 11.5C6.49976 12.0523 6.94747 12.5 7.49976 12.5C8.05204 12.5 8.49976 12.0523 8.49976 11.5C8.49976 10.9477 8.05204 10.5 7.49976 10.5C6.94747 10.5 6.49976 10.9477 6.49976 11.5ZM10.9998 11.5C10.9998 12.0523 11.4475 12.5 11.9998 12.5C12.552 12.5 12.9998 12.0523 12.9998 11.5C12.9998 10.9477 12.552 10.5 11.9998 10.5C11.4475 10.5 10.9998 10.9477 10.9998 11.5ZM16.4998 12.5C15.9475 12.5 15.4998 12.0523 15.4998 11.5C15.4998 10.9477 15.9475 10.5 16.4998 10.5C17.052 10.5 17.4998 10.9477 17.4998 11.5C17.4998 12.0523 17.052 12.5 16.4998 12.5Z"
-                      fill="currentColor"
+                      d="M15.25 9H8.75M15.25 13H8.75M9.29422 18.4836L11.3593 20.2147C11.7292 20.5248 12.2679 20.5263 12.6397 20.2183L14.738 18.4799C14.9173 18.3313 15.143 18.25 15.3759 18.25H18.25C19.3546 18.25 20.25 17.3546 20.25 16.25V5.75C20.25 4.64543 19.3546 3.75 18.25 3.75H5.75C4.64543 3.75 3.75 4.64543 3.75 5.75V16.25C3.75 17.3546 4.64543 18.25 5.75 18.25H8.65182C8.88675 18.25 9.11418 18.3327 9.29422 18.4836Z"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
                   </svg>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      letterSpacing: '0.02em',
-                      color: activeTool === 'pencil' && canvasSubTool === 'text' ? '#fff' : 'inherit',
-                    }}>
-                    C
-                  </span>
                 </button>
                 <button
                   onClick={() => {
@@ -2464,6 +2432,7 @@ const App = () => {
                   data-active={activeTool === 'pencil' && canvasSubTool === 'image' ? 'true' : undefined}
                   className="tb-btn"
                   style={{
+                    width: 36,
                     height: 36,
                     borderRadius: '10px',
                     border: '1px solid transparent',
@@ -2474,7 +2443,7 @@ const App = () => {
                     justifyContent: 'center',
                     gap: 4,
                     transition: 'all 0.15s ease-out',
-                    padding: '0 6px',
+                    padding: 0,
                     color:
                       activeTool === 'pencil' && canvasSubTool === 'image'
                         ? overlayTheme.accent
@@ -2493,14 +2462,6 @@ const App = () => {
                       fill="currentColor"
                     />
                   </svg>
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      color: activeTool === 'pencil' && canvasSubTool === 'image' ? '#fff' : 'inherit',
-                    }}>
-                    I
-                  </span>
                 </button>
               </div>
 

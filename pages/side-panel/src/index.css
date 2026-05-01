@@ -320,27 +320,9 @@ a {
    `.home-settings-btn`, `.home-tools-grid` are defined in
    @extension/ui/global.css so the popup can mirror this surface. */
 
-.home-stop-recording-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--nope-space-sm);
-  padding: 14px 8px;
-  border-radius: 16px;
-  border: 1px solid rgba(238, 85, 85, 0.3);
-  background: var(--nope-accent-red-10);
-  color: var(--nope-accent-red);
-  font-family: var(--nope-font-sans);
-  font-size: 13px;
-  font-weight: var(--nope-font-medium);
-  cursor: pointer;
-  transition: all 150ms var(--nope-ease-out-cubic);
-}
-
-.home-recording-time {
-  font-variant-numeric: tabular-nums;
-  opacity: 0.7;
-}
+/* `.home-stop-recording-btn` + `.home-recording-time` live in
+   @extension/ui/global.css so the popup can render the same Stop button
+   when recording is active. */
 
 /* `.home-mic-toggle` lives in @extension/ui/global.css. */
 
@@ -457,6 +439,15 @@ a {
   color: inherit;
   font-size: var(--nope-text-xs);
   opacity: 0.75;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+}
+.create-issue-video-status-link:hover {
+  opacity: 1;
 }
 
 .create-issue-description-input,
@@ -482,6 +473,14 @@ a {
 .create-issue-description-input {
   min-height: 100px;
   resize: vertical;
+}
+
+/* Validation: missing required description gets the same red 1px outline
+   the searchable selects use. Cleared on first keystroke. */
+.create-issue-description-input--error,
+.create-issue-description-input--error:hover,
+.create-issue-description-input--error:focus {
+  border-color: var(--status-error);
 }
 
 /* Placeholder: muted + smaller than body text, aligned with field labels */
@@ -960,9 +959,14 @@ a {
 
 .issue-card:hover {
   background: var(--bg-hover);
-  border-color: var(--nope-border);
+  border-color: var(--nope-accent-50);
   transform: translateY(var(--nope-interactive-hover-lift-translate-y));
   box-shadow: var(--nope-interactive-hover-lift-shadow);
+}
+.issue-card:focus-visible {
+  outline: none;
+  border-color: var(--nope-accent-50);
+  box-shadow: 0 0 0 1px var(--nope-accent-25);
 }
 
 .issue-card-thumbnail {

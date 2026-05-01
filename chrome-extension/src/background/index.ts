@@ -1717,8 +1717,15 @@ const handleAppendCrossLinksToGithubIssue = async (
     const items = links
       .map(l => `- **${trackerPlatformLabel(l.platform)}:** ${l.label ? `${l.label} — ` : ''}${l.url}`)
       .join('\n');
-    const footer = `\n\n---\n\n### Linked tickets\n\n${items}\n`;
-    const newBody = `${issue.body ?? ''}${footer}`;
+    const linkedSection = `## Linked tickets\n\n${items}\n\n`;
+    const existingBody = issue.body ?? '';
+    // Insert between Description and Details so cross-links sit alongside
+    // the rest of the issue context. Falls back to appending if Details is
+    // missing (very old issues, manual edits) so we never drop the links.
+    const detailsMatch = /^## Details\b/m.exec(existingBody);
+    const newBody = detailsMatch
+      ? `${existingBody.slice(0, detailsMatch.index)}${linkedSection}${existingBody.slice(detailsMatch.index)}`
+      : `${existingBody}\n\n---\n\n${linkedSection}`;
     await octokit.issues.update({ owner, repo: repoName, issue_number: issueNumber, body: newBody });
     sendResponse({ success: true });
   } catch (err) {

@@ -17,8 +17,18 @@ const SectionHeading = ({ title, subtitle }: { title: string; subtitle: string }
   </div>
 );
 
+type ConnectorKey = 'github' | 'jira' | 'productive';
+
 export default function OptionsApp() {
   const [selectedRepos, setSelectedRepos] = useState<string[]>([]);
+  // Connection status per connector — drives the connected-first sort below.
+  // Storage keys are the same the individual cards already read, so we just
+  // subscribe to their writes and re-derive instead of duplicating logic.
+  const [connections, setConnections] = useState<Record<ConnectorKey, boolean>>({
+    github: false,
+    jira: false,
+    productive: false,
+  });
 
   const accountRef = useRef<HTMLElement>(null);
   const githubRef = useRef<HTMLElement>(null);
@@ -28,6 +38,43 @@ export default function OptionsApp() {
   const autofixRef = useRef<HTMLElement>(null);
 
   const section = new URLSearchParams(window.location.search).get('section') ?? undefined;
+
+  useEffect(() => {
+    const STORAGE_KEYS = [
+      'githubPat',
+      'jiraDomain',
+      'jiraEmail',
+      'jiraToken',
+      'productiveApiToken',
+      'productiveOrgId',
+    ] as const;
+
+    const compute = (snapshot: Partial<Record<(typeof STORAGE_KEYS)[number], unknown>>) => ({
+      github: typeof snapshot.githubPat === 'string' && snapshot.githubPat.length > 0,
+      jira:
+        typeof snapshot.jiraDomain === 'string' &&
+        typeof snapshot.jiraEmail === 'string' &&
+        typeof snapshot.jiraToken === 'string' &&
+        snapshot.jiraDomain.length > 0 &&
+        snapshot.jiraEmail.length > 0 &&
+        snapshot.jiraToken.length > 0,
+      productive:
+        typeof snapshot.productiveApiToken === 'string' &&
+        typeof snapshot.productiveOrgId === 'string' &&
+        snapshot.productiveApiToken.length > 0 &&
+        snapshot.productiveOrgId.length > 0,
+    });
+
+    chrome.storage.local.get([...STORAGE_KEYS], result => setConnections(compute(result)));
+
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local') return;
+      if (!STORAGE_KEYS.some(k => k in changes)) return;
+      chrome.storage.local.get([...STORAGE_KEYS], result => setConnections(compute(result)));
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, []);
 
   useEffect(() => {
     if (!section) return;
@@ -45,6 +92,23 @@ export default function OptionsApp() {
     const ref = refs[section];
     if (ref?.current) setTimeout(() => ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300);
   }, [section]);
+
+  // Connector cards in declared order; sort pushes connected ones to the top
+  // while keeping the relative order within each group stable.
+  const connectorOrder: ConnectorKey[] = ['github', 'jira', 'productive'];
+  const sortedConnectors = [...connectorOrder].sort((a, b) => Number(connections[b]) - Number(connections[a]));
+
+  const renderConnector = (key: ConnectorKey) => {
+    if (key === 'github') {
+      return (
+        <GitHubCard key="github" ref={githubRef} onReposChange={setSelectedRepos}>
+          <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} embedded />
+        </GitHubCard>
+      );
+    }
+    if (key === 'jira') return <JiraCard key="jira" ref={jiraRef} />;
+    return <ProductiveCard key="productive" ref={productiveRef} />;
+  };
 
   return (
     <div className="bg-bg relative min-h-screen font-sans" style={{ paddingBottom: 72 }}>
@@ -64,12 +128,10 @@ export default function OptionsApp() {
               {/* GitHub + Auto-fix share ONE SettingsCard — AutoFixCard
                   renders with `embedded` so its outer border is dropped
                   and its header sits directly on GitHub's content as a
-                  divided sub-section. One visual unit, one border. */}
-              <GitHubCard ref={githubRef} onReposChange={setSelectedRepos}>
-                <AutoFixCard ref={autofixRef} selectedRepos={selectedRepos} embedded />
-              </GitHubCard>
-              <JiraCard ref={jiraRef} />
-              <ProductiveCard ref={productiveRef} />
+                  divided sub-section. One visual unit, one border.
+                  Connected connectors float to the top; non-connected
+                  always sink to the bottom. */}
+              {sortedConnectors.map(renderConnector)}
             </div>
             <div className="flex flex-col gap-[var(--nope-space-xl)]">
               <SectionHeading title="Account & appearance" subtitle="Who you are, how it looks." />

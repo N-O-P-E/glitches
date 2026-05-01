@@ -1,3 +1,4 @@
+import { uploadProductiveAttachmentFromDataUrl } from './uploadProductiveAttachment';
 import AssigneeSelect from '../components/AssigneeSelect';
 import ConnectorFieldsWrap from '../components/ConnectorFieldsWrap';
 import ConnectorRow from '../components/ConnectorRow';
@@ -566,6 +567,11 @@ export default function CreateIssueView({
     }
     if (productiveSelected && !selectedProductiveProject) errors.add('productive-project');
     if (productiveSelected && !selectedProductiveTaskList) errors.add('productive-tasklist');
+    // Description (or comment text) is required — Productive's API explicitly
+    // rejects empty `title`, and an empty body is an unhelpful issue anyway.
+    // Pulled into client-side validation so the user gets a red field
+    // outline up-front instead of an opaque 422 response.
+    if (!description.trim()) errors.add('description');
     if (errors.size > 0) {
       setValidationErrors(errors);
       // Surface a top-level message too in case the missing field is off-screen.
@@ -794,6 +800,19 @@ export default function CreateIssueView({
 
       if (productiveSelected) {
         const productivePromise = (async () => {
+          // Upload the recording to Productive's S3 bucket from this side
+          // panel, BEFORE asking the background to create the task. The
+          // raw video bytes are far too large for `chrome.runtime.sendMessage`
+          // (~32 MB structured-clone budget), so the background never sees
+          // them — we just hand it the resulting attachment id, which it
+          // links to the task.
+          let preUploadedAttachmentIds: string[] | undefined;
+          if (recordingData?.videoDataUrl) {
+            const ext = recordingData.videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4';
+            const id = await uploadProductiveAttachmentFromDataUrl(recordingData.videoDataUrl, `recording.${ext}`);
+            if (id) preUploadedAttachmentIds = [id];
+          }
+
           const response = (await chrome.runtime.sendMessage({
             type: 'CREATE_PRODUCTIVE_TASK',
             payload: {
@@ -810,7 +829,10 @@ export default function CreateIssueView({
               browserMetadata: liveBrowserMetadata ?? undefined,
               videoUrl: recordingData?.videoUrl,
               videoDurationMs: recordingData?.durationMs,
-              videoDataUrl: recordingData?.videoDataUrl,
+              // Don't forward the raw bytes when we've already uploaded
+              // them — sendMessage would still choke on the size.
+              videoDataUrl: preUploadedAttachmentIds ? undefined : recordingData?.videoDataUrl,
+              preUploadedAttachmentIds,
               // Auto-attach annotated screenshot — background handler runs this after task creation
               screenshotDataUrl: data.annotatedScreenshotDataUrl || data.screenshotDataUrl,
             },
@@ -1099,7 +1121,14 @@ export default function CreateIssueView({
   // The button stays clickable when fields are missing — `handleSubmit` runs
   // validation and pops field-level error styling so the user sees *what*
   // needs filling rather than getting a silent no-op.
-  const isSubmitDisabled = submitting;
+  // We DO block submission while the recording is still uploading, otherwise
+  // the platform create handlers fire before `recordingData.videoUrl` /
+  // `videoDataUrl` are populated and the video silently doesn't get
+  // attached (most visible on Productive, where we only have a data-URL
+  // path — GitHub also misses it but tends to look the same as a no-video
+  // submission). The "Processing recording..." banner above already tells
+  // the user why the button is dimmed.
+  const isSubmitDisabled = submitting || videoUploadStatus?.status === 'uploading';
 
   const videoStatusClass =
     videoUploadStatus?.status === 'uploading'
@@ -1502,13 +1531,32 @@ export default function CreateIssueView({
                   {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
                 </span>
                 {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
-                  <a
-                    href={videoUploadStatus.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="create-issue-video-status-link">
+                  <button
+                    type="button"
+                    className="create-issue-video-status-link"
+                    onClick={e => {
+                      // Open the recording in a separate popup window so
+                      // the active tab AND the side panel stay focused —
+                      // creating a new tab steals focus, and with the
+                      // tab-scoped side panel the panel disappears for
+                      // the new tab and the half-filled create-issue
+                      // form gets lost on the way back. A standalone
+                      // window is the only option that doesn't perturb
+                      // tab/panel state. Direct video URLs play inline
+                      // in Chrome's built-in viewer; if Chrome chooses
+                      // to download it the user still has the form.
+                      e.preventDefault();
+                      const url = videoUploadStatus.videoUrl;
+                      if (!url) return;
+                      chrome.windows
+                        .create({ url, type: 'popup', width: 960, height: 600, focused: true })
+                        .catch(() => {
+                          // Fallback: background tab in the same window.
+                          chrome.tabs.create({ url, active: false }).catch(() => {});
+                        });
+                    }}>
                     Preview
-                  </a>
+                  </button>
                 )}
               </div>
             )}
@@ -1530,7 +1578,7 @@ export default function CreateIssueView({
                 </>
               )}
             <label htmlFor="issue-description" className="create-issue-field-label">
-              {jiraCommentMode ? 'Comment' : 'What happened?'}
+              {jiraCommentMode ? 'Comment' : 'Description'}
             </label>
             {jiraCommentMode ? (
               <MentionInput
@@ -1539,6 +1587,7 @@ export default function CreateIssueView({
                 onChange={segs => {
                   setCommentSegments(segs);
                   setDescription(segmentsToText(segs));
+                  if (segmentsToText(segs).trim()) clearValidationError('description');
                 }}
                 placeholder="Write a comment… type @ to mention someone"
               />
@@ -1547,8 +1596,15 @@ export default function CreateIssueView({
                 id="issue-description"
                 placeholder="Describe what happened, what you expected, and how to reproduce it..."
                 value={description}
-                onChange={e => setDescription(e.target.value)}
-                className="create-issue-description-input"
+                onChange={e => {
+                  setDescription(e.target.value);
+                  // Clear the error as soon as the user starts typing
+                  // anything non-empty — same UX the dropdowns use.
+                  if (e.target.value.trim()) clearValidationError('description');
+                }}
+                className={`create-issue-description-input${
+                  validationErrors.has('description') ? 'create-issue-description-input--error' : ''
+                }`}
               />
             )}
           </div>

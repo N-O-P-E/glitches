@@ -291,6 +291,38 @@ export default function HomeView({
     };
   }, [recording]);
 
+  // Mirror the active-tool / recording state to chrome.storage so the
+  // toolbar popup can render the same disabled / Stop-button states. The
+  // popup is a separate document and can't read React state directly.
+  useEffect(() => {
+    chrome.storage.local.set({ panelActiveTool: activeTool });
+  }, [activeTool]);
+
+  useEffect(() => {
+    if (recording) {
+      chrome.storage.local.set({ panelRecording: { startedAt: Date.now() } });
+    } else {
+      chrome.storage.local.remove('panelRecording');
+    }
+  }, [recording]);
+
+  // Listen for "stop recording" requests from the popup. The popup writes
+  // a timestamp to `panelStopRecordingRequested`; if it's fresh and a
+  // recording is in flight, we trigger the same stop the side panel's own
+  // Stop button does.
+  useEffect(() => {
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !('panelStopRecordingRequested' in changes)) return;
+      const ts = changes.panelStopRecordingRequested.newValue;
+      if (typeof ts === 'number' && Date.now() - ts < 5_000 && recorderStopRef.current) {
+        chrome.storage.local.remove('panelStopRecordingRequested');
+        recorderStopRef.current();
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, []);
+
   // Fetch issues for the current page across every connected tracker.
   // Generation ref drops stale overlapping responses on rapid tab switches.
   const fetchIssues = useCallback(
@@ -408,7 +440,7 @@ export default function HomeView({
 
   const [toolError, setToolError] = useState('');
 
-  const handleToolClick = (tool: 'select' | 'pencil' | 'inspect') => {
+  const handleToolClick = useCallback((tool: 'select' | 'pencil' | 'inspect') => {
     setActiveTool(tool);
     setToolError('');
     chrome.runtime.sendMessage(
@@ -425,7 +457,54 @@ export default function HomeView({
         }
       },
     );
-  };
+  }, []);
+
+  // The popup hands off tool activation by writing `pendingTool` to storage
+  // and opening this panel. We pick that up on mount AND on subsequent
+  // writes (popup → already-open side panel) by also listening for storage
+  // changes. Without the change listener, a second popup-triggered click
+  // after closing the create-issue modal would silently drop on the floor.
+  // `handleRecordClickRef` is read indirectly because handleRecordClick is
+  // declared further down and depends on too many state values to wrap in
+  // a stable useCallback without exploding the dep graph.
+  const handleRecordClickRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    const consume = (pending: { tool?: string; ts?: number } | undefined) => {
+      if (!pending?.tool || typeof pending.ts !== 'number') return;
+      // Stale flags older than 10s shouldn't auto-trigger — they're almost
+      // certainly a leftover from a previous session.
+      if (Date.now() - pending.ts > 10_000) {
+        chrome.storage.local.remove('pendingTool');
+        return;
+      }
+      const t = pending.tool;
+      if (t === 'select' || t === 'pencil' || t === 'inspect') {
+        chrome.storage.local.remove('pendingTool');
+        handleToolClick(t);
+        return;
+      }
+      if (t === 'record') {
+        chrome.storage.local.remove('pendingTool');
+        // getDisplayMedia needs a user gesture in this document. The popup
+        // gesture does not transfer cleanly, but Chrome usually still
+        // honours the call when the side panel just opened from a popup
+        // click — try anyway and let the inner error handler surface the
+        // permission dialog / failure message.
+        void handleRecordClickRef.current();
+      }
+    };
+
+    chrome.storage.local.get('pendingTool', result => {
+      consume(result.pendingTool as { tool?: string; ts?: number } | undefined);
+    });
+
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local' || !('pendingTool' in changes)) return;
+      consume(changes.pendingTool.newValue as { tool?: string; ts?: number } | undefined);
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
+  }, [handleToolClick]);
 
   const finishRecording = useCallback(
     async (blob: Blob, mimeType: string, durationMs: number) => {
@@ -692,6 +771,10 @@ export default function HomeView({
     recorderStopRef.current?.();
   };
 
+  // Keep the popup-handoff ref pointed at the latest closure so the
+  // pendingTool effect always invokes the current implementation.
+  handleRecordClickRef.current = handleRecordClick;
+
   return (
     <main className="sidepanel-view home-view">
       <div className="sidepanel-view-content sidepanel-view-content--with-footer">
@@ -783,7 +866,7 @@ export default function HomeView({
               />
               <ToolButton
                 icon="pencil"
-                label="Canvas"
+                label="Draw"
                 active={activeTool === 'pencil'}
                 disabled={recording || (activeTool !== null && activeTool !== 'pencil')}
                 onClick={() => handleToolClick('pencil')}

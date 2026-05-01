@@ -51,14 +51,20 @@ body {
   z-index: 2;
 }
 
-/* Tool & mic buttons share `.sidepanel-tool-btn` / `.home-mic-toggle`
-   classes with the side panel. Their hover state uses translucent accent
-   tints (`--nope-accent-5`), which look fine on the side panel's solid
-   card background but let the popup's dot-grid bleed through. Overlay an
-   opaque `bg-secondary` base so the buttons stay visually solid on hover
-   in the popup only — `color-mix` with the same 5% accent on top of the
-   surface preserves the side panel's visual weight. */
+/* The popup tool / mic / stop buttons share class names with the side
+   panel, but their hover / active / stop variants use translucent accent
+   colors (`--nope-accent-5`, `--nope-accent-10`, `--nope-accent-red-10`).
+   Those look fine on the side panel's solid card background but let the
+   popup's dot-grid bleed through. Mix the accent into an opaque
+   `bg-secondary` base for every state in the popup so each button reads
+   as solid — same visual weight, no transparent leak. */
 .popup-shell .sidepanel-tool-btn:hover:not(:disabled):not(.sidepanel-tool-btn--active),
 .popup-shell .home-mic-toggle:hover:not(.home-mic-toggle--enabled) {
   background: color-mix(in srgb, var(--nope-accent) 5%, var(--nope-bg-secondary));
+}
+.popup-shell .sidepanel-tool-btn--active {
+  background: color-mix(in srgb, var(--nope-accent) 10%, var(--nope-bg-secondary));
+}
+.popup-shell .home-stop-recording-btn {
+  background: color-mix(in srgb, var(--nope-accent-red) 10%, var(--nope-bg-secondary));
 }

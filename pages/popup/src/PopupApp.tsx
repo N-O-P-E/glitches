@@ -41,14 +41,57 @@ const OpenSidePanelIcon = () => (
   </svg>
 );
 
+type ActiveTool = 'select' | 'pencil' | 'inspect' | null;
+
 export default function PopupApp() {
   const [micEnabled, setMicEnabled] = useState(false);
+  // Mirrored from chrome.storage by the side panel's HomeView. When the
+  // panel is doing something — capturing a screenshot in select / draw /
+  // inspect, or recording — the popup reflects the same disabled / Stop
+  // states so the two surfaces never disagree.
+  const [activeTool, setActiveTool] = useState<ActiveTool>(null);
+  const [recordingStartedAt, setRecordingStartedAt] = useState<number | null>(null);
 
   useEffect(() => {
-    chrome.storage.local.get('popupMicEnabled', result => {
+    chrome.storage.local.get(['popupMicEnabled', 'panelActiveTool', 'panelRecording'], result => {
       setMicEnabled(!!result.popupMicEnabled);
+      setActiveTool((result.panelActiveTool as ActiveTool) ?? null);
+      const rec = result.panelRecording as { startedAt?: number } | undefined;
+      setRecordingStartedAt(rec?.startedAt ?? null);
     });
+
+    const listener = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area !== 'local') return;
+      if ('popupMicEnabled' in changes) setMicEnabled(!!changes.popupMicEnabled.newValue);
+      if ('panelActiveTool' in changes) setActiveTool((changes.panelActiveTool.newValue as ActiveTool) ?? null);
+      if ('panelRecording' in changes) {
+        const rec = changes.panelRecording.newValue as { startedAt?: number } | undefined;
+        setRecordingStartedAt(rec?.startedAt ?? null);
+      }
+    };
+    chrome.storage.onChanged.addListener(listener);
+    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
+
+  // Live elapsed-seconds counter while a recording is active.
+  const [recordingElapsed, setRecordingElapsed] = useState(0);
+  useEffect(() => {
+    if (recordingStartedAt === null) {
+      setRecordingElapsed(0);
+      return;
+    }
+    setRecordingElapsed(Math.max(0, Math.floor((Date.now() - recordingStartedAt) / 1000)));
+    const id = setInterval(() => {
+      setRecordingElapsed(Math.max(0, Math.floor((Date.now() - recordingStartedAt) / 1000)));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [recordingStartedAt]);
+
+  const recording = recordingStartedAt !== null;
+  // Anything the side panel is busy with disables the click-through tools.
+  // Recording disables select/draw/inspect/record; an active tool disables
+  // all four (matches the side panel's `disabled={recording || (activeTool !== null && activeTool !== '<self>')}` rule).
+  const toolDisabled = (self: ActiveTool) => recording || (activeTool !== null && activeTool !== self);
 
   // The side panel is tab-scoped: the global default is `enabled: false`,
   // so we explicitly enable it on the target tab before calling open().
@@ -57,14 +100,20 @@ export default function PopupApp() {
   const enableForTab = (tabId: number) =>
     chrome.sidePanel.setOptions({ tabId, enabled: true, path: 'side-panel/index.html' });
 
-  // Tool clicks open the side panel for the active tab, kick off the requested
-  // tool there, and close the popup so the user lands in the side-panel flow.
-  const activate = async (tool: 'select' | 'pencil' | 'inspect') => {
+  // Tool clicks: stash a `pendingTool` flag in storage and open the side
+  // panel. The side panel's HomeView reads the flag on mount AND on
+  // subsequent writes (storage onChanged) and calls the matching handler
+  // itself — same code path as clicking the tool inside the side panel.
+  // Doing it via durable storage instead of a runtime message means we
+  // don't race against the side panel's listener registration when it
+  // boots from cold (which is why popup → ACTIVATE_TOOL worked for some
+  // tools and silently dropped others).
+  const activate = async (tool: 'select' | 'pencil' | 'inspect' | 'record') => {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.id) {
       await enableForTab(tab.id);
+      await chrome.storage.local.set({ pendingTool: { tool, ts: Date.now() } });
       await chrome.sidePanel.open({ tabId: tab.id });
-      chrome.runtime.sendMessage({ type: 'ACTIVATE_TOOL', payload: { tool } });
     }
     window.close();
   };
@@ -87,6 +136,22 @@ export default function PopupApp() {
     const next = !micEnabled;
     setMicEnabled(next);
     chrome.storage.local.set({ popupMicEnabled: next });
+  };
+
+  // Stop recording from popup — write a fresh timestamp the side panel
+  // listens for, then close the popup. The side panel's actual
+  // MediaRecorder/AudioContext lives in HomeView; only it can stop them.
+  const stopRecordingFromPopup = async () => {
+    await chrome.storage.local.set({ panelStopRecordingRequested: Date.now() });
+    window.close();
+  };
+
+  const formatElapsed = (s: number) => {
+    const mm = Math.floor(s / 60)
+      .toString()
+      .padStart(2, '0');
+    const ss = (s % 60).toString().padStart(2, '0');
+    return `${mm}:${ss}`;
   };
 
   return (
@@ -129,10 +194,47 @@ export default function PopupApp() {
             keeps its `.sidepanel-card` chrome for the same content. */}
         <div aria-label="Actions">
           <div className="home-tools-grid">
-            <ToolButton icon="select" label="Select" active={false} onClick={() => void activate('select')} />
-            <ToolButton icon="pencil" label="Canvas" active={false} onClick={() => void activate('pencil')} />
-            <ToolButton icon="inspect" label="Inspect" active={false} onClick={() => void activate('inspect')} />
-            <ToolButton icon="record" label="Record" active={false} onClick={() => void openSidePanel()} />
+            <ToolButton
+              icon="select"
+              label="Select"
+              active={activeTool === 'select'}
+              disabled={toolDisabled('select')}
+              onClick={() => void activate('select')}
+            />
+            <ToolButton
+              icon="pencil"
+              label="Draw"
+              active={activeTool === 'pencil'}
+              disabled={toolDisabled('pencil')}
+              onClick={() => void activate('pencil')}
+            />
+            <ToolButton
+              icon="inspect"
+              label="Inspect"
+              active={activeTool === 'inspect'}
+              disabled={toolDisabled('inspect')}
+              onClick={() => void activate('inspect')}
+            />
+            {recording ? (
+              <button
+                onClick={() => void stopRecordingFromPopup()}
+                className="home-stop-recording-btn"
+                title="Stop recording">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="6" width="12" height="12" rx="1.5" />
+                </svg>
+                <span>Stop</span>
+                <span className="home-recording-time">{formatElapsed(recordingElapsed)}</span>
+              </button>
+            ) : (
+              <ToolButton
+                icon="record"
+                label="Record"
+                active={false}
+                disabled={activeTool !== null}
+                onClick={() => void activate('record')}
+              />
+            )}
           </div>
           <button
             className={`home-mic-toggle${micEnabled ? 'home-mic-toggle--enabled' : ''}`}

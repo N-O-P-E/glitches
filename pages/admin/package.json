@@ -1,6 +1,6 @@
 {
   "name": "@extension/admin",
-  "version": "1.3.12",
+  "version": "1.3.13",
   "description": "chrome extension - admin dashboard (B2B workspace management)",
   "type": "module",
   "private": true,
