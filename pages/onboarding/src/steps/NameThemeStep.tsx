@@ -148,15 +148,17 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
 
       <section className="border-border bg-bg w-full overflow-hidden rounded-[var(--nope-card-radius)] border">
         <div className="border-border border-b p-[var(--nope-card-padding)]">
-          <label htmlFor="first-name" className="text-text-secondary mb-1.5 block text-sm font-medium">
+          <label htmlFor="first-name" className="text-text-primary mb-0.5 block text-sm font-medium">
             First name
           </label>
+          <span className="text-text-tertiary mb-[var(--nope-space-md)] block text-sm leading-relaxed">
+            How do you like to be greeted?
+          </span>
           <input
             id="first-name"
             type="text"
             value={firstName}
             onChange={e => handleNameChange(e.target.value)}
-            placeholder="Bas"
             autoComplete="given-name"
             className="input w-full"
           />
@@ -180,8 +182,8 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
                   className="flex cursor-pointer items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-left transition-colors"
                   style={{
                     background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
-                    borderColor: active ? f.accent : 'var(--nope-border)',
-                    boxShadow: active ? `0 0 0 1px ${f.accent}33` : 'none',
+                    borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',
+                    boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
                     minWidth: 0,
                   }}>
                   <span
@@ -216,7 +218,7 @@ export default function NameThemeStep({ onNext }: NameThemeStepProps) {
                 <button
                   key={m.value}
                   onClick={() => selectMode(m.value)}
-                  className="flex cursor-pointer items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                  className="flex cursor-pointer items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
                   style={{
                     background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
                     borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',

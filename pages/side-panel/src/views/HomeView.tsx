@@ -3,9 +3,8 @@ import { transcodeToMp4 } from './transcodeToMp4';
 import { useWorkspaceRole } from '../auth/useWorkspaceRole';
 import ConnectorRow from '../components/ConnectorRow';
 import IssueCard from '../components/IssueCard';
-import ToolButton from '../components/ToolButton';
 import { THEME_FAMILIES } from '../useTheme';
-import { Icon } from '@extension/ui';
+import { Icon, ToolButton } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ThemeFamily } from '../useTheme';
 import type { PageIssue, RecordingCompleteMessage } from '@extension/shared';
@@ -759,7 +758,11 @@ export default function HomeView({
                 </svg>
               )}
             </button>
-            <button className="home-settings-btn icon-btn" onClick={() => onOpenSettings()} title="Settings">
+            <button
+              className="home-settings-btn icon-btn"
+              onClick={() => onOpenSettings()}
+              title="Settings"
+              style={{ color: 'var(--nope-accent)' }}>
               <Icon name="settings" size="sm" />
             </button>
           </div>
@@ -924,44 +927,78 @@ export default function HomeView({
           </div>
         </section>
 
-        <section className="sidepanel-connectors-card" aria-label="Connectors">
-          <header className="card-header">
-            <span className="card-header-title">Connectors</span>
-          </header>
+        {(() => {
+          // Only surface connectors the user has actually wired up. Hidden
+          // rows still live in Settings — the home view stays focused on
+          // what's actively in play. The whole card collapses if nothing is
+          // connected so the empty state never appears here.
+          const showGithub = !isClient && patConnected;
+          const showJira = jiraConnected;
+          const showProductive = !isClient && productiveConnected;
+          if (!showGithub && !showJira && !showProductive) return null;
 
-          {!isClient && (
-            <ConnectorRow
-              name="GitHub"
-              dotTone={patConnected ? 'green' : 'red'}
-              statusTone={patConnected ? 'secondary' : 'tertiary'}
-              chevronDirection="right"
-              status={patConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Not connected'}
-              onClick={() => onOpenSettings?.('token')}
-            />
-          )}
+          // First visible row gets no top border (the header already has
+          // border-bottom). Subsequent rows opt in to borderTop.
+          let firstShown = true;
+          const rowBorder = () => {
+            if (firstShown) {
+              firstShown = false;
+              return false;
+            }
+            return true;
+          };
 
-          <ConnectorRow
-            name="Jira"
-            dotTone={jiraConnected && selectedJiraProject ? 'green' : jiraConnected ? 'orange' : 'red'}
-            statusTone={jiraConnected ? 'secondary' : 'tertiary'}
-            chevronDirection="right"
-            borderTop={!isClient}
-            status={jiraConnected ? jiraDomain || 'Connected' : 'Not connected'}
-            onClick={() => onOpenSettings?.('jira')}
-          />
+          return (
+            <section className="sidepanel-connectors-card" aria-label="Connectors">
+              <header className="card-header">
+                <span className="card-header-title">Connectors</span>
+                <button
+                  type="button"
+                  onClick={() => onOpenSettings?.()}
+                  className="card-header-status text-accent cursor-pointer hover:underline"
+                  title="Manage connectors in Settings">
+                  Settings
+                </button>
+              </header>
 
-          {!isClient && (
-            <ConnectorRow
-              name="Productive"
-              dotTone={productiveConnected ? 'green' : 'red'}
-              statusTone={productiveConnected ? 'secondary' : 'tertiary'}
-              chevronDirection="right"
-              borderTop
-              status={productiveConnected ? productiveUser || 'Connected' : 'Not connected'}
-              onClick={() => onOpenSettings?.('productive')}
-            />
-          )}
-        </section>
+              {showGithub && (
+                <ConnectorRow
+                  name="GitHub"
+                  dotTone="green"
+                  statusTone="secondary"
+                  chevronDirection="right"
+                  borderTop={rowBorder()}
+                  status={githubUsername ? `@${githubUsername}` : 'Connected'}
+                  onClick={() => onOpenSettings?.('token')}
+                />
+              )}
+
+              {showJira && (
+                <ConnectorRow
+                  name="Jira"
+                  dotTone={selectedJiraProject ? 'green' : 'orange'}
+                  statusTone="secondary"
+                  chevronDirection="right"
+                  borderTop={rowBorder()}
+                  status={jiraDomain || 'Connected'}
+                  onClick={() => onOpenSettings?.('jira')}
+                />
+              )}
+
+              {showProductive && (
+                <ConnectorRow
+                  name="Productive"
+                  dotTone="green"
+                  statusTone="secondary"
+                  chevronDirection="right"
+                  borderTop={rowBorder()}
+                  status={productiveUser || 'Connected'}
+                  onClick={() => onOpenSettings?.('productive')}
+                />
+              )}
+            </section>
+          );
+        })()}
       </div>
     </main>
   );

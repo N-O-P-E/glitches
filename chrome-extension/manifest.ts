@@ -41,6 +41,12 @@ const manifest = {
       '48': 'icon-48.png',
       '128': 'icon-128.png',
     },
+    // Popup takes over the toolbar click; the popup itself has a button to
+    // open the side panel for deeper flows. With a popup defined Chrome
+    // ignores the `chrome.action.onClicked` listener and the
+    // `setPanelBehavior({ openPanelOnActionClick: true })` call below — both
+    // are kept as fallbacks if the popup is ever removed again.
+    default_popup: 'popup/index.html',
   },
   side_panel: {
     default_path: 'side-panel/index.html',

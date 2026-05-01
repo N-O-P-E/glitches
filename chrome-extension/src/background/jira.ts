@@ -725,7 +725,7 @@ const handleCreateJiraIssue = async (
     const issueFields: Record<string, unknown> = {
       project: { key: projectKey },
       issuetype: { id: issueTypeId },
-      summary: `[Visual] ${summary.slice(0, 200)}`,
+      summary: summary.slice(0, 200),
       description: adfBody,
     };
 
@@ -1081,7 +1081,8 @@ const handleAddJiraComment = async (
 };
 
 // ---------------------------------------------------------------------------
-// Page-issues lookup — surface "[Visual]" Jira issues whose description
+// Page-issues lookup — surface Glitches-created Jira issues (identified by
+// the "Reported via Glitches" signature link in the description) whose body
 // references the page the user is currently viewing. Mirrors the GitHub
 // FETCH_PAGE_ISSUES handler so the side panel can fan out to every connected
 // tracker and merge the results.
@@ -1197,7 +1198,10 @@ const handleFetchPageIssuesJira = async (
     // JQL text search hits the tokenized index — full URLs containing slashes
     // and dots don't match cleanly, so we search by the bare hostname and do
     // strict hostname+path matching client-side against each issue's ADF.
-    const jql = `summary ~ "Visual" AND text ~ "${normalizedHostname.replace(/"/g, '\\"')}"`;
+    // Constrain to issues whose body links back to glitches.studionope.nl —
+    // that's the marker for "created by Glitches" now that the title no
+    // longer carries a `[Visual]` prefix.
+    const jql = `text ~ "glitches.studionope.nl" AND text ~ "${normalizedHostname.replace(/"/g, '\\"')}"`;
     const params = new URLSearchParams({
       jql,
       fields: 'summary,status,description,created,reporter,issuetype',

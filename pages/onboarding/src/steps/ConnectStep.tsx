@@ -1,3 +1,4 @@
+import StatusDot from '../components/StatusDot';
 import TokenInput from '../components/TokenInput';
 import { useEffect, useState } from 'react';
 
@@ -72,9 +73,14 @@ const GitHubSection = () => {
         });
       });
       if (current.connected) {
+        // Read the raw PAT directly so the input can render the same
+        // `ghp_····XXXX` mask shape as the post-connect TokenInput state,
+        // instead of a generic "Stored in extension" placeholder.
+        const { githubPat } = await chrome.storage.local.get('githubPat');
+        const pat = typeof githubPat === 'string' ? githubPat : '';
         setExistingInfo({
           username: current.login ?? 'Connected',
-          maskedToken: 'Stored in extension',
+          maskedToken: pat ? `${pat.slice(0, 4)}····${pat.slice(-4)}` : '',
           detail: 'repo scope',
         });
         setConnected(true);
@@ -135,14 +141,22 @@ const AutoFixSection = () => {
   const [anthropicKey, setAnthropicKey] = useState('');
   const [anthropicKeyMasked, setAnthropicKeyMasked] = useState('');
   const [anthropicStatus, setAnthropicStatus] = useState<'idle' | 'validating' | 'valid' | 'invalid'>('idle');
+  // Anthropic's regular API doesn't return a user-facing org NAME (that lives
+  // behind the Admin API). It does return an `anthropic-organization-id`
+  // response header — a UUID. We persist it for parity with the GitHub
+  // identity row, but render a friendly label as the headline.
+  const [orgId, setOrgId] = useState('');
+
+  const isConnected = anthropicStatus === 'valid';
 
   useEffect(() => {
     chrome.storage.local.get('autoFixSettings', result => {
-      const existing = result.autoFixSettings as { anthropicApiKey?: string } | undefined;
+      const existing = result.autoFixSettings as { anthropicApiKey?: string; anthropicOrgId?: string } | undefined;
       if (existing?.anthropicApiKey) {
         setAnthropicKey(existing.anthropicApiKey);
         setAnthropicKeyMasked(`${existing.anthropicApiKey.slice(0, 7)}····${existing.anthropicApiKey.slice(-4)}`);
         setAnthropicStatus('valid');
+        if (existing.anthropicOrgId) setOrgId(existing.anthropicOrgId);
       }
     });
   }, []);
@@ -160,15 +174,26 @@ const AutoFixSection = () => {
       });
       if (res.ok) {
         const k = anthropicKey.trim();
+        const org = res.headers.get('anthropic-organization-id') ?? '';
         setAnthropicStatus('valid');
         setAnthropicKeyMasked(`${k.slice(0, 7)}····${k.slice(-4)}`);
-        chrome.storage.local.set({ autoFixSettings: { enabled: true, anthropicApiKey: k } });
+        setOrgId(org);
+        chrome.storage.local.set({
+          autoFixSettings: { enabled: true, anthropicApiKey: k, anthropicOrgId: org },
+        });
       } else {
         setAnthropicStatus('invalid');
       }
     } catch {
       setAnthropicStatus('invalid');
     }
+  };
+
+  const handleChange = () => {
+    setAnthropicStatus('idle');
+    setAnthropicKey('');
+    setAnthropicKeyMasked('');
+    setOrgId('');
   };
 
   return (
@@ -187,7 +212,7 @@ const AutoFixSection = () => {
           <path d="M45.0876 9.9458H39.7832V4.64137H45.0876V9.9458Z" fill="#0B0002" />
         </svg>
         <span className="text-text-primary text-sm font-semibold">Auto-fix with Claude Code</span>
-        <span className="text-text-tertiary ml-auto text-sm">Optional</span>
+        {isConnected ? <StatusPill connected /> : <span className="text-text-tertiary ml-auto text-sm">Optional</span>}
       </header>
 
       <div className="flex-1 p-[var(--nope-card-padding)]">
@@ -198,24 +223,34 @@ const AutoFixSection = () => {
         </span>
         <div className="flex gap-[var(--nope-space-sm)]">
           <input
-            type={anthropicStatus === 'valid' ? 'text' : 'password'}
-            value={anthropicStatus === 'valid' ? anthropicKeyMasked : anthropicKey}
+            type={isConnected ? 'text' : 'password'}
+            value={isConnected ? anthropicKeyMasked : anthropicKey}
             onChange={e => {
               setAnthropicKey(e.target.value);
               setAnthropicStatus('idle');
             }}
             onKeyDown={e => e.key === 'Enter' && void validateAnthropic()}
             placeholder="sk-ant-…"
-            disabled={anthropicStatus === 'valid' || anthropicStatus === 'validating'}
+            disabled={isConnected || anthropicStatus === 'validating'}
             className="input flex-1"
+            style={isConnected ? { borderColor: 'var(--nope-input-border-success)' } : undefined}
           />
           <button
-            onClick={() => void validateAnthropic()}
-            disabled={anthropicStatus === 'validating' || !anthropicKey.trim() || anthropicStatus === 'valid'}
+            onClick={isConnected ? handleChange : () => void validateAnthropic()}
+            disabled={anthropicStatus === 'validating' || (!isConnected && !anthropicKey.trim())}
             className={CONNECT_BUTTON_CLASS}>
-            {anthropicStatus === 'validating' ? '…' : anthropicStatus === 'valid' ? 'Connected' : 'Connect'}
+            {anthropicStatus === 'validating' ? '…' : isConnected ? 'Change' : 'Connect'}
           </button>
         </div>
+        {isConnected && (
+          <div className="mt-[var(--nope-space-sm)] flex items-center gap-[var(--nope-space-sm)]">
+            <StatusDot status="green" />
+            <span className="text-text-secondary text-xs">
+              <strong className="text-text-primary font-medium">Anthropic API</strong>
+              {orgId && ` · org ${orgId.slice(0, 8)}`}
+            </span>
+          </div>
+        )}
         {anthropicStatus === 'invalid' && (
           <span className="text-accent-red mt-[var(--nope-space-sm)] block text-sm">
             Invalid key — check and try again.

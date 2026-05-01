@@ -163,7 +163,6 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
               type="text"
               value={firstName}
               onChange={e => handleFirstNameChange(e.target.value)}
-              placeholder="Bas"
               autoComplete="given-name"
               className="input"
               style={{ width: '100%' }}
@@ -198,7 +197,11 @@ const AccountCard = forwardRef<HTMLElement>((_, ref) => {
                           style={{ width: 7, height: 7, background: 'var(--nope-border)' }}
                         />
                       )}
-                      <span className="text-text-primary flex-1 text-xs font-medium">{d.label ?? 'Unknown'}</span>
+                      <span
+                        className="text-text-primary min-w-0 flex-1 truncate text-xs font-medium"
+                        title={d.label ?? 'Unknown'}>
+                        {d.label ?? 'Unknown'}
+                      </span>
                       <span className="text-text-tertiary text-micro flex-shrink-0">
                         {new Date(d.last_seen_at).toLocaleDateString()}
                       </span>

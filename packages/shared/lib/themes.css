@@ -455,6 +455,14 @@
   font-weight: 500;
   letter-spacing: -0.01em;
 }
+
+/* Default `--nope-label-size` (11-12px) reads cramped at Instrument Serif's
+   italic proportions — bump card-header titles up so they hold their own
+   against the larger Visual Issues display headline. */
+[data-theme^="field-manual"] .card-header-title {
+  font-size: 18px;
+  line-height: 1.2;
+}
 [data-theme^="field-manual"] .greeting {
   font-family: var(--nope-font-display);
   font-style: italic;

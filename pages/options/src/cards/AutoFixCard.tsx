@@ -5,14 +5,17 @@ import { forwardRef, useState, useEffect, useCallback, useRef } from 'react';
 import type { AutoFixSettings } from '@extension/shared';
 import type { CSSProperties, ReactNode } from 'react';
 
+// Ordered by release date, newest first. The first entry doubles as the
+// default for new users (see `DEFAULT_MODEL`).
 const MODELS = [
-  { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6', desc: 'Latest & fast' },
-  { id: 'claude-opus-4-7', label: 'Opus 4.7', desc: 'Most capable' },
-  { id: 'claude-sonnet-4', label: 'Sonnet 4', desc: 'Fast & stable' },
-  { id: 'claude-haiku-4-5', label: 'Haiku 4.5', desc: 'Cheapest' },
+  { id: 'claude-opus-4-7', label: 'Opus 4.7' },
+  { id: 'claude-sonnet-4-6', label: 'Sonnet 4.6' },
+  { id: 'claude-haiku-4-5', label: 'Haiku 4.5' },
+  { id: 'claude-sonnet-4', label: 'Sonnet 4' },
 ] as const;
 
 const DEFAULT_MODEL = MODELS[0].id;
+const MODEL_DIFF_URL = 'https://glitches.studionope.nl/blog/claude-code-model-differences';
 
 const DEFAULT_SYSTEM_PROMPT = `You fix visual issues reported via the Glitches Chrome extension.
 
@@ -671,10 +674,17 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                     className="select w-full">
                     {MODELS.map(m => (
                       <option key={m.id} value={m.id} style={{ background: 'var(--nope-bg-secondary)' }}>
-                        {m.label} — {m.desc}
+                        {m.label}
                       </option>
                     ))}
                   </select>
+                  <a
+                    href={MODEL_DIFF_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-accent text-xxs mt-[var(--nope-space-sm)] inline-block underline underline-offset-2">
+                    Compare models
+                  </a>
                 </div>
               )}
             </div>
@@ -878,7 +888,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                             borderColor: isReady
                               ? 'var(--nope-border)'
                               : isOutdated
-                                ? 'var(--nope-accent-orange)'
+                                ? 'color-mix(in srgb, var(--nope-accent-orange) 50%, transparent)'
                                 : 'var(--nope-border)',
                           }}>
                           {/* Repo header row */}
@@ -1016,7 +1026,7 @@ const AutoFixCard = forwardRef<HTMLElement, AutoFixCardProps>(({ className, styl
                   },
                   {
                     step: '4',
-                    text: 'Each fix uses tokens from your Anthropic API key. Sonnet 4.6 is recommended for speed and quality.',
+                    text: 'Each fix uses tokens from your Anthropic API key. Opus 4.7 is the default for top quality; switch to Sonnet 4.6 or Haiku 4.5 to trade quality for speed and cost.',
                   },
                 ].map(item => (
                   <div key={item.step} className="flex gap-[var(--nope-space-sm)]">

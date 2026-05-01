@@ -406,7 +406,7 @@ export const handleCreateProductiveTask = async (
       data: {
         type: 'tasks',
         attributes: {
-          title: `[Visual] ${title.slice(0, 200)}`,
+          title: title.slice(0, 200),
           description: descriptionText,
         },
         relationships: {
@@ -538,8 +538,8 @@ export const handleFetchPageIssuesProductive = async (
     // Productive's /tasks endpoint accepts `filter[query]` for full-text
     // search. We send the bare hostname as the needle (URLs tokenize poorly)
     // and then verify hostname+path on the description HTML client-side. We
-    // also constrain to "[Visual]" titles so we never surface unrelated
-    // tasks that happen to mention the same domain.
+    // also require the Glitches signature link in the description so we
+    // never surface unrelated tasks that happen to mention the same domain.
     const params = new URLSearchParams({
       'filter[query]': normalizedHostname,
       'page[size]': '50',
@@ -554,9 +554,10 @@ export const handleFetchPageIssuesProductive = async (
     const records = data.data ?? [];
     const issues: PageIssue[] = [];
     for (const record of records) {
-      const title = record.attributes?.title ?? '';
-      if (!title.startsWith('[Visual]')) continue;
       const desc = record.attributes?.description ?? '';
+      // Skip non-Glitches tasks — every Glitches submission injects this
+      // signature link into the description (see productive.ts ~115).
+      if (!desc.includes('glitches.studionope.nl')) continue;
       const urls = extractHtmlLinks(desc);
       const matched = urls.some(raw => {
         try {

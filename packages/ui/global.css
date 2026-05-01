@@ -320,3 +320,157 @@ code {
 [data-theme="light"] .select {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M5.75 9.5L12 15.75L18.25 9.5' stroke='%23a3a3a3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
+
+/* ═══════════════════════════════════════
+   Sidepanel-style "actions" surface — page header, card shell, tool grid,
+   mic toggle. Lives here (not in pages/side-panel/index.css) so the popup
+   can mirror the same Actions section without duplicating components.
+   ═══════════════════════════════════════ */
+
+.icon-btn { transition: all 0.15s ease; }
+.icon-btn:hover {
+  background: var(--bg-hover) !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-primary) !important;
+}
+
+.sidepanel-card {
+  background: var(--nope-bg-secondary);
+  border: 1px solid var(--nope-border);
+  border-radius: var(--nope-radius-2xl);
+  overflow: hidden;
+}
+
+.home-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.home-title {
+  margin: 0;
+  color: var(--nope-text-primary);
+  font-size: 20px;
+  font-weight: var(--nope-font-semibold);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+
+.home-subtitle {
+  margin: 4px 0 0;
+  color: var(--nope-text-tertiary);
+  font-size: var(--nope-text-xs);
+  letter-spacing: -0.01em;
+}
+
+.home-settings-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--nope-border);
+  background: var(--nope-bg-secondary);
+  color: var(--nope-text-tertiary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.home-tools-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--nope-space-sm);
+}
+
+.home-mic-toggle {
+  margin-top: var(--nope-space-sm);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nope-space-sm);
+  padding: 14px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--nope-border);
+  background: var(--nope-bg-secondary);
+  color: var(--nope-text-primary);
+  font-family: var(--nope-font-sans);
+  font-size: 13px;
+  font-weight: var(--nope-font-medium);
+  cursor: pointer;
+  transition: all var(--nope-duration-fast) var(--nope-ease-out-cubic);
+}
+.home-mic-toggle svg { color: var(--nope-accent); }
+.home-mic-toggle:hover:not(.home-mic-toggle--enabled) {
+  background: var(--nope-accent-5);
+  border-color: var(--nope-accent-50);
+  transform: translateY(var(--nope-interactive-hover-lift-translate-y));
+  box-shadow: var(--nope-interactive-hover-lift-shadow);
+}
+.home-mic-toggle--enabled {
+  background: var(--nope-bg-secondary);
+  border-color: var(--nope-border);
+  color: var(--nope-text-primary);
+}
+
+.sidepanel-tool-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--nope-space-sm);
+  padding: 14px 8px;
+  border-radius: 16px;
+  border: 1px solid var(--nope-border);
+  /* Match the microphone toggle's resting surface so the Actions row reads
+     as one consistent button family. Hover/active opt into the accent tint. */
+  background: var(--nope-bg-secondary);
+  color: var(--nope-text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: var(--nope-font-medium);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition:
+    border-color var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    background var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    transform var(--nope-duration-fast) var(--nope-ease-out-cubic),
+    box-shadow var(--nope-duration-fast) var(--nope-ease-out-cubic);
+}
+.sidepanel-tool-btn:hover:not(:disabled):not(.sidepanel-tool-btn--active) {
+  border-color: var(--nope-accent-50);
+  background: var(--nope-accent-5);
+  transform: translateY(var(--nope-interactive-hover-lift-translate-y));
+  box-shadow: var(--nope-interactive-hover-lift-shadow);
+}
+.sidepanel-tool-btn--active {
+  border-color: var(--nope-accent-50);
+  background: var(--nope-accent-10);
+}
+.sidepanel-tool-btn--disabled,
+.sidepanel-tool-btn:disabled {
+  border-color: var(--border-subtle);
+  background: var(--nope-bg-tertiary);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+.sidepanel-tool-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--nope-accent);
+}
+.sidepanel-tool-btn--disabled .sidepanel-tool-btn-icon,
+.sidepanel-tool-btn:disabled .sidepanel-tool-btn-icon {
+  color: var(--text-muted);
+}

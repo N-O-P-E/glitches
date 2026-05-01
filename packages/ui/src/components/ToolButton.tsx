@@ -76,8 +76,8 @@ const RecordIcon = () => (
 
 const icons = { select: SelectIcon, pencil: PencilIcon, inspect: InspectIcon, record: RecordIcon };
 
-export default function ToolButton({ icon, label, active, disabled, onClick }: ToolButtonProps) {
-  const Icon = icons[icon];
+export const ToolButton = ({ icon, label, active, disabled, onClick }: ToolButtonProps) => {
+  const IconComponent = icons[icon];
 
   return (
     <button
@@ -85,9 +85,11 @@ export default function ToolButton({ icon, label, active, disabled, onClick }: T
       disabled={disabled}
       className={`sidepanel-tool-btn ${active ? 'sidepanel-tool-btn--active' : ''} ${disabled ? 'sidepanel-tool-btn--disabled' : ''}`}>
       <span className="sidepanel-tool-btn-icon">
-        <Icon />
+        <IconComponent />
       </span>
       {label}
     </button>
   );
-}
+};
+
+export type { ToolButtonProps };
