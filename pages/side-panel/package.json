@@ -21,12 +21,14 @@
   },
   "dependencies": {
     "@extension/shared": "workspace:*",
-    "@extension/ui": "workspace:*"
+    "@extension/ui": "workspace:*",
+    "mp4-muxer": "^5.2.2"
   },
   "devDependencies": {
     "@extension/tailwindcss-config": "workspace:*",
     "@extension/tsconfig": "workspace:*",
-    "@extension/vite-config": "workspace:*"
+    "@extension/vite-config": "workspace:*",
+    "@types/dom-mediacapture-transform": "^0.1.11"
   },
   "postcss": {
     "plugins": {

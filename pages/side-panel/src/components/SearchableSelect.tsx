@@ -19,6 +19,8 @@ interface SearchableSelectProps {
   loading?: boolean;
   label?: string;
   disabled?: boolean;
+  /** When true, renders the trigger with the form-error styling. Used to flag fields the user must fill before submitting. */
+  error?: boolean;
   emptyMessage?: string;
   renderOption?: (option: SearchableSelectOption) => ReactNode;
   renderValue?: (selectedOptions: SearchableSelectOption[]) => ReactNode;
@@ -37,6 +39,7 @@ export default function SearchableSelect({
   loading = false,
   label,
   disabled = false,
+  error = false,
   emptyMessage = 'No options',
   renderOption,
   renderValue,
@@ -170,7 +173,7 @@ export default function SearchableSelect({
           }}
           disabled={disabled}
           title={typeof triggerValue === 'string' ? triggerValue : undefined}
-          className={`searchable-select-trigger ${loading || !hasSelection ? 'searchable-select-trigger--muted' : ''} ${disabled ? 'searchable-select-trigger--disabled' : ''}`}>
+          className={`searchable-select-trigger ${loading || !hasSelection ? 'searchable-select-trigger--muted' : ''} ${disabled ? 'searchable-select-trigger--disabled' : ''} ${error ? 'searchable-select-trigger--error' : ''}`}>
           {loading ? 'Loading...' : triggerValue}
         </button>
       ) : (

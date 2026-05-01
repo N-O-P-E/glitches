@@ -1,15 +1,20 @@
 // chrome-extension/src/background/productive.ts
 import type {
+  AppendCrossLinksToProductiveTaskMessage,
   AttachScreenshotToProductiveTaskMessage,
   AttachScreenshotToProductiveTaskResponse,
   CheckProductiveStatusResponse,
   CreateProductiveTaskMessage,
   CreateProductiveTaskResponse,
+  FetchPageIssuesProductiveMessage,
+  FetchPageIssuesResponse,
   FetchProductivePeopleMessage,
   FetchProductivePeopleResponse,
   FetchProductiveProjectsResponse,
   FetchProductiveTaskListsMessage,
   FetchProductiveTaskListsResponse,
+  LinkedTracker,
+  PageIssue,
   ValidateProductiveTokenMessage,
   ValidateProductiveTokenResponse,
   BrowserMetadata,
@@ -110,6 +115,56 @@ const buildProductiveDescription = (payload: CreateProductiveTaskMessage['payloa
   parts.push(`<hr><p><em>Reported via <a href="https://glitches.studionope.nl">Glitches</a></em></p>`);
 
   return parts.join('\n');
+};
+
+const platformDisplayName = (platform: LinkedTracker['platform']): string =>
+  platform === 'github' ? 'GitHub' : platform === 'jira' ? 'Jira' : 'Productive';
+
+// --- Page-issues lookup helpers (used by handleFetchPageIssuesProductive) ---
+
+const normalizeHostnameForLookup = (hostname: string): string => hostname.toLowerCase().replace(/^www\./, '');
+
+const normalizePathnameForLookup = (pathname: string): string => {
+  const trimmed = pathname.trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withoutTrailingSlash = trimmed.replace(/\/+$/, '');
+  return withoutTrailingSlash || '/';
+};
+
+/** Pull every `<a href="…">` URL out of the HTML description so we can match by hostname+path. */
+const extractHtmlLinks = (html: string): string[] => {
+  const urls: string[] = [];
+  const hrefRe = /<a\s+[^>]*href\s*=\s*"([^"]+)"/gi;
+  let m: RegExpExecArray | null;
+  while ((m = hrefRe.exec(html)) !== null) {
+    urls.push(m[1]);
+  }
+  return urls;
+};
+
+interface ProductiveTaskRecord {
+  id: string;
+  attributes?: {
+    title?: string;
+    description?: string | null;
+    closed?: boolean;
+    closed_at?: string | null;
+    created_at?: string;
+  };
+}
+
+interface ProductiveTaskListResponse {
+  data?: ProductiveTaskRecord[];
+}
+
+const buildCrossLinkHtml = (links: LinkedTracker[]): string => {
+  const items = links
+    .map(l => {
+      const labelPart = l.label ? `${esc(l.label)} — ` : '';
+      return `<li><strong>${esc(platformDisplayName(l.platform))}:</strong> ${labelPart}<a href="${esc(l.url)}">${esc(l.url)}</a></li>`;
+    })
+    .join('');
+  return `<hr><h3>Linked tickets</h3><ul>${items}</ul>`;
 };
 
 const S3_BUCKET = 'https://productive-files-production.s3.eu-west-1.amazonaws.com';
@@ -419,5 +474,117 @@ export const handleAttachScreenshotToProductiveTask = async (
   } catch (err) {
     console.error('[VIR] Productive attachment error', err);
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Attachment failed.' });
+  }
+};
+
+export const handleAppendCrossLinksToProductiveTask = async (
+  message: AppendCrossLinksToProductiveTaskMessage,
+  sendResponse: (response: { success: boolean; error?: string }) => void,
+): Promise<void> => {
+  try {
+    const { taskId, links } = message.payload;
+    if (!links?.length) {
+      sendResponse({ success: true });
+      return;
+    }
+    // Fetch existing description so we append rather than replace.
+    const getRes = await productiveFetch(`/tasks/${taskId}`);
+    if (!getRes.ok) {
+      sendResponse({ success: false, error: `Failed to fetch task: ${getRes.status}` });
+      return;
+    }
+    const existing = (await getRes.json()) as { data?: { attributes?: { description?: string | null } } };
+    const currentDescription = existing.data?.attributes?.description ?? '';
+    const newDescription = `${currentDescription}\n${buildCrossLinkHtml(links)}`;
+    const patchRes = await productiveFetch(`/tasks/${taskId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        data: { type: 'tasks', id: taskId, attributes: { description: newDescription } },
+      }),
+    });
+    if (!patchRes.ok) {
+      const text = await patchRes.text();
+      sendResponse({ success: false, error: `Failed to update task: ${patchRes.status} ${text}` });
+      return;
+    }
+    sendResponse({ success: true });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to append cross-links' });
+  }
+};
+
+export const handleFetchPageIssuesProductive = async (
+  message: FetchPageIssuesProductiveMessage,
+  sendResponse: (response: FetchPageIssuesResponse) => void,
+): Promise<void> => {
+  try {
+    let normalizedHostname = '';
+    let normalizedPathname = '';
+    try {
+      const url = new URL(message.payload.pageUrl);
+      normalizedHostname = normalizeHostnameForLookup(url.hostname);
+      normalizedPathname = normalizePathnameForLookup(url.pathname);
+    } catch {
+      sendResponse({ success: false, error: 'Invalid page URL' });
+      return;
+    }
+
+    const { productiveOrgId } = await chrome.storage.local.get('productiveOrgId');
+    if (typeof productiveOrgId !== 'string' || !productiveOrgId) {
+      sendResponse({ success: true, issues: [] });
+      return;
+    }
+
+    // Productive's /tasks endpoint accepts `filter[query]` for full-text
+    // search. We send the bare hostname as the needle (URLs tokenize poorly)
+    // and then verify hostname+path on the description HTML client-side. We
+    // also constrain to "[Visual]" titles so we never surface unrelated
+    // tasks that happen to mention the same domain.
+    const params = new URLSearchParams({
+      'filter[query]': normalizedHostname,
+      'page[size]': '50',
+      sort: '-updated_at',
+    });
+    const res = await productiveFetch(`/tasks?${params.toString()}`);
+    if (!res.ok) {
+      sendResponse({ success: true, issues: [] });
+      return;
+    }
+    const data = (await res.json()) as ProductiveTaskListResponse;
+    const records = data.data ?? [];
+    const issues: PageIssue[] = [];
+    for (const record of records) {
+      const title = record.attributes?.title ?? '';
+      if (!title.startsWith('[Visual]')) continue;
+      const desc = record.attributes?.description ?? '';
+      const urls = extractHtmlLinks(desc);
+      const matched = urls.some(raw => {
+        try {
+          const u = new URL(raw);
+          return (
+            normalizeHostnameForLookup(u.hostname) === normalizedHostname &&
+            normalizePathnameForLookup(u.pathname) === normalizedPathname
+          );
+        } catch {
+          return false;
+        }
+      });
+      if (!matched) continue;
+      issues.push({
+        number: 0,
+        key: record.id,
+        title,
+        state: record.attributes?.closed ? 'closed' : 'open',
+        html_url: `https://app.productive.io/${productiveOrgId}/tasks/${record.id}`,
+        created_at: record.attributes?.created_at ?? new Date().toISOString(),
+        platform: 'productive',
+      });
+    }
+    sendResponse({ success: true, issues });
+  } catch (err) {
+    sendResponse({
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to fetch Productive page issues.',
+    });
   }
 };

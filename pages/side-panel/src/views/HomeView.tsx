@@ -1,3 +1,5 @@
+import { encodeStreamToMp4 } from './encodeStreamToMp4';
+import { transcodeToMp4 } from './transcodeToMp4';
 import { useWorkspaceRole } from '../auth/useWorkspaceRole';
 import ConnectorRow from '../components/ConnectorRow';
 import IssueCard from '../components/IssueCard';
@@ -188,8 +190,10 @@ export default function HomeView({
   const [micEnabled, setMicEnabled] = useState(false);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const fetchIssuesGenerationRef = useRef(0);
-  const recorderRef = useRef<MediaRecorder | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
+  // `stop()` for whichever recording backend we picked (WebCodecs MP4 or
+  // MediaRecorder WebM fallback). Decoupled from MediaRecorder so the stop
+  // button doesn't need to know which backend is live.
+  const recorderStopRef = useRef<(() => void) | null>(null);
   const recordingStartRef = useRef(0);
   const maxDurationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Refs for mid-recording mic toggle
@@ -198,6 +202,9 @@ export default function HomeView({
   const micStreamRef = useRef<MediaStream | null>(null);
   const micSourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
   const displayStreamRef = useRef<MediaStream | null>(null);
+  // Listener that re-sends ACTIVATE_RECORDING_OVERLAY when the user switches
+  // tabs mid-recording — kept in a ref so we can detach it cleanly on stop.
+  const recordingOverlayTabListenerRef = useRef<((info: chrome.tabs.TabActiveInfo) => void) | null>(null);
 
   useEffect(() => {
     onMount?.();
@@ -285,39 +292,75 @@ export default function HomeView({
     };
   }, [recording]);
 
-  // Fetch issues for the current page (generation ref drops stale overlapping responses)
-  const fetchIssues = useCallback(async (pageUrlOverride?: string) => {
-    const gen = ++fetchIssuesGenerationRef.current;
-    setLoading(true);
-    try {
-      let pageUrl = pageUrlOverride;
-      if (!pageUrl) {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-        pageUrl = tab?.url;
+  // Fetch issues for the current page across every connected tracker.
+  // Generation ref drops stale overlapping responses on rapid tab switches.
+  const fetchIssues = useCallback(
+    async (pageUrlOverride?: string) => {
+      const gen = ++fetchIssuesGenerationRef.current;
+      setLoading(true);
+      try {
+        let pageUrl = pageUrlOverride;
+        if (!pageUrl) {
+          const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          pageUrl = tab?.url;
+        }
+        if (!pageUrl) {
+          return;
+        }
+
+        // Fan out to every tracker the user has connected. Each platform is
+        // queried in parallel; any individual failure leaves the others'
+        // results intact so the panel doesn't go blank when (e.g.) Jira is
+        // unreachable.
+        const requests: Array<Promise<{ success?: boolean; issues?: PageIssue[]; error?: string } | undefined>> = [];
+        if (patConnected) {
+          requests.push(chrome.runtime.sendMessage({ type: 'FETCH_PAGE_ISSUES', payload: { pageUrl } }));
+        }
+        if (jiraConnected) {
+          requests.push(chrome.runtime.sendMessage({ type: 'FETCH_PAGE_ISSUES_JIRA', payload: { pageUrl } }));
+        }
+        if (productiveConnected) {
+          requests.push(chrome.runtime.sendMessage({ type: 'FETCH_PAGE_ISSUES_PRODUCTIVE', payload: { pageUrl } }));
+        }
+
+        if (requests.length === 0) {
+          if (gen === fetchIssuesGenerationRef.current) setIssues([]);
+          return;
+        }
+
+        const settled = await Promise.allSettled(requests);
+        if (gen !== fetchIssuesGenerationRef.current) return;
+
+        const merged: PageIssue[] = [];
+        const seen = new Set<string>();
+        for (const result of settled) {
+          if (result.status !== 'fulfilled') continue;
+          const value = result.value;
+          if (!value?.success || !Array.isArray(value.issues)) continue;
+          for (const issue of value.issues) {
+            // Dedupe by canonical URL — defends against the same item being
+            // surfaced more than once if a tracker indexes its own backlinks.
+            if (issue.html_url && seen.has(issue.html_url)) continue;
+            if (issue.html_url) seen.add(issue.html_url);
+            merged.push(issue);
+          }
+        }
+
+        // Sort newest-first so each platform's results interleave cleanly.
+        merged.sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+        setIssues(merged);
+      } catch (err) {
+        if (gen === fetchIssuesGenerationRef.current) {
+          console.error('[VIR] Failed to fetch page issues:', err);
+        }
+      } finally {
+        if (gen === fetchIssuesGenerationRef.current) {
+          setLoading(false);
+        }
       }
-      if (!pageUrl) {
-        return;
-      }
-      const response = await chrome.runtime.sendMessage({
-        type: 'FETCH_PAGE_ISSUES',
-        payload: { pageUrl },
-      });
-      if (gen !== fetchIssuesGenerationRef.current) {
-        return;
-      }
-      if (response?.success && response.issues) {
-        setIssues(response.issues as PageIssue[]);
-      }
-    } catch (err) {
-      if (gen === fetchIssuesGenerationRef.current) {
-        console.error('[VIR] Failed to fetch page issues:', err);
-      }
-    } finally {
-      if (gen === fetchIssuesGenerationRef.current) {
-        setLoading(false);
-      }
-    }
-  }, []);
+    },
+    [patConnected, jiraConnected, productiveConnected],
+  );
 
   useEffect(() => {
     void fetchIssues();
@@ -412,12 +455,32 @@ export default function HomeView({
         }
 
         const [owner, repo] = selectedRepo.split('/');
-        const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+        // Transcode WebM → MP4 only for the GitHub upload. Jira keeps using
+        // the original blob via `videoDataUrl` above, so this can't regress
+        // anything Jira-side. The transcoder runs at playback speed, so a
+        // 10-second clip adds ~10 seconds before the upload starts. If
+        // transcoding isn't possible (older Chrome, unsupported source),
+        // we fall through with the original WebM and accept the rubberband.
+        let githubBlob = blob;
+        let githubMime = mimeType;
+        if (!mimeType.includes('mp4')) {
+          const transcoded = await transcodeToMp4(blob);
+          if (transcoded) {
+            githubBlob = transcoded;
+            githubMime = 'video/mp4';
+            console.log('[VIR] Transcoded WebM → MP4 for GitHub upload:', transcoded.size, 'bytes');
+          } else {
+            console.warn('[VIR] WebM → MP4 transcode unavailable; uploading original WebM to GitHub.');
+          }
+        }
+
+        const ext = githubMime.includes('mp4') ? 'mp4' : 'webm';
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
         const filename = `recording-${timestamp}.${ext}`;
-        const contentType = mimeType.split(';')[0] || `video/${ext}`;
+        const contentType = githubMime.split(';')[0] || `video/${ext}`;
 
-        console.log('[VIR] Video blob size:', blob.size, 'bytes, type:', blob.type);
+        console.log('[VIR] Video blob size:', githubBlob.size, 'bytes, type:', githubBlob.type);
 
         // Try GitHub's user-attachments upload (renders inline in issues)
         // Request optional permissions first — must happen early in the gesture chain
@@ -425,12 +488,12 @@ export default function HomeView({
         let videoUrl: string | undefined;
         try {
           if (!hasVideoPerms) throw new Error('MISSING_PERMISSIONS');
-          videoUrl = await uploadViaUserAttachments(owner, repo, filename, contentType, blob, githubPat);
+          videoUrl = await uploadViaUserAttachments(owner, repo, filename, contentType, githubBlob, githubPat);
           console.log('[VIR] Video uploaded via user-attachments:', videoUrl);
         } catch (uploadErr) {
           console.warn('[VIR] User-attachments upload failed, falling back to release assets:', uploadErr);
           // Fall back to release asset upload (download link only)
-          videoUrl = await uploadViaReleaseAsset(owner, repo, filename, contentType, blob, githubPat);
+          videoUrl = await uploadViaReleaseAsset(owner, repo, filename, contentType, githubBlob, githubPat);
           console.log('[VIR] Video uploaded via release assets:', videoUrl);
         }
 
@@ -495,79 +558,126 @@ export default function HomeView({
       // Create combined stream: display video + mixed audio from AudioContext
       const stream = new MediaStream([...displayStream.getVideoTracks(), ...dest.stream.getAudioTracks()]);
 
-      let mimeType = 'video/webm;codecs=vp8,opus';
-      if (MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')) {
-        mimeType = 'video/webm;codecs=vp9,opus';
-      }
-
-      chunksRef.current = [];
       recordingStartRef.current = Date.now();
 
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
-      recorderRef.current = recorder;
-
-      recorder.ondataavailable = (e: BlobEvent) => {
-        console.log('[VIR] Recording chunk:', e.data.size, 'bytes');
-        if (e.data.size > 0) chunksRef.current.push(e.data);
-      };
-
-      recorder.onstop = () => {
-        if (maxDurationTimerRef.current) clearTimeout(maxDurationTimerRef.current);
-        const durationMs = Date.now() - recordingStartRef.current;
-        const blob = new Blob(chunksRef.current, { type: mimeType });
-        chunksRef.current = [];
-        // Stop all tracks from all streams
+      // Common cleanup — stops capture/audio/mic streams, closes the audio
+      // context, clears tab-activation listener and timers. Both stop paths
+      // (success / error) call this exactly once.
+      const cleanupRecordingResources = () => {
+        if (maxDurationTimerRef.current) {
+          clearTimeout(maxDurationTimerRef.current);
+          maxDurationTimerRef.current = null;
+        }
         displayStreamRef.current?.getTracks().forEach(t => t.stop());
         micStreamRef.current?.getTracks().forEach(t => t.stop());
         void audioCtxRef.current?.close();
-        // Clear refs
         displayStreamRef.current = null;
         micStreamRef.current = null;
         micSourceRef.current = null;
         audioCtxRef.current = null;
         destRef.current = null;
-        setRecording(false);
-        onRecordingStateChange?.(false);
-        setRecordingSeconds(0);
-        // Dismiss the drawing overlay on the page
-        chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-          if (tab?.id) chrome.tabs.sendMessage(tab.id, { type: 'STOP_RECORDING_OVERLAY' }).catch(() => {});
+        if (recordingOverlayTabListenerRef.current) {
+          chrome.tabs.onActivated.removeListener(recordingOverlayTabListenerRef.current);
+          recordingOverlayTabListenerRef.current = null;
+        }
+      };
+
+      // Pick a recording backend. WebCodecs gives us a real MP4 (H.264 + AAC)
+      // that plays in every OS video app and that Atlassian's media pipeline
+      // can preview. If WebCodecs / H.264 isn't available on this Chrome
+      // build (rare), fall back to MediaRecorder WebM/VP9.
+      let mimeType: string;
+      let recordingHandle: { stop: () => void; result: Promise<Blob> };
+      const mp4Attempt = await encodeStreamToMp4(stream, { videoBitrate: 8_000_000 });
+      if (!mp4Attempt.unsupported) {
+        recordingHandle = mp4Attempt;
+        mimeType = 'video/mp4';
+      } else {
+        const webmType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9,opus')
+          ? 'video/webm;codecs=vp9,opus'
+          : 'video/webm;codecs=vp8,opus';
+        const recorder = new MediaRecorder(stream, { mimeType: webmType, videoBitsPerSecond: 8_000_000 });
+        const chunks: Blob[] = [];
+        recorder.ondataavailable = e => {
+          if (e.data.size > 0) chunks.push(e.data);
+        };
+        const result = new Promise<Blob>((resolve, reject) => {
+          recorder.onstop = () => resolve(new Blob(chunks, { type: webmType }));
+          recorder.onerror = () => reject(new Error('Recording failed'));
         });
-        void finishRecording(blob, mimeType, durationMs);
-      };
+        recorder.start();
+        recordingHandle = {
+          stop: () => {
+            if (recorder.state === 'recording') recorder.stop();
+          },
+          result,
+        };
+        mimeType = webmType;
+      }
 
-      recorder.onerror = () => {
-        displayStreamRef.current?.getTracks().forEach(t => t.stop());
-        micStreamRef.current?.getTracks().forEach(t => t.stop());
-        void audioCtxRef.current?.close();
-        displayStreamRef.current = null;
-        micStreamRef.current = null;
-        micSourceRef.current = null;
-        audioCtxRef.current = null;
-        destRef.current = null;
-        setRecording(false);
-        onRecordingStateChange?.(false);
-        setRecordingError('Recording failed');
-      };
+      recorderStopRef.current = recordingHandle.stop;
 
-      // If user stops sharing via Chrome's "Stop sharing" button
+      // Resolve / reject of the chosen backend → finalize the side panel
+      // (cleanup, dismiss overlays, hand off to upload). The same flow runs
+      // whether the user clicked Stop, hit the 60s cap, or used Chrome's
+      // "Stop sharing" toolbar.
+      void recordingHandle.result.then(
+        blob => {
+          const durationMs = Date.now() - recordingStartRef.current;
+          cleanupRecordingResources();
+          setRecording(false);
+          onRecordingStateChange?.(false);
+          setRecordingSeconds(0);
+          chrome.tabs.query({ currentWindow: true }).then(tabs => {
+            for (const tab of tabs) {
+              if (tab.id != null) {
+                chrome.tabs.sendMessage(tab.id, { type: 'STOP_RECORDING_OVERLAY' }).catch(() => {});
+              }
+            }
+          });
+          void finishRecording(blob, mimeType, durationMs);
+        },
+        err => {
+          console.error('[VIR] Recording failed:', err);
+          cleanupRecordingResources();
+          setRecording(false);
+          onRecordingStateChange?.(false);
+          setRecordingError(err instanceof Error ? err.message : 'Recording failed');
+        },
+      );
+
+      // If user stops sharing via Chrome's "Stop sharing" toolbar
       stream.getVideoTracks()[0]?.addEventListener('ended', () => {
-        if (recorder.state === 'recording') recorder.stop();
+        recordingHandle.stop();
       });
 
-      recorder.start(); // No timeslice — produces a single valid WebM on stop
       setRecording(true);
       onRecordingStateChange?.(true);
 
-      // Activate transparent drawing overlay on the page
-      const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
-      if (activeTab?.id) {
-        chrome.tabs.sendMessage(activeTab.id, { type: 'ACTIVATE_RECORDING_OVERLAY' }).catch(() => {});
+      // Broadcast the recording overlay to every http(s) tab in the current
+      // window so the toolbar shows up regardless of which tab the user lands
+      // on. (Previously we only messaged the tab that was active when the
+      // share-picker closed — if the user shared a different tab, or the
+      // active tab was a chrome:// page without content scripts, the overlay
+      // never appeared.) The content-UI handler is idempotent so re-deliveries
+      // are safe.
+      const broadcastTabs = await chrome.tabs.query({ currentWindow: true });
+      for (const tab of broadcastTabs) {
+        if (tab.id != null && tab.url && /^https?:\/\//.test(tab.url)) {
+          chrome.tabs.sendMessage(tab.id, { type: 'ACTIVATE_RECORDING_OVERLAY' }).catch(() => {});
+        }
       }
+      // Re-send when the user activates a different tab during recording so
+      // tabs they switch to get the overlay too. Removed in the stop path.
+      const tabActivatedListener = (info: chrome.tabs.TabActiveInfo) => {
+        chrome.tabs.sendMessage(info.tabId, { type: 'ACTIVATE_RECORDING_OVERLAY' }).catch(() => {});
+      };
+      chrome.tabs.onActivated.addListener(tabActivatedListener);
+      recordingOverlayTabListenerRef.current = tabActivatedListener;
 
       // Auto-stop after 60 seconds
       maxDurationTimerRef.current = setTimeout(() => {
-        if (recorder.state === 'recording') recorder.stop();
+        recorderStopRef.current?.();
       }, 60000);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Unknown error';
@@ -580,9 +690,7 @@ export default function HomeView({
   };
 
   const handleStopRecording = () => {
-    if (recorderRef.current?.state === 'recording') {
-      recorderRef.current.stop();
-    }
+    recorderStopRef.current?.();
   };
 
   return (
@@ -806,7 +914,10 @@ export default function HomeView({
             {!loading && issues.length > 0 && (
               <div className="home-issues-list" role="list">
                 {issues.map(issue => (
-                  <IssueCard key={issue.number} issue={issue} />
+                  <IssueCard
+                    key={`${issue.platform ?? 'github'}:${issue.key ?? issue.number}:${issue.html_url}`}
+                    issue={issue}
+                  />
                 ))}
               </div>
             )}

@@ -7,9 +7,15 @@ interface ProductiveTaskListSelectProps {
   projectId: string;
   selected: string;
   onChange: (taskListId: string) => void;
+  error?: boolean;
 }
 
-export default function ProductiveTaskListSelect({ projectId, selected, onChange }: ProductiveTaskListSelectProps) {
+export default function ProductiveTaskListSelect({
+  projectId,
+  selected,
+  onChange,
+  error = false,
+}: ProductiveTaskListSelectProps) {
   const [taskLists, setTaskLists] = useState<ProductiveTaskList[]>([]);
   const [loading, setLoading] = useState(false);
 
@@ -44,6 +50,7 @@ export default function ProductiveTaskListSelect({ projectId, selected, onChange
       placeholder={projectId ? 'Select task list...' : 'Select a project first'}
       loading={loading}
       disabled={!projectId}
+      error={error}
     />
   );
 }

@@ -19,6 +19,8 @@ import {
   handleCreateJiraIssue,
   handleFetchJiraProjectIssues,
   handleAddJiraComment,
+  handleAppendCrossLinksToJiraIssue,
+  handleFetchPageIssuesJira,
 } from './jira.js';
 import {
   handleValidateProductiveToken,
@@ -29,10 +31,13 @@ import {
   handleFetchProductivePeople,
   handleCreateProductiveTask,
   handleAttachScreenshotToProductiveTask,
+  handleAppendCrossLinksToProductiveTask,
+  handleFetchPageIssuesProductive,
 } from './productive.js';
 import { fetchWorkspaceJiraProjects, relayWorkspaceApi } from './workspace.js';
 import { Octokit } from '@octokit/rest';
 import type {
+  AppendCrossLinksToGithubIssueMessage,
   CheckTokenStatusResponse,
   CreateIssueMessage,
   FetchAssigneesMessage,
@@ -42,6 +47,7 @@ import type {
   FetchPageIssuesMessage,
   FetchPageIssuesResponse,
   FetchReposResponse,
+  LinkedTracker,
   MessageResponse,
   PageIssue,
   ShowIssuesPanelMessage,
@@ -117,6 +123,11 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'WORKSPACE_API',
   'FETCH_WORKSPACE_JIRA_PROJECTS',
   'OPEN_ADMIN_DASHBOARD',
+  'APPEND_CROSS_LINKS_TO_GITHUB_ISSUE',
+  'APPEND_CROSS_LINKS_TO_JIRA_ISSUE',
+  'APPEND_CROSS_LINKS_TO_PRODUCTIVE_TASK',
+  'FETCH_PAGE_ISSUES_JIRA',
+  'FETCH_PAGE_ISSUES_PRODUCTIVE',
 ]);
 
 /** Replace triple-backticks with a visually-near-identical sequence that cannot close a markdown
@@ -462,14 +473,62 @@ const buildOptionsUrl = (section?: string, repo?: string) => {
   return url.toString();
 };
 
-const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
+const SIDE_PANEL_PATH = 'side-panel/index.html';
+
+// Tracks tabs we've explicitly setOptions-disabled (non-panel pages, sign-out
+// teardown). Per-tab setOptions creates a per-tab override that decouples
+// that tab's open/closed state from the rest of the window — so we ONLY do
+// it when we actually need to override the global default. Most tabs stay
+// untracked, which means closing the X header closes the panel for the
+// entire window instead of leaving "ghost" open state on individual tabs.
+// Lost on SW restart; the next tab activation/URL change reapplies state.
+const explicitlyDisabledTabs = new Set<number>();
+
+const setGlobalSidePanelState = async () => {
   try {
     const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
-    await chrome.sidePanel.setOptions({
-      tabId,
-      enabled: onboardingCompleted === true && !isNonPanelPage(url),
-      path: 'side-panel/index.html',
-    });
+    const enabled = onboardingCompleted === true;
+    await chrome.sidePanel.setOptions({ enabled, path: SIDE_PANEL_PATH });
+    // When global flips back to enabled (sign-in / onboarding completion),
+    // clear any per-tab disables left behind by a prior sign-out so those
+    // tabs go back to using the global default.
+    if (enabled && explicitlyDisabledTabs.size > 0) {
+      const tabIds = Array.from(explicitlyDisabledTabs);
+      await Promise.all(
+        tabIds.map(async tabId => {
+          try {
+            const tab = await chrome.tabs.get(tabId);
+            if (isNonPanelPage(tab.url)) return; // keep disabled
+            await chrome.sidePanel.setOptions({ tabId, enabled: true, path: SIDE_PANEL_PATH });
+            explicitlyDisabledTabs.delete(tabId);
+          } catch {
+            explicitlyDisabledTabs.delete(tabId);
+          }
+        }),
+      );
+    }
+  } catch {
+    /* sidePanel API may be unavailable on certain Chrome builds */
+  }
+};
+
+const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
+  try {
+    if (isNonPanelPage(url)) {
+      // Explicitly disable per-tab so the icon click is a no-op while the
+      // user is on welcome / onboarding / activate / workspace-setup /
+      // options pages.
+      await chrome.sidePanel.setOptions({ tabId, enabled: false, path: SIDE_PANEL_PATH });
+      explicitlyDisabledTabs.add(tabId);
+    } else if (explicitlyDisabledTabs.has(tabId)) {
+      // Tab navigated AWAY from a non-panel page — restore enabled so it
+      // matches the global default. (Chrome has no API to *remove* a per-
+      // tab override; setting enabled:true is the closest equivalent.)
+      await chrome.sidePanel.setOptions({ tabId, enabled: true, path: SIDE_PANEL_PATH });
+      explicitlyDisabledTabs.delete(tabId);
+    }
+    // Untracked tabs on normal pages: do nothing. They use the global
+    // default, which keeps the panel's open/closed state window-scoped.
   } catch {
     // Ignore failures on unsupported/system tabs
   }
@@ -532,13 +591,29 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
 });
 
-// Initialize side panel enabled/disabled state for current tabs.
+// Initialize side panel enabled/disabled state — set the global default first
+// (covers all tabs that don't carry a per-tab override), then sweep open tabs
+// to (dis)apply per-tab overrides only on the non-panel pages that need them.
+void setGlobalSidePanelState();
 void chrome.tabs.query({}).then(tabs => {
   tabs.forEach(tab => {
     if (tab.id !== undefined) {
       void syncSidePanelVisibilityForTab(tab.id, tab.url);
     }
   });
+});
+
+// Re-apply the global default whenever onboarding completion flips, so sign-
+// out (which sets onboardingCompleted=false elsewhere) and sign-in stay in
+// sync with the panel's enabled state.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && 'onboardingCompleted' in changes) {
+    void setGlobalSidePanelState();
+  }
+});
+
+chrome.tabs.onRemoved.addListener(tabId => {
+  explicitlyDisabledTabs.delete(tabId);
 });
 
 // Clean up any leftover declarativeNetRequest session rules when service worker suspends
@@ -599,16 +674,17 @@ chrome.runtime.onMessage.addListener(
                 ),
             );
           }
-          await chrome.sidePanel.setOptions({ enabled: false, path: 'side-panel/index.html' });
+          await chrome.sidePanel.setOptions({ enabled: false, path: SIDE_PANEL_PATH });
           const allTabs = await chrome.tabs.query({});
           await Promise.all(
             allTabs
               .filter(t => t.id !== undefined)
-              .map(t =>
-                chrome.sidePanel
-                  .setOptions({ tabId: t.id!, enabled: false, path: 'side-panel/index.html' })
-                  .catch(() => {}),
-              ),
+              .map(t => {
+                explicitlyDisabledTabs.add(t.id!);
+                return chrome.sidePanel
+                  .setOptions({ tabId: t.id!, enabled: false, path: SIDE_PANEL_PATH })
+                  .catch(() => {});
+              }),
           );
         } catch {
           /* best-effort; sign-out still succeeds */
@@ -665,8 +741,20 @@ chrome.runtime.onMessage.addListener(
       handleCreateIssue(message, sendResponse);
       return true;
     }
+    if (message.type === 'APPEND_CROSS_LINKS_TO_GITHUB_ISSUE') {
+      void handleAppendCrossLinksToGithubIssue(message, sendResponse);
+      return true;
+    }
     if (message.type === 'FETCH_PAGE_ISSUES') {
       handleFetchPageIssues(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_PAGE_ISSUES_JIRA') {
+      void handleFetchPageIssuesJira(message, sendResponse);
+      return true;
+    }
+    if (message.type === 'FETCH_PAGE_ISSUES_PRODUCTIVE') {
+      void handleFetchPageIssuesProductive(message, sendResponse);
       return true;
     }
     if (message.type === 'FETCH_LABELS') {
@@ -809,6 +897,10 @@ chrome.runtime.onMessage.addListener(
       handleCreateJiraIssue(message, sendResponse);
       return true;
     }
+    if (message.type === 'APPEND_CROSS_LINKS_TO_JIRA_ISSUE') {
+      handleAppendCrossLinksToJiraIssue(message, sendResponse);
+      return true;
+    }
     if (message.type === 'FETCH_JIRA_PROJECT_ISSUES') {
       handleFetchJiraProjectIssues(message, sendResponse);
       return true;
@@ -876,6 +968,10 @@ chrome.runtime.onMessage.addListener(
     if (message.type === 'ATTACH_SCREENSHOT_TO_PRODUCTIVE_TASK') {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       void handleAttachScreenshotToProductiveTask(message as any, sendResponse);
+      return true;
+    }
+    if (message.type === 'APPEND_CROSS_LINKS_TO_PRODUCTIVE_TASK') {
+      void handleAppendCrossLinksToProductiveTask(message, sendResponse);
       return true;
     }
     // --- B2B workspace ---
@@ -1399,24 +1495,58 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       browserMetadata,
       autoFix,
       videoUrl,
+      videoDataUrl,
+      videoMimeType,
       videoDurationMs,
     } = message.payload;
 
     const releaseId = await getOrCreateScreenshotRelease(octokit, owner, repo);
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const filename = `issue-${timestamp}.jpg`;
 
-    const asset = await octokit.repos.uploadReleaseAsset({
-      owner,
-      repo,
-      release_id: releaseId,
-      name: filename,
-      // @ts-expect-error — Octokit types expect string but ArrayBuffer works at runtime
-      data: dataUrlToArrayBuffer(annotatedScreenshotDataUrl),
-      headers: { 'content-type': 'image/jpeg' },
-    });
+    // Recording-only submissions don't carry a screenshot — skip the
+    // release upload entirely and omit the Screenshot section from the
+    // body. Same release is still used below for the video fallback path.
+    let screenshotUrl: string | undefined;
+    if (annotatedScreenshotDataUrl) {
+      const filename = `issue-${timestamp}.jpg`;
+      const asset = await octokit.repos.uploadReleaseAsset({
+        owner,
+        repo,
+        release_id: releaseId,
+        name: filename,
+        // @ts-expect-error — Octokit types expect string but ArrayBuffer works at runtime
+        data: dataUrlToArrayBuffer(annotatedScreenshotDataUrl),
+        headers: { 'content-type': 'image/jpeg' },
+      });
+      screenshotUrl = asset.data.browser_download_url;
+    }
 
-    const screenshotUrl = asset.data.browser_download_url;
+    // Last-chance video upload: if the side panel couldn't produce a public
+    // `videoUrl` (user-attachments needs a github.com session cookie, which
+    // not every user has) but did hand us the raw bytes, push them to the
+    // same release as the screenshot so the issue still gets a download
+    // link instead of silently dropping the recording.
+    let resolvedVideoUrl = videoUrl;
+    if (!resolvedVideoUrl && videoDataUrl) {
+      try {
+        const videoExt = videoMimeType?.includes('mp4') ? 'mp4' : 'webm';
+        const videoContentType = (videoMimeType?.split(';')[0] ?? `video/${videoExt}`).trim();
+        const videoFilename = `recording-${timestamp}.${videoExt}`;
+        const videoAsset = await octokit.repos.uploadReleaseAsset({
+          owner,
+          repo,
+          release_id: releaseId,
+          name: videoFilename,
+          // @ts-expect-error — Octokit types expect string but ArrayBuffer works at runtime
+          data: dataUrlToArrayBuffer(videoDataUrl),
+          headers: { 'content-type': videoContentType },
+        });
+        resolvedVideoUrl = videoAsset.data.browser_download_url;
+      } catch (videoErr) {
+        // Non-fatal — issue still gets created without the video.
+        console.warn('[VIR] Background video release upload failed:', videoErr);
+      }
+    }
 
     const pagePath = (() => {
       try {
@@ -1437,18 +1567,20 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     let body = '';
     const tableCell = (value: string): string => value.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
-    if (videoUrl) {
+    if (resolvedVideoUrl) {
       const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
       body += `## Recording${durationSec ? ` (${durationSec}s)` : ''}\n`;
-      if (videoUrl.includes('user-attachments/assets')) {
+      if (resolvedVideoUrl.includes('user-attachments/assets')) {
         // GitHub auto-embeds user-attachment URLs as inline video players
-        body += `\n${videoUrl}\n\n`;
+        body += `\n${resolvedVideoUrl}\n\n`;
       } else {
         // Release asset URL — provide download link
-        body += `[▶ Watch recording${durationSec ? ` (${durationSec}s)` : ''}](${videoUrl})\n\n`;
+        body += `[▶ Watch recording${durationSec ? ` (${durationSec}s)` : ''}](${resolvedVideoUrl})\n\n`;
       }
     }
-    body += `## Screenshot\n![Screenshot](${screenshotUrl})\n\n`;
+    if (screenshotUrl) {
+      body += `## Screenshot\n![Screenshot](${screenshotUrl})\n\n`;
+    }
     body += `## Description\n${description}\n\n`;
     body += `## Details\n`;
     body += `| Field | Value |\n`;
@@ -1507,7 +1639,15 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     }
     body += `\n---\n*Reported via [Glitches](https://github.com/N-O-P-E/glitches)*\n`;
 
-    const title = `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
+    // Title is optional from the side panel — when the user leaves the field
+    // blank we fall back to the start of the description, matching the Jira /
+    // Productive create handlers. User-typed titles get the same 200-char cap
+    // the other trackers use; auto-derived titles keep the legacy 80-char +
+    // ellipsis truncation so existing issues stay visually consistent.
+    const userProvidedTitle = message.payload.title?.trim();
+    const title = userProvidedTitle
+      ? `[Visual] ${userProvidedTitle.slice(0, 200)}`
+      : `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
 
     const issueLabels = ['visual-issue', ...(userLabels ?? [])];
     const issue = await octokit.issues.create({
@@ -1559,6 +1699,42 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     await check401(err);
     const classified = classifyError(err);
     sendResponse({ success: false, error: classified.message });
+  }
+};
+
+/**
+ * Human label for a tracker shown in the cross-link footer. Falls back to
+ * a sensible default when the side panel didn't supply one.
+ */
+const trackerPlatformLabel = (platform: LinkedTracker['platform']): string =>
+  platform === 'github' ? 'GitHub' : platform === 'jira' ? 'Jira' : 'Productive';
+
+const handleAppendCrossLinksToGithubIssue = async (
+  message: AppendCrossLinksToGithubIssueMessage,
+  sendResponse: (response: { success: boolean; error?: string }) => void,
+): Promise<void> => {
+  try {
+    const { repo, issueNumber, links } = message.payload;
+    if (!links?.length) {
+      sendResponse({ success: true });
+      return;
+    }
+    const [owner, repoName] = repo.split('/');
+    if (!owner || !repoName) {
+      sendResponse({ success: false, error: 'Invalid repo identifier' });
+      return;
+    }
+    const octokit = await getOctokit();
+    const { data: issue } = await octokit.issues.get({ owner, repo: repoName, issue_number: issueNumber });
+    const items = links
+      .map(l => `- **${trackerPlatformLabel(l.platform)}:** ${l.label ? `${l.label} — ` : ''}${l.url}`)
+      .join('\n');
+    const footer = `\n\n---\n\n### Linked tickets\n\n${items}\n`;
+    const newBody = `${issue.body ?? ''}${footer}`;
+    await octokit.issues.update({ owner, repo: repoName, issue_number: issueNumber, body: newBody });
+    sendResponse({ success: true });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to append cross-links' });
   }
 };
 
@@ -1840,6 +2016,7 @@ const handleFetchPageIssues = async (
         has_analysis: issue.labels?.some(
           (label: string | { name?: string }) => (typeof label === 'string' ? label : label?.name) === 'analyzed',
         ),
+        platform: 'github' as const,
       };
     });
 

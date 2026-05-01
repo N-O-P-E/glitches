@@ -564,6 +564,12 @@ const App = () => {
         dismiss();
       }
       if (message.type === 'ACTIVATE_RECORDING_OVERLAY') {
+        // Idempotent: the side panel broadcasts to every tab in the window
+        // and re-broadcasts on tab activation, so this message can arrive
+        // multiple times during a single recording. Skip the state reset
+        // when we're already in recording mode — otherwise switching back
+        // to a tab where the user had drawn strokes would wipe them.
+        if (recordingModeRef.current) return;
         // Recording mode: transparent overlay with pencil toolbar, no screenshot
         setRecordingMode(true);
         recordingModeRef.current = true;
@@ -1024,6 +1030,14 @@ const App = () => {
           chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'select' } });
           return;
         }
+        if (e.key === 'e' || e.key === 'E') {
+          e.preventDefault();
+          setActiveTool('eraser');
+          setEditingComment(null);
+          if (recordingModeRef.current) setRecordingPointerMode(false);
+          chrome.runtime.sendMessage({ type: 'TOOL_SWITCHED', payload: { tool: 'eraser' } });
+          return;
+        }
       }
     };
     // Use capture phase on the backdrop element
@@ -1049,6 +1063,12 @@ const App = () => {
         setRecordingPointerMode(false);
         setActiveTool('pencil');
         setCanvasSubTool('draw');
+      }
+      if (e.key === 'e' || e.key === 'E') {
+        e.preventDefault();
+        e.stopPropagation();
+        setRecordingPointerMode(false);
+        setActiveTool('eraser');
       }
     };
     window.addEventListener('keydown', handler, true);

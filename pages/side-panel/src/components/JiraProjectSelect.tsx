@@ -5,12 +5,13 @@ import type { JiraProject } from '@extension/shared';
 interface JiraProjectSelectProps {
   selected: string;
   onChange: (projectKey: string) => void;
+  error?: boolean;
 }
 
 const sortJiraProjects = (list: JiraProject[]) =>
   [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 
-export default function JiraProjectSelect({ selected, onChange }: JiraProjectSelectProps) {
+export default function JiraProjectSelect({ selected, onChange, error = false }: JiraProjectSelectProps) {
   const [projects, setProjects] = useState<JiraProject[]>([]);
   const [loading, setLoading] = useState(true);
   // Track whether the parent has provided a meaningful selection via props or storage
@@ -73,6 +74,7 @@ export default function JiraProjectSelect({ selected, onChange }: JiraProjectSel
       options={options}
       placeholder="Select a project"
       loading={loading && projects.length === 0}
+      error={error}
     />
   );
 }

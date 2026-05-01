@@ -17,9 +17,9 @@ const Gate = ({ children }: { children: ReactNode }) => {
 
   if (state.status === 'loading') {
     return (
-      <div style={{ padding: 24 }}>
-        <span>Loading…</span>
-      </div>
+      <section className="sidepanel-empty-state" aria-busy="true">
+        <span className="sidepanel-empty-state-text">Loading…</span>
+      </section>
     );
   }
 
@@ -34,27 +34,31 @@ const Gate = ({ children }: { children: ReactNode }) => {
     // explicitly if they ever need the welcome page.
     const welcomeUrl = chrome.runtime.getURL('welcome/index.html');
     return (
-      <div style={{ padding: 24 }}>
-        <span style={{ display: 'block', marginBottom: 12 }}>
-          You&apos;re signed out. Open the welcome tab to sign back in.
-        </span>
-        <a
-          href={welcomeUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          style={{
-            display: 'inline-block',
-            padding: '8px 14px',
-            borderRadius: 8,
-            background: 'var(--nope-accent)',
-            color: '#fff',
-            fontSize: 13,
-            fontWeight: 500,
-            textDecoration: 'none',
-          }}>
+      <section className="sidepanel-empty-state">
+        <div className="sidepanel-empty-state-icon-wrap">
+          <svg
+            width="24"
+            height="24"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true">
+            <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+            <polyline points="10 17 15 12 10 7" />
+            <line x1="15" y1="12" x2="3" y2="12" />
+          </svg>
+        </div>
+        <h2 className="sidepanel-empty-state-title">You&apos;re signed out</h2>
+        <p className="sidepanel-empty-state-text">
+          Open the welcome tab to sign back in and continue reporting issues.
+        </p>
+        <a href={welcomeUrl} target="_blank" rel="noopener noreferrer" className="sidepanel-empty-state-btn">
           Open welcome
         </a>
-      </div>
+      </section>
     );
   }
 

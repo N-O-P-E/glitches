@@ -153,6 +153,19 @@ export default function CreateIssueView({
   const [successUrl, setSuccessUrl] = useState('');
   const [autoFixResult, setAutoFixResult] = useState<string | null>(null);
   const [, setAutoFixError] = useState<string | null>(null);
+  // Field-level validation errors. Populated when the user clicks Submit with
+  // a required selection missing — the affected dropdown gets a red outline
+  // and a small inline message below it. Cleared per-field as soon as the
+  // user makes a selection.
+  const [validationErrors, setValidationErrors] = useState<Set<string>>(new Set());
+  const clearValidationError = useCallback((key: string) => {
+    setValidationErrors(prev => {
+      if (!prev.has(key)) return prev;
+      const next = new Set(prev);
+      next.delete(key);
+      return next;
+    });
+  }, []);
   const [submitResults, setSubmitResults] = useState<
     Array<{
       platform: 'github' | 'jira' | 'productive';
@@ -539,12 +552,31 @@ export default function CreateIssueView({
 
   const handleSubmit = useCallback(async () => {
     if (submitting) return;
-    if (githubSelected && !selectedRepo) return;
-    if (jiraSelected && !selectedJiraProject) return;
-    if (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) return;
-    if (jiraSelected && jiraMode === 'comment' && !recordingData && !captureDataRef.current) return;
-    if (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList)) return;
-    if (!githubSelected && !jiraSelected && !productiveSelected) return;
+    // Run validation up-front so a click on a "disabled-looking" submit
+    // surfaces concrete field-level feedback instead of being a silent
+    // no-op. Each entry maps to a dropdown / input that gets a red
+    // outline + inline hint below.
+    const errors = new Set<string>();
+    if (!githubSelected && !jiraSelected && !productiveSelected) errors.add('platforms');
+    if (githubSelected && !selectedRepo) errors.add('github-repo');
+    if (jiraSelected && !selectedJiraProject) errors.add('jira-project');
+    if (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) errors.add('jira-issue');
+    if (jiraSelected && jiraMode === 'comment' && !recordingData && !captureDataRef.current) {
+      errors.add('jira-capture');
+    }
+    if (productiveSelected && !selectedProductiveProject) errors.add('productive-project');
+    if (productiveSelected && !selectedProductiveTaskList) errors.add('productive-tasklist');
+    if (errors.size > 0) {
+      setValidationErrors(errors);
+      // Surface a top-level message too in case the missing field is off-screen.
+      setError(
+        errors.has('platforms')
+          ? 'Pick at least one platform to send this to.'
+          : 'Fill in the highlighted fields and try again.',
+      );
+      return;
+    }
+    setValidationErrors(new Set());
     setSubmitting(true);
     setError('');
 
@@ -552,15 +584,15 @@ export default function CreateIssueView({
       // If no capture data yet, request it from the content-UI overlay
       let data = captureDataRef.current;
       if (!data && recordingData) {
-        // Recording-only flow: take a quick screenshot as thumbnail for the issue
+        // Recording-only flow: the video IS the artifact — don't snapshot
+        // the active tab and pass it as a screenshot. Submit handlers treat
+        // missing screenshotDataUrl as "no screenshot section" so the issue
+        // body and platform attachments stay clean.
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
         const pageUrl = recordingData.pageUrl || tab?.url || '';
-        const screenshotDataUrl = tab?.windowId
-          ? await chrome.tabs.captureVisibleTab(tab.windowId, { format: 'jpeg', quality: 80 })
-          : '';
         data = {
-          screenshotDataUrl,
-          annotatedScreenshotDataUrl: screenshotDataUrl,
+          screenshotDataUrl: '',
+          annotatedScreenshotDataUrl: '',
           pageUrl,
           viewportWidth: window.screen.width,
           viewportHeight: window.screen.height,
@@ -604,6 +636,12 @@ export default function CreateIssueView({
         error?: string;
         autoFixResult?: string;
         autoFixError?: string;
+        // Identifiers used by the post-create cross-link phase. Only set on
+        // successful creates (Jira comment-mode never sets `issueKey`).
+        issueNumber?: number;
+        issueKey?: string;
+        taskId?: string;
+        repo?: string;
       }>[] = [];
 
       if (githubSelected) {
@@ -611,6 +649,7 @@ export default function CreateIssueView({
           const response = (await chrome.runtime.sendMessage({
             type: 'CREATE_ISSUE',
             payload: {
+              title: jiraTitle.trim() || undefined,
               description,
               screenshotDataUrl: data.screenshotDataUrl,
               annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
@@ -624,16 +663,24 @@ export default function CreateIssueView({
               assignee: selectedAssignee || undefined,
               branch: selectedBranch || undefined,
               autoFix: autoFixChecked && autoFixAvailable,
-              ...(recordingData?.videoUrl
+              // Always forward `videoDataUrl` when we have it — `handleCreateIssue`
+              // uses it as a third-tier fallback (release-asset upload from the
+              // background) when the side-panel uploads couldn't produce a
+              // public URL. `videoUrl` is only set when one of those uploads
+              // succeeded; either field alone is enough to surface the video.
+              ...(recordingData?.videoUrl || recordingData?.videoDataUrl
                 ? {
-                    videoUrl: recordingData.videoUrl,
-                    videoDurationMs: recordingData.durationMs,
+                    videoUrl: recordingData?.videoUrl,
+                    videoDataUrl: recordingData?.videoDataUrl,
+                    videoMimeType: recordingData?.mimeType,
+                    videoDurationMs: recordingData?.durationMs,
                   }
                 : {}),
             },
           })) as {
             success: boolean;
             issueUrl?: string;
+            issueNumber?: number;
             error?: string;
             autoFixResult?: string;
             autoFixError?: string;
@@ -645,6 +692,8 @@ export default function CreateIssueView({
             error: response?.error,
             autoFixResult: response?.autoFixResult,
             autoFixError: response?.autoFixError,
+            issueNumber: response?.issueNumber,
+            repo: selectedRepo,
           };
         })();
         promises.push(ghPromise);
@@ -656,6 +705,7 @@ export default function CreateIssueView({
           success: boolean;
           url?: string;
           error?: string;
+          issueKey?: string;
         }>(resolve => {
           chrome.runtime.sendMessage(
             {
@@ -687,6 +737,7 @@ export default function CreateIssueView({
                 success: !!res?.success,
                 url: res?.issueUrl,
                 error: res?.error,
+                issueKey: res?.issueKey,
               });
             },
           );
@@ -695,6 +746,17 @@ export default function CreateIssueView({
       }
 
       if (jiraSelected && jiraMode === 'comment') {
+        // Use the user's typed comment text as the Jira comment body. Fall
+        // back to the shared `description` state if `commentSegments` is
+        // empty — that happens when the user typed in the textarea before
+        // switching to comment mode (the Comment input is empty but the
+        // text they wrote is still in `description`).
+        const segmentsForComment =
+          commentSegments.length > 0
+            ? commentSegments
+            : description.trim()
+              ? [{ type: 'text' as const, text: description.trim() }]
+              : commentSegments;
         const commentPromise = new Promise<{
           platform: 'jira';
           success: boolean;
@@ -706,7 +768,7 @@ export default function CreateIssueView({
               type: 'ADD_JIRA_COMMENT',
               payload: {
                 issueKey: selectedJiraIssue,
-                segments: commentSegments,
+                segments: segmentsForComment,
                 annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
                 screenshotDataUrl: data.screenshotDataUrl,
                 videoDataUrl: recordingData?.videoDataUrl,
@@ -767,6 +829,78 @@ export default function CreateIssueView({
 
       // Run all platform submissions in parallel
       const results = await Promise.allSettled(promises);
+
+      // Cross-link phase: when 2+ creates succeeded, append a "Linked tickets"
+      // footer to each one's body/description pointing at the others. Jira
+      // comment-mode is excluded — it has no `issueKey` because we're posting
+      // to someone else's existing ticket and shouldn't rewrite its
+      // description. Failures here are non-fatal; the success screen still
+      // shows even if cross-linking partially fails.
+      type CreateSuccess =
+        | { platform: 'github'; url: string; repo: string; issueNumber: number }
+        | { platform: 'jira'; url: string; issueKey: string }
+        | { platform: 'productive'; url: string; taskId: string };
+      const successes: CreateSuccess[] = [];
+      for (const result of results) {
+        if (result.status !== 'fulfilled') continue;
+        const r = result.value;
+        if (!r.success || !r.url) continue;
+        if (r.platform === 'github' && r.repo && typeof r.issueNumber === 'number') {
+          successes.push({ platform: 'github', url: r.url, repo: r.repo, issueNumber: r.issueNumber });
+        } else if (r.platform === 'jira' && r.issueKey) {
+          successes.push({ platform: 'jira', url: r.url, issueKey: r.issueKey });
+        } else if (r.platform === 'productive' && r.taskId) {
+          successes.push({ platform: 'productive', url: r.url, taskId: r.taskId });
+        }
+      }
+      if (successes.length >= 2) {
+        const buildLinksFor = (current: CreateSuccess) =>
+          successes
+            .filter(s => s !== current)
+            .map(s => ({
+              platform: s.platform,
+              url: s.url,
+              label:
+                s.platform === 'github' ? `${s.repo}#${s.issueNumber}` : s.platform === 'jira' ? s.issueKey : undefined,
+            }));
+        const crossLinkPromises = successes.map(s => {
+          const links = buildLinksFor(s);
+          if (s.platform === 'github') {
+            return chrome.runtime.sendMessage({
+              type: 'APPEND_CROSS_LINKS_TO_GITHUB_ISSUE',
+              payload: { repo: s.repo, issueNumber: s.issueNumber, links },
+            });
+          }
+          if (s.platform === 'jira') {
+            return chrome.runtime.sendMessage({
+              type: 'APPEND_CROSS_LINKS_TO_JIRA_ISSUE',
+              payload: { issueKey: s.issueKey, links },
+            });
+          }
+          return chrome.runtime.sendMessage({
+            type: 'APPEND_CROSS_LINKS_TO_PRODUCTIVE_TASK',
+            payload: { taskId: s.taskId, links },
+          });
+        });
+        const linkResults = await Promise.allSettled(crossLinkPromises);
+        linkResults.forEach((res, idx) => {
+          if (res.status === 'rejected') {
+            console.warn('[VIR] Cross-link failed for', successes[idx].platform, res.reason);
+          } else if (
+            res.value &&
+            typeof res.value === 'object' &&
+            'success' in res.value &&
+            res.value.success === false
+          ) {
+            console.warn(
+              '[VIR] Cross-link failed for',
+              successes[idx].platform,
+              (res.value as { error?: string }).error,
+            );
+          }
+        });
+      }
+
       const errors: string[] = [];
       let finalUrl = '';
 
@@ -974,14 +1108,10 @@ export default function CreateIssueView({
     );
   }
 
-  const isSubmitDisabled =
-    submitting ||
-    (!githubSelected && !jiraSelected && !productiveSelected) ||
-    (githubSelected && !selectedRepo) ||
-    (jiraSelected && !selectedJiraProject) ||
-    (jiraSelected && jiraMode === 'comment' && !selectedJiraIssue) ||
-    (jiraSelected && jiraMode === 'comment' && !recordingData && !captureData) ||
-    (productiveSelected && (!selectedProductiveProject || !selectedProductiveTaskList));
+  // The button stays clickable when fields are missing — `handleSubmit` runs
+  // validation and pops field-level error styling so the user sees *what*
+  // needs filling rather than getting a silent no-op.
+  const isSubmitDisabled = submitting;
 
   const videoStatusClass =
     videoUploadStatus?.status === 'uploading'
@@ -1013,126 +1143,6 @@ export default function CreateIssueView({
           e.preventDefault();
           void handleSubmit();
         }}>
-        <SettingsCard title="Issue details">
-          <div className="card-section">
-            {videoUploadStatus && (
-              <div className={videoStatusClass}>
-                <span className="create-issue-video-status-label">
-                  {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
-                  {videoUploadStatus.status === 'success' && 'Recording ready'}
-                  {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
-                </span>
-                {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
-                  <a
-                    href={videoUploadStatus.videoUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="create-issue-video-status-link">
-                    Preview
-                  </a>
-                )}
-              </div>
-            )}
-            {(githubSelected || jiraConnected || productiveConnected) &&
-              !(jiraCommentMode && !githubSelected && !productiveSelected) && (
-                <>
-                  <label htmlFor="jira-title" className="create-issue-field-label">
-                    Title
-                  </label>
-                  <input
-                    id="jira-title"
-                    type="text"
-                    placeholder="Issue title..."
-                    value={jiraTitle}
-                    onChange={e => setJiraTitle(e.target.value)}
-                    className="create-issue-text-input"
-                    style={{ marginBottom: 'var(--nope-space-md)' }}
-                  />
-                </>
-              )}
-            <label htmlFor="issue-description" className="create-issue-field-label">
-              {jiraCommentMode ? 'Comment' : 'What happened?'}
-            </label>
-            {jiraCommentMode ? (
-              <MentionInput
-                projectKey={selectedJiraProject}
-                segments={commentSegments}
-                onChange={segs => {
-                  setCommentSegments(segs);
-                  setDescription(segmentsToText(segs));
-                }}
-                placeholder="Write a comment… type @ to mention someone"
-              />
-            ) : (
-              <textarea
-                id="issue-description"
-                placeholder="Describe what happened, what you expected, and how to reproduce it..."
-                value={description}
-                onChange={e => setDescription(e.target.value)}
-                className="create-issue-description-input"
-              />
-            )}
-          </div>
-
-          {liveBrowserMetadata && (
-            <section className="create-issue-environment">
-              <div className="create-issue-environment-header">
-                <button
-                  type="button"
-                  onClick={() => setEnvironmentExpanded(prev => !prev)}
-                  className="create-issue-environment-toggle"
-                  aria-expanded={environmentExpanded}>
-                  <span className="create-issue-environment-label">Environment</span>
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
-                    <path
-                      d="M6.75 9.75L12 15L17.25 9.75"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-                {jiraCommentMode && !githubSelected && !productiveSelected && (
-                  <label className="create-issue-environment-opt-in">
-                    <input
-                      type="checkbox"
-                      checked={commentIncludeEnvironment}
-                      onChange={e => setCommentIncludeEnvironment(e.target.checked)}
-                    />
-                    <span>Include in comment</span>
-                  </label>
-                )}
-              </div>
-
-              {environmentExpanded && (
-                <div className="create-issue-environment-content">
-                  <div className="create-issue-environment-panel">
-                    <div className="create-issue-environment-tags">
-                      <span className="create-issue-environment-tag">
-                        {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
-                      </span>
-                      <span className="create-issue-environment-tag">
-                        {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
-                      </span>
-                      <span className="create-issue-environment-tag">
-                        {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
-                        {liveBrowserMetadata.device.pixelRatio}x
-                      </span>
-                      <span className="create-issue-environment-tag">{liveBrowserMetadata.device.colorScheme}</span>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </section>
-          )}
-        </SettingsCard>
-
         <div className="sidepanel-connectors-card">
           <div className="card-header">
             <span className="card-header-title">Connectors</span>
@@ -1173,11 +1183,13 @@ export default function CreateIssueView({
                     <SearchableSelect
                       label="Repository"
                       value={selectedRepo}
+                      error={validationErrors.has('github-repo')}
                       onChange={repo => {
                         setSelectedRepo(repo);
                         setSelectedBranch('');
                         setBranches([]);
                         chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
+                        clearValidationError('github-repo');
                       }}
                       options={[...repos].sort(localeSort).map(r => ({
                         value: r,
@@ -1298,11 +1310,13 @@ export default function CreateIssueView({
                   <div className="create-issue-col create-issue-col--grow create-issue-col--relative">
                     <JiraProjectSelect
                       selected={selectedJiraProject}
+                      error={validationErrors.has('jira-project')}
                       onChange={key => {
                         setSelectedJiraProject(key);
                         setSelectedJiraEpic('');
                         setSelectedJiraIssue('');
                         chrome.storage.local.set({ selectedJiraProject: key });
+                        clearValidationError('jira-project');
                       }}
                     />
                   </div>
@@ -1393,7 +1407,11 @@ export default function CreateIssueView({
                   <JiraIssueSelect
                     projectKey={selectedJiraProject}
                     selected={selectedJiraIssue}
-                    onChange={setSelectedJiraIssue}
+                    error={validationErrors.has('jira-issue')}
+                    onChange={key => {
+                      setSelectedJiraIssue(key);
+                      clearValidationError('jira-issue');
+                    }}
                   />
                 )}
               </div>
@@ -1435,11 +1453,13 @@ export default function CreateIssueView({
                   <div className="create-issue-col create-issue-col--grow">
                     <ProductiveProjectSelect
                       selected={selectedProductiveProject}
+                      error={validationErrors.has('productive-project')}
                       onChange={id => {
                         setSelectedProductiveProject(id);
                         setSelectedProductiveTaskList('');
                         setSelectedProductiveAssignee('');
                         chrome.storage.local.set({ selectedProductiveProject: id });
+                        clearValidationError('productive-project');
                       }}
                     />
                   </div>
@@ -1447,9 +1467,11 @@ export default function CreateIssueView({
                     <ProductiveTaskListSelect
                       projectId={selectedProductiveProject}
                       selected={selectedProductiveTaskList}
+                      error={validationErrors.has('productive-tasklist')}
                       onChange={id => {
                         setSelectedProductiveTaskList(id);
                         chrome.storage.local.set({ selectedProductiveTaskList: id });
+                        clearValidationError('productive-tasklist');
                       }}
                     />
                   </div>
@@ -1472,6 +1494,126 @@ export default function CreateIssueView({
             </ConnectorFieldsWrap>
           ) : null}
         </div>
+
+        <SettingsCard title="Issue details">
+          <div className="card-section">
+            {videoUploadStatus && (
+              <div className={videoStatusClass}>
+                <span className="create-issue-video-status-label">
+                  {videoUploadStatus.status === 'uploading' && 'Processing recording...'}
+                  {videoUploadStatus.status === 'success' && 'Recording ready'}
+                  {videoUploadStatus.status === 'error' && 'Recording failed — issue will be created without video'}
+                </span>
+                {videoUploadStatus.status === 'success' && videoUploadStatus.videoUrl && (
+                  <a
+                    href={videoUploadStatus.videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="create-issue-video-status-link">
+                    Preview
+                  </a>
+                )}
+              </div>
+            )}
+            {(githubSelected || jiraConnected || productiveConnected) &&
+              !(jiraCommentMode && !githubSelected && !productiveSelected) && (
+                <>
+                  <label htmlFor="jira-title" className="create-issue-field-label">
+                    Title <span className="create-issue-field-label-hint">(optional)</span>
+                  </label>
+                  <input
+                    id="jira-title"
+                    type="text"
+                    placeholder="Issue title..."
+                    value={jiraTitle}
+                    onChange={e => setJiraTitle(e.target.value)}
+                    className="create-issue-text-input"
+                    style={{ marginBottom: 'var(--nope-space-md)' }}
+                  />
+                </>
+              )}
+            <label htmlFor="issue-description" className="create-issue-field-label">
+              {jiraCommentMode ? 'Comment' : 'What happened?'}
+            </label>
+            {jiraCommentMode ? (
+              <MentionInput
+                projectKey={selectedJiraProject}
+                segments={commentSegments}
+                onChange={segs => {
+                  setCommentSegments(segs);
+                  setDescription(segmentsToText(segs));
+                }}
+                placeholder="Write a comment… type @ to mention someone"
+              />
+            ) : (
+              <textarea
+                id="issue-description"
+                placeholder="Describe what happened, what you expected, and how to reproduce it..."
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+                className="create-issue-description-input"
+              />
+            )}
+          </div>
+
+          {liveBrowserMetadata && (
+            <section className="create-issue-environment">
+              <div className="create-issue-environment-header">
+                <button
+                  type="button"
+                  onClick={() => setEnvironmentExpanded(prev => !prev)}
+                  className="create-issue-environment-toggle"
+                  aria-expanded={environmentExpanded}>
+                  <span className="create-issue-environment-label">Environment</span>
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    className={`create-issue-environment-chevron ${environmentExpanded ? 'create-issue-environment-chevron--expanded' : ''}`}>
+                    <path
+                      d="M6.75 9.75L12 15L17.25 9.75"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </button>
+                {jiraCommentMode && !githubSelected && !productiveSelected && (
+                  <label className="create-issue-environment-opt-in">
+                    <input
+                      type="checkbox"
+                      checked={commentIncludeEnvironment}
+                      onChange={e => setCommentIncludeEnvironment(e.target.checked)}
+                    />
+                    <span>Include in comment</span>
+                  </label>
+                )}
+              </div>
+
+              {environmentExpanded && (
+                <div className="create-issue-environment-content">
+                  <div className="create-issue-environment-panel">
+                    <div className="create-issue-environment-tags">
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.browser.name} {liveBrowserMetadata.browser.version}
+                      </span>
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.os.name} {liveBrowserMetadata.os.version}
+                      </span>
+                      <span className="create-issue-environment-tag">
+                        {liveBrowserMetadata.device.screenWidth}×{liveBrowserMetadata.device.screenHeight} @
+                        {liveBrowserMetadata.device.pixelRatio}x
+                      </span>
+                      <span className="create-issue-environment-tag">{liveBrowserMetadata.device.colorScheme}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+        </SettingsCard>
 
         {error && (
           <div className="create-issue-error-banner" role="alert">

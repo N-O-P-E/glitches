@@ -116,9 +116,39 @@ export interface FetchBranchesResponse {
   error?: string;
 }
 
+/**
+ * A tracker URL that should be cross-linked from another tracker's issue body
+ * when a single Glitches submission creates issues in multiple platforms at
+ * once (e.g. GitHub + Jira + Productive). Each platform's append handler
+ * formats `links` to match its own description format.
+ */
+export interface LinkedTracker {
+  platform: 'github' | 'jira' | 'productive';
+  url: string;
+  /** Human-readable identifier shown next to the link (e.g. 'owner/repo#123', 'PROJ-456'). */
+  label?: string;
+}
+
+export interface AppendCrossLinksToGithubIssueMessage {
+  type: 'APPEND_CROSS_LINKS_TO_GITHUB_ISSUE';
+  payload: { repo: string; issueNumber: number; links: LinkedTracker[] };
+}
+
+export interface AppendCrossLinksToJiraIssueMessage {
+  type: 'APPEND_CROSS_LINKS_TO_JIRA_ISSUE';
+  payload: { issueKey: string; links: LinkedTracker[] };
+}
+
+export interface AppendCrossLinksToProductiveTaskMessage {
+  type: 'APPEND_CROSS_LINKS_TO_PRODUCTIVE_TASK';
+  payload: { taskId: string; links: LinkedTracker[] };
+}
+
 export interface CreateIssueMessage {
   type: 'CREATE_ISSUE';
   payload: {
+    /** Optional user-provided title. When omitted, the background derives one from `description`. */
+    title?: string;
     description: string;
     screenshotDataUrl: string;
     annotatedScreenshotDataUrl: string;
@@ -135,6 +165,16 @@ export interface CreateIssueMessage {
     autoFix?: boolean;
     videoUrl?: string;
     videoDurationMs?: number;
+    /**
+     * Raw video bytes as a data URL. Used as a fallback when the side-panel-
+     * side upload (user-attachments → release-asset) couldn't produce a
+     * `videoUrl` — `handleCreateIssue` re-uploads it to a release asset so
+     * the GitHub issue still gets a download link instead of silently
+     * dropping the recording.
+     */
+    videoDataUrl?: string;
+    /** MIME type of the video data URL (e.g. 'video/webm;codecs=vp9,opus'). */
+    videoMimeType?: string;
   };
 }
 
@@ -157,10 +197,24 @@ export interface PageIssue {
   description?: string;
   screenshot_url?: string;
   has_analysis?: boolean;
+  /** Origin tracker. Defaults to 'github' for back-compat with cached entries. */
+  platform?: 'github' | 'jira' | 'productive';
+  /** Display identifier for non-numeric trackers (e.g. 'PROJ-123' for Jira, task UUID for Productive). */
+  key?: string;
 }
 
 export interface FetchPageIssuesMessage {
   type: 'FETCH_PAGE_ISSUES';
+  payload: { pageUrl: string };
+}
+
+export interface FetchPageIssuesJiraMessage {
+  type: 'FETCH_PAGE_ISSUES_JIRA';
+  payload: { pageUrl: string };
+}
+
+export interface FetchPageIssuesProductiveMessage {
+  type: 'FETCH_PAGE_ISSUES_PRODUCTIVE';
   payload: { pageUrl: string };
 }
 
@@ -307,6 +361,11 @@ export type ExtensionMessage =
   | RecordingCompleteMessage
   | RecordingStatusMessage
   | OffscreenReadyMessage
+  | AppendCrossLinksToGithubIssueMessage
+  | AppendCrossLinksToJiraIssueMessage
+  | AppendCrossLinksToProductiveTaskMessage
+  | FetchPageIssuesJiraMessage
+  | FetchPageIssuesProductiveMessage
   | JiraMessage
   | ProductiveMessage;
 

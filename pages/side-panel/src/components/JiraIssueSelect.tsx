@@ -6,9 +6,10 @@ interface JiraIssueSelectProps {
   projectKey: string;
   selected: string;
   onChange: (issueKey: string) => void;
+  error?: boolean;
 }
 
-export default function JiraIssueSelect({ projectKey, selected, onChange }: JiraIssueSelectProps) {
+export default function JiraIssueSelect({ projectKey, selected, onChange, error = false }: JiraIssueSelectProps) {
   const [issues, setIssues] = useState<JiraIssueSummary[]>([]);
   const [loading, setLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
@@ -85,6 +86,7 @@ export default function JiraIssueSelect({ projectKey, selected, onChange }: Jira
           options={options}
           placeholder={loading ? 'Loading recent tickets…' : 'Select an issue…'}
           loading={loading}
+          error={error}
         />
       </div>
     </section>

@@ -1,6 +1,11 @@
 import type {
   AddJiraCommentMessage,
   AddJiraCommentResponse,
+  AppendCrossLinksToJiraIssueMessage,
+  FetchPageIssuesJiraMessage,
+  FetchPageIssuesResponse,
+  LinkedTracker,
+  PageIssue,
   CheckJiraStatusResponse,
   CreateJiraEpicMessage,
   CreateJiraEpicResponse,
@@ -107,6 +112,24 @@ const adfCodeBlock = (code: string, language = ''): AdfNode => ({
 });
 
 /**
+ * Embed a Jira issue attachment inline using the external-media variant. The
+ * `type: 'file'` form requires a Media Services UUID + collection — REST API
+ * attachments don't carry those, so Jira rejects the comment. `type:
+ * 'external'` lets us point at the attachment's `content` URL directly and
+ * Jira's renderer fetches/embeds it with the user's session.
+ */
+const adfMediaSingleExternal = (url: string): AdfNode => ({
+  type: 'mediaSingle',
+  attrs: { layout: 'center' },
+  content: [
+    {
+      type: 'media',
+      attrs: { type: 'external', url },
+    },
+  ],
+});
+
+/**
  * Build the Atlassian Document Format body for a JIRA issue from the
  * captured data. The screenshot is expected to be uploaded as an attachment
  * separately — this function only builds the description body.
@@ -138,9 +161,11 @@ const buildAdfBody = (payload: CreateJiraIssueMessage['payload']): AdfNode => {
     }
   }
 
-  // --- Screenshot ---
-  nodes.push(adfHeading('Screenshot', 2));
-  nodes.push(adfParagraph(adfText('(Screenshot attached below)')));
+  // --- Screenshot --- (skipped when this is a recording-only submission)
+  if (payload.annotatedScreenshotDataUrl) {
+    nodes.push(adfHeading('Screenshot', 2));
+    nodes.push(adfParagraph(adfText('(Screenshot attached below)')));
+  }
 
   // --- Description ---
   nodes.push(adfHeading('Description', 2));
@@ -742,20 +767,24 @@ const handleCreateJiraIssue = async (
       'X-Atlassian-Token': 'no-check',
     };
 
-    try {
-      const screenshotBlob = dataUrlToBlob(annotatedScreenshotDataUrl);
-      const formData = new FormData();
-      formData.append('file', screenshotBlob, `screenshot-${created.key}.jpg`);
+    // Skip the screenshot attachment in recording-only flows where the
+    // side panel intentionally didn't capture one.
+    if (annotatedScreenshotDataUrl) {
+      try {
+        const screenshotBlob = dataUrlToBlob(annotatedScreenshotDataUrl);
+        const formData = new FormData();
+        formData.append('file', screenshotBlob, `screenshot-${created.key}.jpg`);
 
-      // Must NOT set Content-Type — browser sets it with the correct multipart boundary
-      await fetch(attachmentUrl, {
-        method: 'POST',
-        headers: attachmentHeaders,
-        body: formData,
-      });
-      // Attachment errors are non-fatal — issue is already created
-    } catch {
-      // Attachment upload failed — issue still created, continue
+        // Must NOT set Content-Type — browser sets it with the correct multipart boundary
+        await fetch(attachmentUrl, {
+          method: 'POST',
+          headers: attachmentHeaders,
+          body: formData,
+        });
+        // Attachment errors are non-fatal — issue is already created
+      } catch {
+        // Attachment upload failed — issue still created, continue
+      }
     }
 
     // --- Attach video ---
@@ -833,7 +862,14 @@ const handleFetchJiraProjectIssues = async (
 };
 
 /** Build ADF for a comment body: mention-aware text + optional attachments/environment sections */
-const buildCommentAdf = (payload: AddJiraCommentMessage['payload']): AdfNode => {
+interface CommentMediaIds {
+  /** Attachment ref for the screenshot, if it was uploaded BEFORE building the ADF. */
+  screenshot?: JiraAttachmentRef;
+  /** Attachment ref for the recording, if it was uploaded BEFORE building the ADF. */
+  video?: JiraAttachmentRef;
+}
+
+const buildCommentAdf = (payload: AddJiraCommentMessage['payload'], media?: CommentMediaIds): AdfNode => {
   const {
     segments,
     videoDataUrl,
@@ -876,18 +912,28 @@ const buildCommentAdf = (payload: AddJiraCommentMessage['payload']): AdfNode => 
   void paragraphChildren;
 
   // --- Recording ---
-  if (videoDataUrl || videoUrl) {
+  // Prefer inline embed (external-media `mediaSingle`) when we have a content
+  // URL back from the attachment upload. Fall back to a clickable link to the
+  // attachment when we have only the URL, and finally to the placeholder
+  // text when even the upload failed.
+  if (media?.video?.contentUrl) {
     const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
     nodes.push(adfHeading(`Recording${durationSec ? ` (${durationSec}s)` : ''}`, 3));
-    if (videoDataUrl) {
-      nodes.push(adfParagraph(adfText('See attached recording.')));
-    } else if (videoUrl) {
+    nodes.push(adfMediaSingleExternal(media.video.contentUrl));
+  } else if (videoDataUrl || videoUrl) {
+    const durationSec = videoDurationMs ? Math.round(videoDurationMs / 1000) : 0;
+    nodes.push(adfHeading(`Recording${durationSec ? ` (${durationSec}s)` : ''}`, 3));
+    if (videoUrl) {
       nodes.push(adfParagraph(adfLink(`Watch recording${durationSec ? ` (${durationSec}s)` : ''}`, videoUrl)));
+    } else {
+      nodes.push(adfParagraph(adfText('See attached recording.')));
     }
   }
 
   // --- Screenshot ---
-  if (annotatedScreenshotDataUrl) {
+  if (media?.screenshot?.contentUrl) {
+    nodes.push(adfMediaSingleExternal(media.screenshot.contentUrl));
+  } else if (annotatedScreenshotDataUrl) {
     nodes.push(adfHeading('Screenshot', 3));
     nodes.push(adfParagraph(adfText('Screenshot in the attachments.')));
   }
@@ -911,7 +957,63 @@ const buildCommentAdf = (payload: AddJiraCommentMessage['payload']): AdfNode => 
   return adfDoc(nodes);
 };
 
-/** Add a comment to an existing JIRA issue, optionally with attachments */
+interface JiraAttachmentRef {
+  id: string;
+  /**
+   * User-facing `/secure/attachment/{id}/{filename}` URL — auth'd via session
+   * cookies, which is what Jira's renderer has when it tries to preview the
+   * inline `mediaSingle` embed in a comment. (The REST `/attachment/content`
+   * URL Jira returns in the upload response requires API-token auth, so the
+   * renderer can't fetch it and falls back to "Preview unavailable".)
+   */
+  contentUrl: string;
+  filename: string;
+}
+
+/**
+ * POST a single attachment to a Jira issue and return its id, the secure
+ * (session-auth'd) URL to it, and the filename Jira chose. The URL is what
+ * `mediaSingle/media` references via `type: 'external'` to render the
+ * screenshot / recording inline in the comment body rather than leaving it
+ * stranded in the attachments tab.
+ */
+const uploadJiraAttachment = async (
+  issueKey: string,
+  blob: Blob,
+  filename: string,
+): Promise<JiraAttachmentRef | null> => {
+  try {
+    const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
+      'jiraDomain',
+      'jiraEmail',
+      'jiraToken',
+    ]);
+    const credentials = btoa(`${jiraEmail as string}:${jiraToken as string}`);
+    const attachmentUrl = `https://${jiraDomain as string}/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`;
+    const headers = {
+      Authorization: `Basic ${credentials}`,
+      Accept: 'application/json',
+      'X-Atlassian-Token': 'no-check',
+    };
+    const formData = new FormData();
+    formData.append('file', blob, filename);
+    const res = await fetch(attachmentUrl, { method: 'POST', headers, body: formData });
+    if (!res.ok) return null;
+    const data = (await res.json()) as Array<{ id?: string | number; filename?: string }> | undefined;
+    const item = data?.[0];
+    if (!item || item.id == null) return null;
+    const safeFilename = item.filename ?? filename;
+    return {
+      id: String(item.id),
+      contentUrl: `https://${jiraDomain as string}/secure/attachment/${item.id}/${encodeURIComponent(safeFilename)}`,
+      filename: safeFilename,
+    };
+  } catch {
+    return null;
+  }
+};
+
+/** Add a comment to an existing JIRA issue, embedding the screenshot / recording inline. */
 const handleAddJiraComment = async (
   message: AddJiraCommentMessage,
   sendResponse: (response: AddJiraCommentResponse) => void,
@@ -923,12 +1025,45 @@ const handleAddJiraComment = async (
       return;
     }
 
-    const adfBody = buildCommentAdf(message.payload);
+    // Upload attachments FIRST so we can reference each one's content URL
+    // inside the comment ADF — `media` with `type: 'external'` is what makes
+    // Jira render them inline in the comment body instead of leaving them
+    // stranded in the attachments tab. Both uploads are best-effort; if
+    // either fails we still post the comment, falling back to a link or
+    // text placeholder.
+    let screenshot: JiraAttachmentRef | undefined;
+    let video: JiraAttachmentRef | undefined;
 
-    const res = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment`, {
-      method: 'POST',
-      body: JSON.stringify({ body: adfBody }),
-    });
+    if (annotatedScreenshotDataUrl) {
+      const blob = dataUrlToBlob(annotatedScreenshotDataUrl);
+      const ref = await uploadJiraAttachment(issueKey, blob, `screenshot-${issueKey}-${Date.now()}.jpg`);
+      if (ref) screenshot = ref;
+    }
+    if (videoDataUrl) {
+      const blob = dataUrlToBlob(videoDataUrl);
+      const ext = blob.type.includes('mp4') ? 'mp4' : 'webm';
+      const ref = await uploadJiraAttachment(issueKey, blob, `recording-${issueKey}-${Date.now()}.${ext}`);
+      if (ref) video = ref;
+    }
+
+    const buildBody = (withMedia: boolean): AdfNode =>
+      buildCommentAdf(message.payload, withMedia ? { screenshot, video } : undefined);
+
+    const postComment = (body: AdfNode) =>
+      jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment`, {
+        method: 'POST',
+        body: JSON.stringify({ body }),
+      });
+
+    // First attempt: inline-embed via external-media URLs. If a Jira
+    // deployment rejects the ADF (some validators are strict on media
+    // nodes), retry once with the legacy text-placeholder ADF so the
+    // comment still posts and the attachments are at least listed.
+    const hasMedia = !!(screenshot || video);
+    let res = await postComment(buildBody(hasMedia));
+    if (!res.ok && hasMedia && (res.status === 400 || res.status === 422)) {
+      res = await postComment(buildBody(false));
+    }
     if (!res.ok) {
       const text = await res.text();
       sendResponse({ success: false, error: `Failed to add comment: ${res.status} ${text}` });
@@ -936,50 +1071,209 @@ const handleAddJiraComment = async (
     }
     const created = (await res.json()) as { id: string };
 
-    const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
-      'jiraDomain',
-      'jiraEmail',
-      'jiraToken',
-    ]);
+    const { jiraDomain } = await chrome.storage.local.get('jiraDomain');
     const issueUrl = `https://${jiraDomain as string}/browse/${issueKey}`;
     const commentUrl = `${issueUrl}?focusedCommentId=${created.id}`;
-
-    // --- Attachments (attached to the issue itself; JIRA embeds them in-comment via thumbnails) ---
-    if (annotatedScreenshotDataUrl || videoDataUrl) {
-      const credentials = btoa(`${jiraEmail as string}:${jiraToken as string}`);
-      const attachmentUrl = `https://${jiraDomain as string}/rest/api/3/issue/${encodeURIComponent(issueKey)}/attachments`;
-      const attachmentHeaders = {
-        Authorization: `Basic ${credentials}`,
-        Accept: 'application/json',
-        'X-Atlassian-Token': 'no-check',
-      };
-
-      if (annotatedScreenshotDataUrl) {
-        try {
-          const screenshotBlob = dataUrlToBlob(annotatedScreenshotDataUrl);
-          const formData = new FormData();
-          formData.append('file', screenshotBlob, `screenshot-${issueKey}-${Date.now()}.jpg`);
-          await fetch(attachmentUrl, { method: 'POST', headers: attachmentHeaders, body: formData });
-        } catch {
-          // non-fatal
-        }
-      }
-      if (videoDataUrl) {
-        try {
-          const videoBlob = dataUrlToBlob(videoDataUrl);
-          const ext = videoBlob.type.includes('mp4') ? 'mp4' : 'webm';
-          const videoFormData = new FormData();
-          videoFormData.append('file', videoBlob, `recording-${issueKey}-${Date.now()}.${ext}`);
-          await fetch(attachmentUrl, { method: 'POST', headers: attachmentHeaders, body: videoFormData });
-        } catch {
-          // non-fatal
-        }
-      }
-    }
-
     sendResponse({ success: true, issueUrl, commentUrl, commentId: created.id });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to add comment.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Page-issues lookup — surface "[Visual]" Jira issues whose description
+// references the page the user is currently viewing. Mirrors the GitHub
+// FETCH_PAGE_ISSUES handler so the side panel can fan out to every connected
+// tracker and merge the results.
+// ---------------------------------------------------------------------------
+
+const normalizeHostnameForLookup = (hostname: string): string => hostname.toLowerCase().replace(/^www\./, '');
+
+const normalizePathnameForLookup = (pathname: string): string => {
+  const trimmed = pathname.trim();
+  if (!trimmed || trimmed === '/') return '/';
+  const withoutTrailingSlash = trimmed.replace(/\/+$/, '');
+  return withoutTrailingSlash || '/';
+};
+
+/** Walk an ADF subtree and collect every URL referenced by `link` marks or `text` runs. */
+const collectAdfUrls = (node: AdfNode | undefined | null, urls: string[] = []): string[] => {
+  if (!node) return urls;
+  if (node.marks) {
+    for (const mark of node.marks) {
+      const href = (mark.attrs as { href?: string } | undefined)?.href;
+      if (typeof href === 'string') urls.push(href);
+    }
+  }
+  if (typeof node.text === 'string') {
+    const matches = node.text.match(/https?:\/\/[^\s)\]]+/g);
+    if (matches) urls.push(...matches);
+  }
+  if (Array.isArray(node.content)) {
+    for (const child of node.content) collectAdfUrls(child, urls);
+  }
+  return urls;
+};
+
+interface JiraSearchIssue {
+  id: string;
+  key: string;
+  fields?: {
+    summary?: string;
+    status?: { name?: string; statusCategory?: { key?: string } };
+    description?: AdfNode | null;
+    created?: string;
+    reporter?: { displayName?: string; avatarUrls?: { '24x24'?: string; '48x48'?: string } };
+    issuetype?: { name?: string };
+  };
+}
+
+interface JiraSearchResponse {
+  issues?: JiraSearchIssue[];
+}
+
+const mapJiraResultsToPageIssues = (
+  issues: JiraSearchIssue[],
+  jiraDomain: string,
+  normalizedHostname: string,
+  normalizedPathname: string,
+): PageIssue[] => {
+  const out: PageIssue[] = [];
+  for (const issue of issues) {
+    const desc = issue.fields?.description ?? null;
+    const urls = collectAdfUrls(desc);
+    const matched = urls.some(raw => {
+      try {
+        const u = new URL(raw);
+        return (
+          normalizeHostnameForLookup(u.hostname) === normalizedHostname &&
+          normalizePathnameForLookup(u.pathname) === normalizedPathname
+        );
+      } catch {
+        return false;
+      }
+    });
+    if (!matched) continue;
+    const stateKey = issue.fields?.status?.statusCategory?.key ?? '';
+    const statusName = issue.fields?.status?.name?.toLowerCase() ?? '';
+    const isClosed = stateKey === 'done' || statusName === 'done' || statusName === 'closed';
+    out.push({
+      number: 0,
+      key: issue.key,
+      title: issue.fields?.summary ?? issue.key,
+      state: isClosed ? 'closed' : 'open',
+      html_url: `https://${jiraDomain}/browse/${issue.key}`,
+      created_at: issue.fields?.created ?? new Date().toISOString(),
+      author: issue.fields?.reporter?.displayName,
+      author_avatar: issue.fields?.reporter?.avatarUrls?.['24x24'] ?? issue.fields?.reporter?.avatarUrls?.['48x48'],
+      platform: 'jira',
+    });
+  }
+  return out;
+};
+
+const handleFetchPageIssuesJira = async (
+  message: FetchPageIssuesJiraMessage,
+  sendResponse: (response: FetchPageIssuesResponse) => void,
+): Promise<void> => {
+  try {
+    let normalizedHostname = '';
+    let normalizedPathname = '';
+    try {
+      const url = new URL(message.payload.pageUrl);
+      normalizedHostname = normalizeHostnameForLookup(url.hostname);
+      normalizedPathname = normalizePathnameForLookup(url.pathname);
+    } catch {
+      sendResponse({ success: false, error: 'Invalid page URL' });
+      return;
+    }
+
+    const { jiraDomain } = await chrome.storage.local.get('jiraDomain');
+    if (typeof jiraDomain !== 'string' || !jiraDomain) {
+      sendResponse({ success: true, issues: [] });
+      return;
+    }
+
+    // JQL text search hits the tokenized index — full URLs containing slashes
+    // and dots don't match cleanly, so we search by the bare hostname and do
+    // strict hostname+path matching client-side against each issue's ADF.
+    const jql = `summary ~ "Visual" AND text ~ "${normalizedHostname.replace(/"/g, '\\"')}"`;
+    const params = new URLSearchParams({
+      jql,
+      fields: 'summary,status,description,created,reporter,issuetype',
+      maxResults: '50',
+    });
+    let searchRes = await jiraFetch(`/rest/api/3/search/jql?${params.toString()}`);
+    if (!searchRes.ok) {
+      // Older Jira deployments still use the legacy /search endpoint.
+      searchRes = await jiraFetch(`/rest/api/3/search?${params.toString()}`);
+      if (!searchRes.ok) {
+        sendResponse({ success: true, issues: [] });
+        return;
+      }
+    }
+    const data = (await searchRes.json()) as JiraSearchResponse;
+    sendResponse({
+      success: true,
+      issues: mapJiraResultsToPageIssues(data.issues ?? [], jiraDomain, normalizedHostname, normalizedPathname),
+    });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to fetch Jira page issues.' });
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Cross-link append (used when one Glitches submission creates issues across
+// multiple trackers; each issue's description gets a "Linked tickets" footer
+// pointing at the others).
+// ---------------------------------------------------------------------------
+
+const platformDisplayName = (platform: LinkedTracker['platform']): string =>
+  platform === 'github' ? 'GitHub' : platform === 'jira' ? 'Jira' : 'Productive';
+
+const buildCrossLinkAdfBlocks = (links: LinkedTracker[]): AdfNode[] => [
+  { type: 'rule' },
+  adfHeading('Linked tickets', 3),
+  adfBulletList(
+    links.map(l => [
+      adfText(`${platformDisplayName(l.platform)}: `, [{ type: 'strong' }]),
+      adfLink(l.label ? `${l.label} (${l.url})` : l.url, l.url),
+    ]),
+  ),
+];
+
+const handleAppendCrossLinksToJiraIssue = async (
+  message: AppendCrossLinksToJiraIssueMessage,
+  sendResponse: (response: { success: boolean; error?: string }) => void,
+): Promise<void> => {
+  try {
+    const { issueKey, links } = message.payload;
+    if (!links?.length) {
+      sendResponse({ success: true });
+      return;
+    }
+    // Fetch current ADF description so we can append rather than replace.
+    const getRes = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}?fields=description`);
+    if (!getRes.ok) {
+      sendResponse({ success: false, error: `Failed to fetch issue: ${getRes.status}` });
+      return;
+    }
+    const existing = (await getRes.json()) as { fields?: { description?: AdfNode | null } };
+    const existingDescription = existing.fields?.description;
+    const existingContent: AdfNode[] = Array.isArray(existingDescription?.content) ? existingDescription!.content! : [];
+    const newDescription = adfDoc([...existingContent, ...buildCrossLinkAdfBlocks(links)]);
+    const putRes = await jiraFetch(`/rest/api/3/issue/${encodeURIComponent(issueKey)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ fields: { description: newDescription } }),
+    });
+    if (!putRes.ok) {
+      const text = await putRes.text();
+      sendResponse({ success: false, error: `Failed to update issue: ${putRes.status} ${text}` });
+      return;
+    }
+    sendResponse({ success: true });
+  } catch (err) {
+    sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to append cross-links' });
   }
 };
 
@@ -1002,4 +1296,6 @@ export {
   handleCreateJiraEpic,
   handleCreateJiraIssue,
   handleAddJiraComment,
+  handleAppendCrossLinksToJiraIssue,
+  handleFetchPageIssuesJira,
 };

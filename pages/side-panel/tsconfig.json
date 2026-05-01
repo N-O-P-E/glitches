@@ -5,7 +5,7 @@
     "paths": {
       "@src/*": ["src/*"]
     },
-    "types": ["chrome", "node"]
+    "types": ["chrome", "node", "dom-mediacapture-transform"]
   },
   "include": ["src", "vite.config.mts", "tailwind.config.ts"]
 }

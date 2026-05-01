@@ -6,9 +6,10 @@ import type { ProductiveProject } from '@extension/shared';
 interface ProductiveProjectSelectProps {
   selected: string;
   onChange: (projectId: string) => void;
+  error?: boolean;
 }
 
-export default function ProductiveProjectSelect({ selected, onChange }: ProductiveProjectSelectProps) {
+export default function ProductiveProjectSelect({ selected, onChange, error = false }: ProductiveProjectSelectProps) {
   const [projects, setProjects] = useState<ProductiveProject[]>([]);
   const [loading, setLoading] = useState(true);
   const calledOnChange = useRef(false);
@@ -49,6 +50,7 @@ export default function ProductiveProjectSelect({ selected, onChange }: Producti
       options={projects.map(p => ({ value: p.id, label: p.name }))}
       placeholder="Select project..."
       loading={loading && projects.length === 0}
+      error={error}
     />
   );
 }
