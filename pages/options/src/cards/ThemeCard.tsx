@@ -201,8 +201,8 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                   className="group flex cursor-pointer items-center gap-[var(--nope-space-sm)] rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] text-left transition-colors"
                   style={{
                     background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
-                    borderColor: active ? f.accent : 'var(--nope-border)',
-                    boxShadow: active ? `0 0 0 1px ${f.accent}33` : 'none',
+                    borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',
+                    boxShadow: active ? 'var(--nope-card-active-glow)' : 'none',
                     minWidth: 0,
                   }}>
                   <span
@@ -235,7 +235,7 @@ const ThemeCard = forwardRef<HTMLElement, Record<string, never>>((_, ref) => {
                 <button
                   key={m.value}
                   onClick={() => selectMode(m.value)}
-                  className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-lg)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
+                  className="relative flex cursor-pointer items-center gap-[var(--nope-space-sm)] overflow-hidden rounded-[var(--nope-radius-md)] border px-[var(--nope-space-md)] py-[var(--nope-space-sm)] transition-all"
                   style={{
                     background: active ? 'var(--nope-bg)' : 'var(--nope-bg-secondary)',
                     borderColor: active ? 'var(--nope-accent-50)' : 'var(--nope-border)',

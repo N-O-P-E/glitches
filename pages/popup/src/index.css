@@ -11,3 +11,54 @@ body {
   width: 340px;
   min-height: fit-content;
 }
+
+/* Popup background layers — static dot grid (no cursor-following highlight,
+   the popup is too small for it) and a top fade so content reads "lifted"
+   off the canvas below the header. Mirrors `.sidepanel-shell-gradient` and
+   the base layer of `<DotGridBackground />` in the side panel. */
+.popup-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.popup-dots {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: var(--nope-grid-opacity);
+  background-image: radial-gradient(
+    circle,
+    var(--nope-grid-dot-color) var(--nope-grid-dot-size),
+    transparent var(--nope-grid-dot-size)
+  );
+  background-size: var(--nope-grid-gap) var(--nope-grid-gap);
+}
+
+.popup-top-fade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 140px;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--nope-bg) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.popup-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* Tool & mic buttons share `.sidepanel-tool-btn` / `.home-mic-toggle`
+   classes with the side panel. Their hover state uses translucent accent
+   tints (`--nope-accent-5`), which look fine on the side panel's solid
+   card background but let the popup's dot-grid bleed through. Overlay an
+   opaque `bg-secondary` base so the buttons stay visually solid on hover
+   in the popup only — `color-mix` with the same 5% accent on top of the
+   surface preserves the side panel's visual weight. */
+.popup-shell .sidepanel-tool-btn:hover:not(:disabled):not(.sidepanel-tool-btn--active),
+.popup-shell .home-mic-toggle:hover:not(.home-mic-toggle--enabled) {
+  background: color-mix(in srgb, var(--nope-accent) 5%, var(--nope-bg-secondary));
+}

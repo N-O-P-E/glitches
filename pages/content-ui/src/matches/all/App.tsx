@@ -1590,6 +1590,14 @@ const App = () => {
     return '24px';
   };
   const toolbarBottom = getToolbarBottom();
+  // Shrink the screenshot/modal when the toolbar gets pushed up (e.g.
+  // Shopify preview bar adds ~86px of bottom chrome). The screenshot is
+  // centered in the backdrop, so capping its max-height by the same amount
+  // the toolbar moved up automatically leaves matching breathing room at
+  // the top — no positional juggling needed.
+  const toolbarBottomPx = parseInt(toolbarBottom, 10) || 24;
+  const screenshotShrink = Math.max(0, toolbarBottomPx - 24);
+  const screenshotMaxHeight = `calc(85vh - ${screenshotShrink}px)`;
   const strokeColors = getStrokeColors();
   const overlayMuted = overlayTheme.textTertiary ?? overlayTheme.textSecondary;
   const overlayControlHover = overlayTheme.interactionHover ?? 'rgba(255, 255, 255, 0.08)';
@@ -1779,7 +1787,7 @@ const App = () => {
                     inset: 0,
                     pointerEvents: recordingPointerMode ? 'none' : 'auto',
                   }
-                : styles.screenshotContainer
+                : { ...styles.screenshotContainer, maxHeight: screenshotMaxHeight }
             }
             onClick={e => {
               if (!recordingMode) e.stopPropagation();
@@ -1826,6 +1834,7 @@ const App = () => {
                 alt="Page screenshot"
                 style={{
                   ...styles.screenshot,
+                  maxHeight: screenshotMaxHeight,
                   cursor:
                     activeTool === 'eraser'
                       ? CURSOR_ERASER

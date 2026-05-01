@@ -193,14 +193,7 @@ a {
 }
 
 /* Icon button hover states */
-.icon-btn {
-  transition: all 0.15s ease;
-}
-.icon-btn:hover {
-  background: var(--bg-hover) !important;
-  border-color: var(--border-default) !important;
-  color: var(--text-primary) !important;
-}
+/* `.icon-btn` lives in @extension/ui/global.css now (popup reuses it). */
 
 /* Settings row hover */
 .settings-row > span:first-child {
@@ -323,63 +316,9 @@ a {
   padding-bottom: 72px;
 }
 
-.sidepanel-card {
-  background: var(--nope-bg-secondary);
-  border: 1px solid var(--nope-border);
-  border-radius: var(--nope-radius-2xl);
-  overflow: hidden;
-}
-
-.home-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.home-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.home-title {
-  margin: 0;
-  color: var(--nope-text-primary);
-  font-size: 20px;
-  font-weight: var(--nope-font-semibold);
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-}
-
-.home-subtitle {
-  margin: 4px 0 0;
-  color: var(--nope-text-tertiary);
-  font-size: var(--nope-text-xs);
-  letter-spacing: -0.01em;
-}
-
-.home-settings-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: 10px;
-  border: 1px solid var(--nope-border);
-  background: var(--nope-bg-secondary);
-  color: var(--nope-text-tertiary);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  flex-shrink: 0;
-  cursor: pointer;
-}
-
-.home-tools-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--nope-space-sm);
-}
+/* `.sidepanel-card`, `.home-header*`, `.home-title`, `.home-subtitle`,
+   `.home-settings-btn`, `.home-tools-grid` are defined in
+   @extension/ui/global.css so the popup can mirror this surface. */
 
 .home-stop-recording-btn {
   display: flex;
@@ -403,41 +342,7 @@ a {
   opacity: 0.7;
 }
 
-.home-mic-toggle {
-  margin-top: var(--nope-space-sm);
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--nope-space-sm);
-  padding: 14px 8px;
-  border-radius: 16px;
-  border: 1px solid var(--nope-border);
-  background: var(--nope-bg-secondary);
-  color: var(--nope-text-primary);
-  font-family: var(--nope-font-sans);
-  font-size: 13px;
-  font-weight: var(--nope-font-medium);
-  cursor: pointer;
-  transition: all var(--nope-duration-fast) var(--nope-ease-out-cubic);
-}
-
-.home-mic-toggle svg {
-  color: var(--accent-primary);
-}
-
-.home-mic-toggle:hover:not(.home-mic-toggle--enabled) {
-  background: var(--nope-bg-tertiary);
-  border-color: var(--nope-border);
-  transform: translateY(var(--nope-interactive-hover-lift-translate-y));
-  box-shadow: var(--nope-interactive-hover-lift-shadow);
-}
-
-.home-mic-toggle--enabled {
-  background: var(--nope-bg-secondary);
-  border-color: var(--nope-border);
-  color: var(--nope-text-primary);
-}
+/* `.home-mic-toggle` lives in @extension/ui/global.css. */
 
 .home-inline-error {
   margin: var(--nope-space-sm) 0 0;
@@ -837,11 +742,11 @@ a {
 }
 
 .create-issue-error-banner {
-  padding: 10px 14px;
-  background: var(--error-10);
-  border: 1px solid var(--error-30);
-  border-radius: var(--nope-radius-sm);
-  color: var(--status-error);
+  padding: var(--nope-card-padding);
+  background: var(--nope-bg-secondary);
+  border: 1px solid var(--nope-accent-red);
+  border-radius: var(--nope-card-radius);
+  color: var(--nope-accent-red);
   font-size: var(--nope-text-xs);
   line-height: var(--nope-leading-normal);
   word-break: break-word;
@@ -858,7 +763,7 @@ a {
   padding: 0;
   border: none;
   background: none;
-  color: var(--nope-text-tertiary);
+  color: var(--nope-accent-red);
   font-size: var(--nope-text-xxs);
   text-decoration: underline;
   cursor: pointer;
@@ -866,7 +771,9 @@ a {
 
 .create-issue-submit-row {
   display: flex;
+  flex-direction: column;
   align-items: stretch;
+  gap: var(--nope-space-sm);
 }
 
 .create-issue-submit-btn {
@@ -874,55 +781,23 @@ a {
   border-radius: var(--nope-btn-radius);
   font-weight: var(--nope-font-semibold);
   letter-spacing: -0.01em;
-  transition: box-shadow 0.2s var(--nope-ease-out-quad);
-  box-shadow: 0 4px 20px rgba(91, 108, 247, 0.22);
 }
 
-.create-issue-submit-btn:not(.create-issue-submit-btn--disabled):hover {
-  box-shadow: 0 6px 28px rgba(91, 108, 247, 0.35);
+/* Plain "⌘ ↵ to submit" line under the button — opaque body text, no
+   pill-style key chips (those previously lived inside the button itself). */
+.create-issue-submit-hint {
+  text-align: center;
+  font-size: var(--nope-text-xxs);
+  color: var(--nope-text-tertiary);
+  font-family: var(--nope-font-sans);
 }
-
-/* Disabled: ghost/outline — visually connected to the active style, never jarring */
-.create-issue-submit-btn--disabled {
-  box-shadow: none;
-  background: transparent !important;
-  color: var(--nope-text-tertiary) !important;
-  border: 1px solid var(--nope-border) !important;
-  opacity: 1 !important;
-  cursor: not-allowed;
-}
-
-.create-issue-submit-btn-content {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--nope-space-md);
-}
-
-/* Shortcut badges inherit button text color — dark on active (white bg), muted on disabled */
-.create-issue-submit-shortcut {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 10px;
+.create-issue-submit-hint kbd {
   font-family: var(--nope-font-mono, monospace);
-  font-weight: var(--nope-font-normal);
-  letter-spacing: 0;
-  color: currentColor;
-  opacity: 0.45;
-}
-
-.create-issue-submit-key {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1px 4px;
-  min-width: 16px;
-  border-radius: 3px;
-  border: 1px solid currentColor;
+  font-size: inherit;
+  color: inherit;
   background: transparent;
-  line-height: 1.5;
-  font-style: normal;
+  border: none;
+  padding: 0;
 }
 
 .create-issue-success {
@@ -931,7 +806,10 @@ a {
   align-items: center;
   justify-content: center;
   padding: 40px 32px;
-  background: var(--bg-primary);
+  /* Transparent so the side panel's DotGridBackground (rendered behind
+     every view) shows through. The previous opaque `--bg-primary` fill
+     was masking the dots on the entire success screen. */
+  background: transparent;
   color: var(--text-primary);
 }
 
@@ -940,6 +818,7 @@ a {
   flex-direction: column;
   align-items: center;
   text-align: center;
+  width: 100%;
 }
 
 .create-issue-success-icon {
@@ -1061,63 +940,7 @@ a {
   line-height: var(--nope-leading-normal);
 }
 
-.sidepanel-tool-btn {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--nope-space-sm);
-  padding: 14px 8px;
-  border-radius: 16px;
-  border: 1px solid var(--nope-border);
-  /* Use tertiary so the pill reads as a distinct surface against the
-     `--nope-bg-secondary` Actions card (otherwise both share the same
-     fill and the buttons lose contrast, especially on light themes). */
-  background: var(--nope-bg-tertiary);
-  color: var(--nope-text-primary);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: var(--nope-font-medium);
-  letter-spacing: -0.01em;
-  cursor: pointer;
-  transition:
-    border-color var(--nope-duration-fast) var(--nope-ease-out-cubic),
-    background var(--nope-duration-fast) var(--nope-ease-out-cubic),
-    transform var(--nope-duration-fast) var(--nope-ease-out-cubic),
-    box-shadow var(--nope-duration-fast) var(--nope-ease-out-cubic);
-}
-
-.sidepanel-tool-btn:hover:not(:disabled):not(.sidepanel-tool-btn--active) {
-  border-color: var(--nope-border);
-  background: var(--bg-hover);
-  transform: translateY(var(--nope-interactive-hover-lift-translate-y));
-  box-shadow: var(--nope-interactive-hover-lift-shadow);
-}
-
-.sidepanel-tool-btn--active {
-  border-color: var(--nope-border);
-  background: var(--tool-bg-active);
-}
-
-.sidepanel-tool-btn--disabled,
-.sidepanel-tool-btn:disabled {
-  border-color: var(--border-subtle);
-  background: var(--nope-bg-tertiary);
-  color: var(--text-muted);
-  cursor: not-allowed;
-}
-
-.sidepanel-tool-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  color: var(--accent-primary);
-}
-
-.sidepanel-tool-btn--disabled .sidepanel-tool-btn-icon,
-.sidepanel-tool-btn:disabled .sidepanel-tool-btn-icon {
-  color: var(--text-muted);
-}
+/* `.sidepanel-tool-btn` and variants live in @extension/ui/global.css. */
 
 .issue-card {
   width: 100%;
@@ -1331,7 +1154,6 @@ a {
 .searchable-select-trigger--error:hover,
 .searchable-select-trigger--error:focus {
   border-color: var(--status-error);
-  box-shadow: 0 0 0 1px var(--status-error);
 }
 
 .searchable-select-input {

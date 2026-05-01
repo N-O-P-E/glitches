@@ -1000,13 +1000,6 @@ export default function CreateIssueView({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [handleSubmit]);
 
-  const openOptionsSection = useCallback((section: 'github' | 'jira' | 'productive') => {
-    void chrome.runtime.sendMessage({
-      type: 'OPEN_OPTIONS_PAGE',
-      payload: { section },
-    });
-  }, []);
-
   const openAutofixOptions = useCallback(() => {
     void chrome.runtime.sendMessage({
       type: 'OPEN_OPTIONS_PAGE',
@@ -1095,14 +1088,9 @@ export default function CreateIssueView({
             ))}
           </div>
 
-          <div className="sidepanel-connectors-card" style={{ width: '100%' }}>
-            <button
-              onClick={onSuccess}
-              className="btn btn-primary btn-full"
-              style={{ borderRadius: 'var(--nope-card-radius)' }}>
-              Report another issue
-            </button>
-          </div>
+          <button onClick={onSuccess} className="btn btn-primary btn-full">
+            Report another issue
+          </button>
         </section>
       </main>
     );
@@ -1146,31 +1134,39 @@ export default function CreateIssueView({
         <div className="sidepanel-connectors-card">
           <div className="card-header">
             <span className="card-header-title">Connectors</span>
+            <button
+              type="button"
+              onClick={() => chrome.runtime.openOptionsPage()}
+              className="card-header-status text-accent cursor-pointer hover:underline"
+              title="Manage connectors in Settings">
+              Settings
+            </button>
           </div>
 
-          {/* GitHub row */}
-          <ConnectorRow
-            name="GitHub"
-            dotTone={githubConnected ? 'green' : 'red'}
-            statusTone={githubConnected ? 'secondary' : 'tertiary'}
-            chevronDirection="right"
-            showChevron={!githubConnected}
-            interactive={!githubConnected}
-            borderBottom={githubConnected && (!multipleConnected || (githubEnabled ?? true))}
-            status={githubConnected ? (githubUsername ? `@${githubUsername}` : 'Connected') : 'Setup'}
-            onClick={() => {
-              if (!githubConnected) openOptionsSection('github');
-            }}
-            isEnabled={githubConnected && multipleConnected ? (githubEnabled ?? true) : undefined}
-            onToggle={
-              githubConnected && multipleConnected
-                ? () => {
-                    setConnectorTransitionsEnabled(true);
-                    setGithubEnabled(v => !v);
-                  }
-                : undefined
-            }
-          />
+          {/* GitHub row — only when actually connected. Unconnected connectors
+              live in Settings now; the per-row "Setup" affordance moved up to
+              the header link. */}
+          {githubConnected && (
+            <ConnectorRow
+              name="GitHub"
+              dotTone="green"
+              statusTone="secondary"
+              chevronDirection="right"
+              showChevron={false}
+              interactive={false}
+              borderBottom={!multipleConnected || (githubEnabled ?? true)}
+              status={githubUsername ? `@${githubUsername}` : 'Connected'}
+              isEnabled={multipleConnected ? (githubEnabled ?? true) : undefined}
+              onToggle={
+                multipleConnected
+                  ? () => {
+                      setConnectorTransitionsEnabled(true);
+                      setGithubEnabled(v => !v);
+                    }
+                  : undefined
+              }
+            />
+          )}
 
           {githubConnected && connectorPresetReady && (
             <ConnectorFieldsWrap
@@ -1275,30 +1271,31 @@ export default function CreateIssueView({
             </ConnectorFieldsWrap>
           )}
 
-          {/* Jira row */}
-          <ConnectorRow
-            name="Jira"
-            dotTone={jiraConnected ? 'green' : 'red'}
-            statusTone={jiraConnected ? 'secondary' : 'tertiary'}
-            chevronDirection="right"
-            showChevron={!jiraConnected}
-            interactive={!jiraConnected}
-            borderTop
-            borderBottom={jiraConnected && (!multipleConnected || (jiraEnabled ?? true))}
-            status={jiraConnected ? (jiraDomain ? jiraDomain : 'Connected') : 'Setup'}
-            onClick={() => {
-              if (!jiraConnected) openOptionsSection('jira');
-            }}
-            isEnabled={jiraConnected && multipleConnected ? (jiraEnabled ?? true) : undefined}
-            onToggle={
-              jiraConnected && multipleConnected
-                ? () => {
-                    setConnectorTransitionsEnabled(true);
-                    setJiraEnabled(v => !v);
-                  }
-                : undefined
-            }
-          />
+          {/* Jira row — only when connected. `borderTop` only when GitHub
+              rendered above, otherwise the header's `border-bottom` is the
+              divider and a borderTop here would double up. */}
+          {jiraConnected && (
+            <ConnectorRow
+              name="Jira"
+              dotTone="green"
+              statusTone="secondary"
+              chevronDirection="right"
+              showChevron={false}
+              interactive={false}
+              borderTop={githubConnected}
+              borderBottom={!multipleConnected || (jiraEnabled ?? true)}
+              status={jiraDomain ? jiraDomain : 'Connected'}
+              isEnabled={multipleConnected ? (jiraEnabled ?? true) : undefined}
+              onToggle={
+                multipleConnected
+                  ? () => {
+                      setConnectorTransitionsEnabled(true);
+                      setJiraEnabled(v => !v);
+                    }
+                  : undefined
+              }
+            />
+          )}
 
           {jiraConnected && connectorPresetReady ? (
             <ConnectorFieldsWrap
@@ -1418,30 +1415,30 @@ export default function CreateIssueView({
             </ConnectorFieldsWrap>
           ) : null}
 
-          {/* Productive row */}
-          <ConnectorRow
-            name="Productive"
-            dotTone={productiveConnected ? 'green' : 'red'}
-            statusTone={productiveConnected ? 'secondary' : 'tertiary'}
-            chevronDirection="right"
-            showChevron={!productiveConnected}
-            interactive={!productiveConnected}
-            borderTop
-            borderBottom={productiveConnected && (!multipleConnected || (productiveEnabled ?? true))}
-            status={productiveConnected ? productiveDisplayName || 'Connected' : 'Setup'}
-            onClick={() => {
-              if (!productiveConnected) openOptionsSection('productive');
-            }}
-            isEnabled={productiveConnected && multipleConnected ? (productiveEnabled ?? true) : undefined}
-            onToggle={
-              productiveConnected && multipleConnected
-                ? () => {
-                    setConnectorTransitionsEnabled(true);
-                    setProductiveEnabled(v => !v);
-                  }
-                : undefined
-            }
-          />
+          {/* Productive row — only when connected. `borderTop` follows the
+              same logic as Jira above. */}
+          {productiveConnected && (
+            <ConnectorRow
+              name="Productive"
+              dotTone="green"
+              statusTone="secondary"
+              chevronDirection="right"
+              showChevron={false}
+              interactive={false}
+              borderTop={githubConnected || jiraConnected}
+              borderBottom={!multipleConnected || (productiveEnabled ?? true)}
+              status={productiveDisplayName || 'Connected'}
+              isEnabled={multipleConnected ? (productiveEnabled ?? true) : undefined}
+              onToggle={
+                multipleConnected
+                  ? () => {
+                      setConnectorTransitionsEnabled(true);
+                      setProductiveEnabled(v => !v);
+                    }
+                  : undefined
+              }
+            />
+          )}
 
           {productiveConnected && connectorPresetReady ? (
             <ConnectorFieldsWrap
@@ -1644,23 +1641,18 @@ export default function CreateIssueView({
           <button
             type="submit"
             disabled={isSubmitDisabled}
-            className={`btn btn-primary btn-full create-issue-submit-btn ${isSubmitDisabled ? 'create-issue-submit-btn--disabled' : ''}`}>
-            {submitting ? (
-              jiraCommentMode && !githubSelected && !productiveSelected ? (
-                'Commenting...'
-              ) : (
-                'Submitting...'
-              )
-            ) : (
-              <span className="create-issue-submit-btn-content">
-                {jiraCommentMode && !githubSelected && !productiveSelected ? 'Add comment' : 'Submit'}
-                <span className="create-issue-submit-shortcut">
-                  <kbd className="create-issue-submit-key">⌘</kbd>
-                  <kbd className="create-issue-submit-key">↵</kbd>
-                </span>
-              </span>
-            )}
+            className="btn btn-primary btn-full create-issue-submit-btn">
+            {submitting
+              ? jiraCommentMode && !githubSelected && !productiveSelected
+                ? 'Commenting...'
+                : 'Submitting...'
+              : jiraCommentMode && !githubSelected && !productiveSelected
+                ? 'Add comment'
+                : 'Submit'}
           </button>
+          <span className="create-issue-submit-hint" aria-hidden>
+            Press <kbd>⌘</kbd> <kbd>↵</kbd> to submit
+          </span>
         </div>
       </form>
     </main>

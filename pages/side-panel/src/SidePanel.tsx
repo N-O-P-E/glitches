@@ -89,19 +89,12 @@ export default function SidePanel() {
   // no tracker is configured. Persisted so the decision survives
   // reloads; re-appears only if the user explicitly clears it.
   const [skipConnectorGate, setSkipConnectorGate] = useState(false);
-  const [hideThemeBranding, setHideThemeBranding] = useState(false);
 
-  // Load skip-connector + hide-branding flags from storage on mount
+  // Load skip-connector flag from storage on mount
   useEffect(() => {
-    chrome.storage.local.get(['skipConnectorGate', 'hideThemeBranding'], result => {
+    chrome.storage.local.get('skipConnectorGate', result => {
       if (result.skipConnectorGate === true) setSkipConnectorGate(true);
-      setHideThemeBranding(result.hideThemeBranding === true);
     });
-    const listener = (changes: Record<string, chrome.storage.StorageChange>) => {
-      if ('hideThemeBranding' in changes) setHideThemeBranding(changes.hideThemeBranding.newValue === true);
-    };
-    chrome.storage.onChanged.addListener(listener);
-    return () => chrome.storage.onChanged.removeListener(listener);
   }, []);
 
   const dismissConnectorGate = useCallback(() => {
@@ -387,23 +380,8 @@ export default function SidePanel() {
           )}
         </Gate>
       </div>
-      <footer className={`sidepanel-footer${themeVeil ? 'sidepanel-footer--veil' : ''}`}>
-        {family === 'classic' || hideThemeBranding ? (
-          <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
-            Built by <strong>Studio N.O.P.E.</strong>
-          </a>
-        ) : (
-          <>
-            <a href="https://studionope.nl" target="_blank" rel="noopener noreferrer" className="sidepanel-footer-link">
-              Studio N.O.P.E.
-            </a>
-            <span className="sidepanel-footer-separator">x</span>
-            <strong className="sidepanel-footer-brand">
-              {THEME_FAMILIES.find(f => f.value === family)?.label ?? ''}
-            </strong>
-          </>
-        )}
-      </footer>
+      {/* Footer intentionally omitted for now — recover the previous Studio
+          N.O.P.E. × {theme} markup from git history if/when we want it back. */}
     </div>
   );
 }

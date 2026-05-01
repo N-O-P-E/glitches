@@ -46,12 +46,14 @@ export default function PlatformCard({ name, icon, selected, onToggle, disabled,
         transition:
           'border-color var(--nope-duration-normal) var(--nope-ease-out-cubic), box-shadow var(--nope-duration-slow) var(--nope-ease-out-cubic), opacity var(--nope-duration-normal) var(--nope-ease-out-cubic), filter var(--nope-duration-normal) var(--nope-ease-out-cubic)',
       }}>
-      {/* Glow effect — visible on selected and hover */}
+      {/* Glow effect — visible on selected and hover. Positioned just under
+          the checkbox in the top-right so the glow ties visually to the
+          selection indicator instead of the icon. */}
       {(selected || (hovered && !disabled)) && (
         <div
           className="absolute inset-0 rounded-[var(--nope-radius-xl)]"
           style={{
-            background: 'radial-gradient(circle at 50% 30%, rgba(91,108,247,0.12) 0%, transparent 70%)',
+            background: 'radial-gradient(circle at 85% 25%, var(--nope-accent-15) 0%, transparent 60%)',
           }}
         />
       )}

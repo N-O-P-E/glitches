@@ -372,18 +372,11 @@ const resolveOverlayTheme = (themeIdOrFamily?: string, baseTheme?: string): Over
   return baseTheme === 'light' ? DEFAULT_OVERLAY_THEME_LIGHT : DEFAULT_OVERLAY_THEME_DARK;
 };
 
-// Chrome opens the side panel automatically on action-click when this is
-// true. The key reason we keep it on (and don't drive `chrome.sidePanel.open()`
-// ourselves) is that the chrome.sidePanel.open API requires the synchronous
-// user gesture context from the action click — any `await` in the handler
-// consumes that gesture and the open call fails with
-// "`sidePanel.open()` may only be called in response to a user gesture."
-// So we let Chrome handle the open synchronously, and in parallel the
-// action.onClicked listener below does any tab routing (welcome /
-// workspace-setup / onboarding). The side panel's Gate bounces the user to
-// the welcome tab if they open the panel without valid credentials, so the
-// "always open the panel" default is safe.
-chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(console.error);
+// The toolbar action now opens the popup (manifest `action.default_popup`).
+// Explicitly turn the legacy "open side panel on action click" behavior off
+// in case Chrome still has the previous true value persisted from an older
+// install — otherwise users see the side panel open behind the popup.
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(console.error);
 
 const openOrFocusTab = async (relPath: string) => {
   const url = chrome.runtime.getURL(relPath);
@@ -484,51 +477,44 @@ const SIDE_PANEL_PATH = 'side-panel/index.html';
 // Lost on SW restart; the next tab activation/URL change reapplies state.
 const explicitlyDisabledTabs = new Set<number>();
 
+// The side panel is intentionally TAB-SCOPED: it lives on whichever tab the
+// user opened it on, and switching tabs hides it. To get that behavior we
+// keep the global default disabled and enable the panel per-tab only when
+// the user opens it for that specific tab (see `enableSidePanelForTab`).
+// Chrome auto-closes the panel when it switches to a tab that has it
+// disabled, and re-shows it when switching back to a tab that still has
+// `enabled: true` — which matches "persist on the tab it was opened on".
 const setGlobalSidePanelState = async () => {
   try {
-    const { onboardingCompleted } = await chrome.storage.local.get('onboardingCompleted');
-    const enabled = onboardingCompleted === true;
-    await chrome.sidePanel.setOptions({ enabled, path: SIDE_PANEL_PATH });
-    // When global flips back to enabled (sign-in / onboarding completion),
-    // clear any per-tab disables left behind by a prior sign-out so those
-    // tabs go back to using the global default.
-    if (enabled && explicitlyDisabledTabs.size > 0) {
-      const tabIds = Array.from(explicitlyDisabledTabs);
-      await Promise.all(
-        tabIds.map(async tabId => {
-          try {
-            const tab = await chrome.tabs.get(tabId);
-            if (isNonPanelPage(tab.url)) return; // keep disabled
-            await chrome.sidePanel.setOptions({ tabId, enabled: true, path: SIDE_PANEL_PATH });
-            explicitlyDisabledTabs.delete(tabId);
-          } catch {
-            explicitlyDisabledTabs.delete(tabId);
-          }
-        }),
-      );
-    }
+    await chrome.sidePanel.setOptions({ enabled: false, path: SIDE_PANEL_PATH });
   } catch {
     /* sidePanel API may be unavailable on certain Chrome builds */
+  }
+};
+
+// Flip a single tab's side panel availability ON. Callers should follow up
+// with `chrome.sidePanel.open({ tabId })` from a user gesture context.
+const enableSidePanelForTab = async (tabId: number) => {
+  try {
+    await chrome.sidePanel.setOptions({ tabId, enabled: true, path: SIDE_PANEL_PATH });
+    explicitlyDisabledTabs.delete(tabId);
+  } catch {
+    /* per-tab setOptions can fail on system tabs / non-panel URLs */
   }
 };
 
 const syncSidePanelVisibilityForTab = async (tabId: number, url?: string) => {
   try {
     if (isNonPanelPage(url)) {
-      // Explicitly disable per-tab so the icon click is a no-op while the
-      // user is on welcome / onboarding / activate / workspace-setup /
-      // options pages.
+      // Explicitly disable per-tab on welcome / onboarding / activate /
+      // workspace-setup / options pages.
       await chrome.sidePanel.setOptions({ tabId, enabled: false, path: SIDE_PANEL_PATH });
       explicitlyDisabledTabs.add(tabId);
-    } else if (explicitlyDisabledTabs.has(tabId)) {
-      // Tab navigated AWAY from a non-panel page — restore enabled so it
-      // matches the global default. (Chrome has no API to *remove* a per-
-      // tab override; setting enabled:true is the closest equivalent.)
-      await chrome.sidePanel.setOptions({ tabId, enabled: true, path: SIDE_PANEL_PATH });
-      explicitlyDisabledTabs.delete(tabId);
     }
-    // Untracked tabs on normal pages: do nothing. They use the global
-    // default, which keeps the panel's open/closed state window-scoped.
+    // We intentionally do NOT auto re-enable tabs that leave a non-panel
+    // page: with the global default at `enabled: false`, the side panel
+    // is now tab-scoped and only turns on for a tab when the user opens
+    // it there (`enableSidePanelForTab`).
   } catch {
     // Ignore failures on unsupported/system tabs
   }
@@ -713,9 +699,7 @@ chrome.runtime.onMessage.addListener(
           // finish() races to window.close(), and Chrome hasn't fired the
           // activation listener for the candidate tab yet. Enable
           // explicitly here so open() always has a live panel to target.
-          await chrome.sidePanel
-            .setOptions({ tabId: candidate.id, enabled: true, path: 'side-panel/index.html' })
-            .catch(() => {});
+          await enableSidePanelForTab(candidate.id);
           await chrome.tabs.update(candidate.id, { active: true }).catch(() => {});
           await chrome.sidePanel.open({ tabId: candidate.id }).catch(() => {});
         }
@@ -724,10 +708,11 @@ chrome.runtime.onMessage.addListener(
       return true;
     }
     if (message.type === 'ACTIVATE_TOOL') {
-      isEntitled().then(entitled => {
+      isEntitled().then(async entitled => {
         if (!entitled) {
           // Open side panel so the user sees the paywall instead of activating the tool
           if (sender.tab?.id !== undefined) {
+            await enableSidePanelForTab(sender.tab.id);
             chrome.sidePanel.open({ tabId: sender.tab.id }).catch(() => {});
           }
           sendResponse({ success: false, error: 'Subscription required.' });
@@ -1019,8 +1004,11 @@ chrome.runtime.onMessageExternal.addListener((message, sender, sendResponse) => 
     return false;
   }
   if (message?.type === 'OPEN_SIDE_PANEL') {
-    void chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => {
-      if (tab?.id !== undefined) chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    void chrome.tabs.query({ active: true, currentWindow: true }).then(async ([tab]) => {
+      if (tab?.id !== undefined) {
+        await enableSidePanelForTab(tab.id);
+        chrome.sidePanel.open({ tabId: tab.id }).catch(() => {});
+      }
       sendResponse({ ok: true });
     });
     return true;
@@ -1646,8 +1634,8 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     // ellipsis truncation so existing issues stay visually consistent.
     const userProvidedTitle = message.payload.title?.trim();
     const title = userProvidedTitle
-      ? `[Visual] ${userProvidedTitle.slice(0, 200)}`
-      : `[Visual] ${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
+      ? userProvidedTitle.slice(0, 200)
+      : `${description.slice(0, 80)}${description.length > 80 ? '...' : ''}`;
 
     const issueLabels = ['visual-issue', ...(userLabels ?? [])];
     const issue = await octokit.issues.create({
@@ -1952,7 +1940,10 @@ const handleFetchPageIssues = async (
 
     // Search across all repositories the token can access.
     // Then do strict URL normalization matching below.
-    const query = `is:issue is:open in:title "[Visual]" in:body "${searchNeedle}"`;
+    // Glitches-created issues are tagged with the `visual-issue` label
+    // (see issuesLabels above) — that's the canonical marker now that
+    // the title no longer carries a `[Visual]` prefix.
+    const query = `is:issue is:open label:visual-issue in:body "${searchNeedle}"`;
     let searchResult;
     try {
       searchResult = await octokit.search.issuesAndPullRequests({
@@ -1977,7 +1968,12 @@ const handleFetchPageIssues = async (
     searchRateLimitedUntil = 0;
     const issues = searchResult.data.items;
 
-    const visualIssues = issues.filter(issue => !issue.pull_request && issue.title.startsWith('[Visual]'));
+    const visualIssues = issues.filter(
+      issue =>
+        !issue.pull_request &&
+        Array.isArray(issue.labels) &&
+        issue.labels.some(l => (typeof l === 'string' ? l : l?.name) === 'visual-issue'),
+    );
     console.log(
       `[VIR] Fetching page issues: ${normalizedHostname}${normalizedPathname} — ${issues.length} total, ${visualIssues.length} visual`,
     );

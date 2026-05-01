@@ -18,13 +18,15 @@
   --nope-text-secondary: #888888;
   --nope-text-tertiary: #666666;
 
-  /* Accent — primary (Indigo) */
+  /* Accent — primary (Indigo). Variants derive from --nope-accent via
+     color-mix so theme overrides (e.g. Ink → red) automatically cascade
+     to every -N alpha step without re-declaring them per theme. */
   --nope-accent: #5b6cf7;
-  --nope-accent-5: rgba(91, 108, 247, 0.05);
-  --nope-accent-10: rgba(91, 108, 247, 0.1);
-  --nope-accent-15: rgba(91, 108, 247, 0.15);
-  --nope-accent-25: rgba(91, 108, 247, 0.25);
-  --nope-accent-50: rgba(91, 108, 247, 0.5);
+  --nope-accent-5: color-mix(in srgb, var(--nope-accent) 5%, transparent);
+  --nope-accent-10: color-mix(in srgb, var(--nope-accent) 10%, transparent);
+  --nope-accent-15: color-mix(in srgb, var(--nope-accent) 15%, transparent);
+  --nope-accent-25: color-mix(in srgb, var(--nope-accent) 25%, transparent);
+  --nope-accent-50: color-mix(in srgb, var(--nope-accent) 50%, transparent);
 
   /* Accent — secondary (Orange) */
   --nope-accent-secondary: #f97316;
@@ -177,7 +179,7 @@
   --nope-input-height: 32px;
   --nope-input-bg: var(--nope-bg-secondary);
   --nope-input-border: var(--nope-border);
-  --nope-input-border-focus: rgba(255, 255, 255, 0.32);
+  --nope-input-border-focus: color-mix(in srgb, var(--nope-text-primary) 32%, transparent);
   --nope-input-border-error: var(--nope-accent-red-40);
   --nope-input-border-success: rgba(130, 255, 143, 0.4);
   --nope-input-radius: var(--nope-radius-md);
