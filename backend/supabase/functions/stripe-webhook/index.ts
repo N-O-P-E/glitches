@@ -1,8 +1,32 @@
 // stripe-webhook/index.ts
 import { generateLicenseKey } from '../_shared/license-key.ts';
 import { sendActivationEmail } from '../_shared/send-activation.ts';
+import type { EmailContext } from '../_shared/email-templates.ts';
 import { stripeClient } from '../_shared/stripe.ts';
 import { serviceClient } from '../_shared/supabase.ts';
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
+
+// Send the activation email for `key` and stamp activation_email_sent_at on
+// success. Returns false on failure so the caller can return a non-2xx and let
+// Stripe's own retry engine redeliver the event (exponential backoff, up to 3
+// days, then surfaced in the Stripe dashboard). The stamp makes redelivery
+// idempotent — a retry re-attempts a failed send but never duplicates a
+// successful one.
+async function trySendActivation(
+  supa: SupabaseClient,
+  email: string,
+  key: string,
+  context: EmailContext,
+): Promise<boolean> {
+  try {
+    await sendActivationEmail({ email, key, context });
+    await supa.from('license_keys').update({ activation_email_sent_at: new Date().toISOString() }).eq('key', key);
+    return true;
+  } catch (e) {
+    console.error('send_activation_failed', email, e);
+    return false;
+  }
+}
 
 Deno.serve(async req => {
   if (req.method !== 'POST') return new Response('method_not_allowed', { status: 405 });
@@ -109,22 +133,23 @@ Deno.serve(async req => {
         // Solo plan: one key bound to owner_email.
         const { data: existing } = await supa
           .from('license_keys')
-          .select('key')
+          .select('key, activation_email_sent_at')
           .eq('owner_email', ownerEmail)
           .eq('type', 'solo')
           .is('revoked_at', null)
           .maybeSingle();
 
-        if (!existing) {
-          const key = generateLicenseKey();
+        let key = existing?.key as string | undefined;
+        if (!key) {
+          key = generateLicenseKey();
           await supa.from('license_keys').insert({ key, type: 'solo', owner_email: ownerEmail });
           await supa.from('accounts').update({ license_key: key }).eq('email', ownerEmail);
-          try {
-            await sendActivationEmail({ email: ownerEmail, key, context: { type: 'solo' } });
-          } catch (e) {
-            // Don't fail the webhook — return 200 so Stripe doesn't retry indefinitely.
-            // The key is already minted; user can resend from /success or manually.
-            console.error('send_activation_failed', ownerEmail, e);
+        }
+        // Send outside the mint guard, gated by the idempotency stamp. On
+        // failure return non-2xx so Stripe retries the event until it lands.
+        if (!existing?.activation_email_sent_at) {
+          if (!(await trySendActivation(supa, ownerEmail, key, { type: 'solo' }))) {
+            return new Response('email_send_failed', { status: 500 });
           }
         }
       } else {
@@ -178,13 +203,14 @@ Deno.serve(async req => {
         if (workspaceId) {
           const { data: existingKey } = await supa
             .from('license_keys')
-            .select('key')
+            .select('key, activation_email_sent_at')
             .eq('workspace_id', workspaceId)
             .is('revoked_at', null)
             .maybeSingle();
 
-          if (!existingKey) {
-            const key = generateLicenseKey();
+          let key = existingKey?.key as string | undefined;
+          if (!key) {
+            key = generateLicenseKey();
             await supa.from('license_keys').insert({
               key,
               type: 'workspace',
@@ -192,14 +218,10 @@ Deno.serve(async req => {
               owner_email: ownerEmail,
               seat_limit: seatLimit,
             });
-            try {
-              await sendActivationEmail({
-                email: ownerEmail,
-                key,
-                context: { type: 'workspace_admin_bootstrap' },
-              });
-            } catch (e) {
-              console.error('send_activation_failed', ownerEmail, e);
+          }
+          if (!existingKey?.activation_email_sent_at) {
+            if (!(await trySendActivation(supa, ownerEmail, key, { type: 'workspace_admin_bootstrap' }))) {
+              return new Response('email_send_failed', { status: 500 });
             }
           }
         }
@@ -269,13 +291,13 @@ Deno.serve(async req => {
       // owner_email + type + active.
       const { data: existing } = await supa
         .from('license_keys')
-        .select('key')
+        .select('key, activation_email_sent_at')
         .eq('owner_email', ownerEmail)
         .eq('type', 'lifetime')
         .is('revoked_at', null)
         .maybeSingle();
 
-      let key = existing?.key;
+      let key = existing?.key as string | undefined;
       if (!key) {
         key = generateLicenseKey();
         await supa.from('accounts').upsert({ email: ownerEmail });
@@ -288,13 +310,12 @@ Deno.serve(async req => {
         await supa.from('accounts').update({ license_key: key }).eq('email', ownerEmail);
       }
 
-      try {
-        await sendActivationEmail({ email: ownerEmail, key, context: { type: 'lifetime' } });
-      } catch (e) {
-        // Same as the subscription branch — return 200 so Stripe doesn't
-        // retry indefinitely. The key is minted; the user can request a
-        // resend or we can re-trigger from /admin.
-        console.error('send_activation_failed', ownerEmail, e);
+      // Send outside the mint guard, gated by the idempotency stamp. On
+      // failure return non-2xx so Stripe retries the event until it lands.
+      if (!existing?.activation_email_sent_at) {
+        if (!(await trySendActivation(supa, ownerEmail, key, { type: 'lifetime' }))) {
+          return new Response('email_send_failed', { status: 500 });
+        }
       }
     }
   }
