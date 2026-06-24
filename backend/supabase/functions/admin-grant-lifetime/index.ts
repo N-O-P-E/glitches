@@ -63,6 +63,9 @@ Deno.serve(async req => {
     await supa.from('accounts').update({ license_key: key }).eq('email', email);
   }
 
+  // Admin-initiated and synchronous: if the send fails, surface a warning so
+  // the admin can re-click. (Unlike the Stripe webhook, there's no event to
+  // auto-retry here.)
   try {
     await sendActivationEmail({ email, key, context: { type: 'lifetime' } });
   } catch (e) {
