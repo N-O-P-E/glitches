@@ -1,4 +1,5 @@
 // useEntitlement.ts
+import { localActivation } from '@extension/shared';
 import { useCallback, useEffect, useState } from 'react';
 import type { Entitlement } from '../lib/backendClient';
 
@@ -45,13 +46,16 @@ const useEntitlement = () => {
     }
 
     try {
-      const res = await fetch(ENDPOINT, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email, key, deviceId }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
+      const local = localActivation(email, key, deviceId);
+      const res = local
+        ? undefined
+        : await fetch(ENDPOINT, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email, key, deviceId }),
+          });
+      const json = local ?? (await res?.json());
+      if (res && !res.ok) {
         setState({
           status: 'error',
           code: json.error ?? 'unknown',

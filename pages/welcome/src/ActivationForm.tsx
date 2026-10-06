@@ -1,4 +1,4 @@
-import { restoreConnectorsForAccount } from '@extension/shared';
+import { localActivation, restoreConnectorsForAccount } from '@extension/shared';
 import { useState } from 'react';
 
 const ACTIVATE_ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
@@ -65,13 +65,16 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
     setDevices(null);
     try {
       const deviceId = await getOrCreateDeviceId();
-      const res = await fetch(ACTIVATE_ENDPOINT, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ email: email.trim(), key: key.trim(), deviceId }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
+      const local = localActivation(email, key, deviceId);
+      const res = local
+        ? undefined
+        : await fetch(ACTIVATE_ENDPOINT, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ email: email.trim(), key: key.trim(), deviceId }),
+          });
+      const json = local ?? (await res?.json());
+      if (res && !res.ok) {
         setError(friendlyError(json.error ?? 'unknown_error'));
         if (json.error === 'device_limit_exceeded' && Array.isArray(json.devices)) {
           setDevices(json.devices);
@@ -145,6 +148,8 @@ const ActivationForm = ({ onBack }: { onBack: () => void }) => {
         }
         setSucceeded(true);
       }
+    } catch {
+      setError("Couldn't reach the activation server. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }

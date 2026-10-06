@@ -5,3 +5,4 @@ export * from './lib/jira-oauth-constants.js';
 export * from './lib/productive-types.js';
 export * from './lib/workspace-types.js';
 export * from './lib/super-admin.js';
+export * from './lib/local-license.js';
