@@ -1,7 +1,7 @@
 import DotGridBackground from './components/DotGridBackground';
 import { Footer } from './components/Footer';
 import { initTheme } from './lib/applyTheme';
-import { restoreConnectorsForAccount } from '@extension/shared';
+import { localActivation, restoreConnectorsForAccount } from '@extension/shared';
 import { useEffect, useState } from 'react';
 
 const ENDPOINT = 'https://hbieoplhrwygajqripla.supabase.co/functions/v1/activate';
@@ -33,13 +33,16 @@ const ActivateApp = () => {
     (async () => {
       const deviceId = await getOrCreateDeviceId();
       try {
-        const res = await fetch(ENDPOINT, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ email, key, deviceId }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
+        const local = localActivation(email, key, deviceId);
+        const res = local
+          ? undefined
+          : await fetch(ENDPOINT, {
+              method: 'POST',
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ email, key, deviceId }),
+            });
+        const json = local ?? (await res?.json());
+        if (res && !res.ok) {
           setStatus('error');
           setMessage(json.error ?? 'Activation failed.');
           return;
