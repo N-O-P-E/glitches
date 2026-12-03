@@ -20,12 +20,14 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
 
   useEffect(() => {
     if (!repo) return;
+    let cancelled = false;
     setLoading(true);
     setLabels([]);
     setFallback(false);
     chrome.runtime
       .sendMessage({ type: 'FETCH_LABELS', payload: { repo } })
       .then((response: { success: boolean; labels?: Label[] }) => {
+        if (cancelled) return;
         if (response?.success && response.labels) {
           const sorted = [...response.labels].sort((a, b) =>
             a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }),
@@ -38,9 +40,13 @@ export default function LabelSelect({ repo, selected, onChange }: LabelSelectPro
         }
       })
       .catch(() => {
+        if (cancelled) return;
         setFallback(true);
         setLoading(false);
       });
+    return () => {
+      cancelled = true;
+    };
   }, [repo]);
 
   const handleFallbackKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

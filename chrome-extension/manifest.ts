@@ -23,7 +23,7 @@ const manifest = {
   description: '__MSG_extensionDescription__',
   host_permissions: ['<all_urls>', 'https://auth.atlassian.com/*', 'https://api.atlassian.com/*'],
   permissions: ['activeTab', 'storage', 'sidePanel', 'declarativeNetRequest'],
-  optional_permissions: ['cookies'],
+  optional_permissions: ['cookies', 'clipboardRead'],
   externally_connectable: {
     matches: ['https://glitches.studionope.nl/*'],
   },

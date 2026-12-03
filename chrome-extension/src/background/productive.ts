@@ -284,7 +284,7 @@ const uploadAttachmentFile = async (dataUrl: string, fileName: string): Promise<
  */
 const linkAttachmentsToTask = async (taskId: string, attachmentIds: string[]): Promise<void> => {
   if (attachmentIds.length === 0) return;
-  await productiveFetch(`/tasks/${taskId}`, {
+  const response = await productiveFetch(`/tasks/${taskId}`, {
     method: 'PATCH',
     body: JSON.stringify({
       data: {
@@ -296,6 +296,7 @@ const linkAttachmentsToTask = async (taskId: string, attachmentIds: string[]): P
       },
     }),
   });
+  if (!response.ok) throw new Error(`Could not link Productive attachments: ${response.status}`);
 };
 
 export const handleValidateProductiveToken = async (
@@ -487,7 +488,7 @@ export const handleCreateProductiveTask = async (
     const { productiveOrgId } = await chrome.storage.local.get('productiveOrgId');
     const taskUrl = `https://app.productive.io/${productiveOrgId as string}/tasks/${taskId}`;
 
-    // Auto-attach screenshot + video in the background — upload both in parallel, link in one PATCH
+    // Upload screenshot + video in parallel, then link all attachments in one PATCH before reporting success.
     // (JSON:API PATCH replaces the whole relationship set, so a single call is required to avoid
     //  the second attachment overwriting the first).
     // The side panel may have already uploaded the video directly (recording
@@ -496,23 +497,27 @@ export const handleCreateProductiveTask = async (
     // skip re-uploading them here.
     const preUploadedIds = message.payload.preUploadedAttachmentIds ?? [];
     const videoDataUrl = message.payload.videoDataUrl;
+    let attachmentWarning: string | undefined;
     if (taskId && (screenshotDataUrl || videoDataUrl || preUploadedIds.length > 0)) {
-      void (async () => {
-        try {
-          const ext = videoDataUrl ? (videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4') : 'mp4';
-          const [screenshotId, videoId] = await Promise.all([
-            screenshotDataUrl ? uploadAttachmentFile(screenshotDataUrl, 'screenshot.jpg') : null,
-            videoDataUrl ? uploadAttachmentFile(videoDataUrl, `recording.${ext}`) : null,
-          ]);
-          const ids = [...preUploadedIds, screenshotId, videoId].filter((id): id is string => !!id);
-          await linkAttachmentsToTask(taskId, ids);
-        } catch {
-          // Attachment failure is non-fatal
+      try {
+        const ext = videoDataUrl ? (videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4') : 'mp4';
+        const [screenshotId, videoId] = await Promise.all([
+          screenshotDataUrl ? uploadAttachmentFile(screenshotDataUrl, 'screenshot.jpg').catch(() => null) : null,
+          videoDataUrl ? uploadAttachmentFile(videoDataUrl, `recording.${ext}`).catch(() => null) : null,
+        ]);
+        if ((screenshotDataUrl && !screenshotId) || (videoDataUrl && !videoId)) {
+          attachmentWarning =
+            'The Productive task was created, but a captured screenshot or recording could not be attached.';
         }
-      })();
+        const ids = [...preUploadedIds, screenshotId, videoId].filter((id): id is string => !!id);
+        await linkAttachmentsToTask(taskId, ids);
+      } catch {
+        attachmentWarning =
+          'The Productive task was created, but its attachments could not be linked. Please add the images to the task manually.';
+      }
     }
 
-    sendResponse({ success: true, taskUrl, taskId });
+    sendResponse({ success: true, taskUrl, taskId, attachmentWarning });
   } catch (err) {
     sendResponse({ success: false, error: err instanceof Error ? err.message : 'Failed to create task.' });
   }

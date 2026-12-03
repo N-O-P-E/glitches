@@ -1,6 +1,6 @@
 // pages/side-panel/src/components/ProductiveTaskListSelect.tsx
 import SearchableSelect from './SearchableSelect';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import type { ProductiveTaskList } from '@extension/shared';
 
 interface ProductiveTaskListSelectProps {
@@ -19,7 +19,11 @@ export default function ProductiveTaskListSelect({
   const [taskLists, setTaskLists] = useState<ProductiveTaskList[]>([]);
   const [loading, setLoading] = useState(false);
 
+  const latest = useRef({ selected, onChange });
+  latest.current = { selected, onChange };
+
   useEffect(() => {
+    let cancelled = false;
     if (!projectId) {
       setTaskLists([]);
       return;
@@ -29,17 +33,23 @@ export default function ProductiveTaskListSelect({
     chrome.runtime
       .sendMessage({ type: 'FETCH_PRODUCTIVE_TASK_LISTS', payload: { projectId } })
       .then((response: { success: boolean; taskLists?: ProductiveTaskList[] }) => {
+        if (cancelled) return;
         if (response?.success && response.taskLists) {
           setTaskLists(response.taskLists);
           // Auto-select first task list if nothing selected
-          if (!selected && response.taskLists.length > 0) {
-            onChange(response.taskLists[0].id);
+          if (!latest.current.selected && response.taskLists.length > 0) {
+            latest.current.onChange(response.taskLists[0].id);
           }
         }
         setLoading(false);
       })
-      .catch(() => setLoading(false));
-  }, [projectId]); // eslint-disable-line react-hooks/exhaustive-deps
+      .catch(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   return (
     <SearchableSelect

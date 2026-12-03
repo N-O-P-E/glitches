@@ -17,11 +17,14 @@
     "lint": "eslint .",
     "lint:fix": "pnpm lint --fix",
     "format": "prettier . --write --ignore-path ../../.prettierignore",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test:settings": "tsx --test src/hooks/domainIssueSettings.test.ts",
+    "test:screenshots": "tsx --test src/utils/screenshot-input.test.ts src/utils/create-github-issue.test.ts"
   },
   "dependencies": {
     "@extension/shared": "workspace:*",
     "@extension/ui": "workspace:*",
+    "heic-to": "1.6.7",
     "mp4-muxer": "^5.2.2"
   },
   "devDependencies": {

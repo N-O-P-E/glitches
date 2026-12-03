@@ -1,4 +1,5 @@
 import 'webextension-polyfill';
+import { uploadIssueScreenshots } from './issue-screenshots.js';
 import {
   handleStartJiraOauth,
   handleSelectJiraSite,
@@ -80,6 +81,7 @@ const PRIVILEGED_MESSAGE_TYPES = new Set([
   'COMPLETE_ONBOARDING',
   'ACTIVATE_TOOL',
   'CREATE_ISSUE',
+  'GET_CREATE_ISSUE_CAPABILITIES',
   'FETCH_PAGE_ISSUES',
   'FETCH_LABELS',
   'FETCH_ASSIGNEES',
@@ -721,6 +723,10 @@ chrome.runtime.onMessage.addListener(
         handleStartReport(message.payload.tool, sendResponse);
       });
       return true;
+    }
+    if (message.type === 'GET_CREATE_ISSUE_CAPABILITIES') {
+      sendResponse({ success: true, extraScreenshotsVersion: 1 });
+      return false;
     }
     if (message.type === 'CREATE_ISSUE') {
       handleCreateIssue(message, sendResponse);
@@ -1468,7 +1474,9 @@ const dataUrlToArrayBuffer = (dataUrl: string): ArrayBuffer => {
 const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (response: MessageResponse) => void) => {
   try {
     const octokit = await getOctokit();
-    const { owner, repo } = await getRepoConfig();
+    const repoConfig = message.payload.repo ? parseRepoName(message.payload.repo) : await getRepoConfig();
+    if (!repoConfig) throw new Error('Invalid repository selected.');
+    const { owner, repo } = repoConfig;
     const {
       description,
       annotatedScreenshotDataUrl,
@@ -1508,6 +1516,19 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       });
       screenshotUrl = asset.data.browser_download_url;
     }
+
+    const extraScreenshotsBody = await uploadIssueScreenshots(message.payload.extraScreenshots ?? [], async image => {
+      const asset = await octokit.repos.uploadReleaseAsset({
+        owner,
+        repo,
+        release_id: releaseId,
+        name: image.name,
+        // @ts-expect-error — Octokit types expect string but ArrayBuffer works at runtime
+        data: dataUrlToArrayBuffer(image.dataUrl),
+        headers: { 'content-type': image.contentType },
+      });
+      return asset.data.browser_download_url;
+    });
 
     // Last-chance video upload: if the side panel couldn't produce a public
     // `videoUrl` (user-attachments needs a github.com session cookie, which
@@ -1569,6 +1590,7 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
     if (screenshotUrl) {
       body += `## Screenshot\n![Screenshot](${screenshotUrl})\n\n`;
     }
+    body += extraScreenshotsBody;
     body += `## Description\n${description}\n\n`;
     body += `## Details\n`;
     body += `| Field | Value |\n`;
@@ -1680,6 +1702,7 @@ const handleCreateIssue = async (message: CreateIssueMessage, sendResponse: (res
       success: true,
       issueUrl: issue.data.html_url,
       issueNumber: issue.data.number,
+      extraScreenshotCount: message.payload.extraScreenshots?.length ?? 0,
       autoFixResult,
       autoFixError,
     });

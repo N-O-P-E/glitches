@@ -14,27 +14,23 @@ const sortJiraProjects = (list: JiraProject[]) =>
 export default function JiraProjectSelect({ selected, onChange, error = false }: JiraProjectSelectProps) {
   const [projects, setProjects] = useState<JiraProject[]>([]);
   const [loading, setLoading] = useState(true);
-  // Track whether the parent has provided a meaningful selection via props or storage
-  const initialSelectedRef = useRef(selected);
+  const latest = useRef({ selected, onChange });
+  latest.current = { selected, onChange };
 
   useEffect(() => {
-    // Update ref if parent provides a non-empty value later (e.g. from storage)
-    if (selected) {
-      initialSelectedRef.current = selected;
-    }
-  }, [selected]);
-
-  useEffect(() => {
+    let cancelled = false;
     // Load cached projects first
     chrome.storage.local.get('jiraProjectList', result => {
+      if (cancelled) return;
       const cached: JiraProject[] | undefined = result.jiraProjectList;
       if (cached && cached.length > 0) {
         const sorted = sortJiraProjects(cached);
         setProjects(sorted);
         setLoading(false);
         // Only auto-select if neither the parent nor storage has set a value
-        if (!initialSelectedRef.current && !selected) {
-          onChange(sorted[0].key);
+        if (!latest.current.selected) {
+          latest.current.selected = sorted[0].key;
+          latest.current.onChange(sorted[0].key);
         }
       }
     });
@@ -43,23 +39,28 @@ export default function JiraProjectSelect({ selected, onChange, error = false }:
     chrome.runtime
       .sendMessage({ type: 'FETCH_JIRA_PROJECTS' })
       .then((response: { success: boolean; projects?: JiraProject[] }) => {
+        if (cancelled) return;
         if (response?.success && response.projects && response.projects.length > 0) {
           const sorted = sortJiraProjects(response.projects);
           setProjects(sorted);
           chrome.storage.local.set({ jiraProjectList: sorted });
           setLoading(false);
           // Only auto-select if neither the parent nor storage has set a value
-          if (!initialSelectedRef.current && !selected) {
-            onChange(sorted[0].key);
+          if (!latest.current.selected) {
+            latest.current.selected = sorted[0].key;
+            latest.current.onChange(sorted[0].key);
           }
         } else {
           setLoading(false);
         }
       })
       .catch(() => {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const options = sortJiraProjects(projects).map(p => ({
     value: p.key,

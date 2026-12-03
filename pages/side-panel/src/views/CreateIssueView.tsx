@@ -1,4 +1,7 @@
-import { uploadProductiveAttachmentFromDataUrl } from './uploadProductiveAttachment';
+import {
+  uploadProductiveAttachmentFromBlob,
+  uploadProductiveAttachmentFromDataUrl,
+} from './uploadProductiveAttachment';
 import AssigneeSelect from '../components/AssigneeSelect';
 import ConnectorFieldsWrap from '../components/ConnectorFieldsWrap';
 import ConnectorRow from '../components/ConnectorRow';
@@ -9,7 +12,11 @@ import LabelSelect from '../components/LabelSelect';
 import MentionInput from '../components/MentionInput';
 import ProductiveProjectSelect from '../components/ProductiveProjectSelect';
 import ProductiveTaskListSelect from '../components/ProductiveTaskListSelect';
+import ScreenshotAttachments from '../components/ScreenshotAttachments';
 import SearchableSelect from '../components/SearchableSelect';
+import { useDomainIssueSettings } from '../hooks/useDomainIssueSettings';
+import { useScreenshotAttachments } from '../hooks/useScreenshotAttachments';
+import { createGithubIssue } from '../utils/create-github-issue';
 import { SettingsCard } from '@extension/ui';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { VideoUploadStatus } from './HomeView';
@@ -47,50 +54,6 @@ interface CreateIssueViewProps {
 }
 
 const BRANCH_PRIORITY = ['main', 'master'];
-const URL_PRESETS_STORAGE_KEY = 'createIssueUrlPresets';
-const JIRA_PROJECT_PRESETS_KEY = 'jiraProjectPresets';
-const CONNECTOR_ENABLED_KEY = 'connectorEnabledPresets';
-
-interface ConnectorEnabledPreset {
-  github: boolean;
-  jira: boolean;
-  productive: boolean;
-}
-
-const normalizeHostnameKey = (urlString: string): string => {
-  try {
-    return new URL(urlString).hostname.toLowerCase().replace(/^www\./, '');
-  } catch {
-    return '';
-  }
-};
-
-/** Per-page URL: only repo + branch are remembered; labels/assignees always start empty. */
-interface UrlRepoBranchPreset {
-  selectedRepo: string;
-  selectedBranch: string;
-}
-
-const normalizePresetKey = (urlString: string): string => {
-  try {
-    const url = new URL(urlString);
-    const hostname = url.hostname.toLowerCase().replace(/^www\./, '');
-    const pathname = url.pathname.replace(/\/+$/, '') || '/';
-    return `${hostname}${pathname}`;
-  } catch {
-    return '';
-  }
-};
-
-const pickRepoBranchFromStored = (raw: unknown): UrlRepoBranchPreset => {
-  if (!raw || typeof raw !== 'object') return { selectedRepo: '', selectedBranch: '' };
-  const o = raw as Record<string, unknown>;
-  return {
-    selectedRepo: typeof o.selectedRepo === 'string' ? o.selectedRepo : '',
-    selectedBranch: typeof o.selectedBranch === 'string' ? o.selectedBranch : '',
-  };
-};
-
 const localeSort = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: 'base' });
 
 export default function CreateIssueView({
@@ -109,43 +72,27 @@ export default function CreateIssueView({
   const [description, setDescription] = useState('');
   const [jiraTitle, setJiraTitle] = useState('');
   const [environmentExpanded, setEnvironmentExpanded] = useState(false);
-  const [selectedLabels, setSelectedLabels] = useState<string[]>([]);
-  const [selectedAssignee, setSelectedAssignee] = useState('');
-  const [selectedRepo, setSelectedRepo] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   // Auto-fix state
   const [autoFixAvailable, setAutoFixAvailable] = useState(false);
-  const [autoFixChecked, setAutoFixChecked] = useState(false);
   const [repoHasSecret, setRepoHasSecret] = useState<boolean | null>(null);
   const [repoHasWorkflow, setRepoHasWorkflow] = useState<boolean | null>(null);
-  const [selectedBranch, setSelectedBranch] = useState('');
 
   // Repo + branch selector state
   const [repos, setRepos] = useState<string[]>([]);
   const [branches, setBranches] = useState<Array<{ name: string; default: boolean }>>([]);
   const [branchesLoading, setBranchesLoading] = useState(false);
 
-  const [selectedJiraProject, setSelectedJiraProject] = useState('');
-  const [selectedJiraEpic, setSelectedJiraEpic] = useState('');
-  const [jiraMode, setJiraMode] = useState<'create' | 'comment'>('create');
-  const [selectedJiraIssue, setSelectedJiraIssue] = useState('');
   const [commentSegments, setCommentSegments] = useState<JiraCommentSegment[]>([]);
-  const [commentIncludeEnvironment, setCommentIncludeEnvironment] = useState(false);
   const [jiraIssueTypes, setJiraIssueTypes] = useState<Array<{ id: string; name: string }>>([]);
-  const [selectedIssueType, setSelectedIssueType] = useState('');
   const [jiraAssignees, setJiraAssignees] = useState<Array<{ accountId: string; displayName: string }>>([]);
-  const [selectedJiraAssignee, setSelectedJiraAssignee] = useState('');
   const [jiraPriorities, setJiraPriorities] = useState<Array<{ id: string; name: string }>>([]);
-  const [selectedJiraPriority, setSelectedJiraPriority] = useState('');
   const [githubUsername, setGithubUsername] = useState('');
   const [jiraDomain, setJiraDomain] = useState('');
 
   // Productive state
-  const [selectedProductiveProject, setSelectedProductiveProject] = useState('');
-  const [selectedProductiveTaskList, setSelectedProductiveTaskList] = useState('');
   const [productivePeople, setProductivePeople] = useState<Array<{ id: string; displayName: string }>>([]);
-  const [selectedProductiveAssignee, setSelectedProductiveAssignee] = useState('');
   const [productiveDisplayName, setProductiveDisplayName] = useState('');
 
   const [liveBrowserMetadata, setLiveBrowserMetadata] = useState<BrowserMetadata | null>(browserMetadata);
@@ -174,30 +121,61 @@ export default function CreateIssueView({
       url?: string;
       taskId?: string;
       error?: string;
+      attachmentWarning?: string;
     }>
   >([]);
   const [activeTabUrl, setActiveTabUrl] = useState('');
-  /** False until repo/branch are loaded from URL-scoped storage (avoids auto-save overwriting before hydrate). */
-  const [urlPresetReady, setUrlPresetReady] = useState(false);
-  const [jiraPresetReady, setJiraPresetReady] = useState(false);
-  // Per-domain connector enabled toggles.
-  // null = preset not yet loaded; true/false = loaded value.
-  const [githubEnabled, setGithubEnabled] = useState<boolean | null>(null);
-  const [jiraEnabled, setJiraEnabled] = useState<boolean | null>(null);
-  const [productiveEnabled, setProductiveEnabled] = useState<boolean | null>(null);
-  const [connectorPresetReady, setConnectorPresetReady] = useState(false);
+  const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
+  const {
+    selectedLabels,
+    setSelectedLabels,
+    selectedAssignee,
+    setSelectedAssignee,
+    selectedRepo,
+    autoFixChecked,
+    setAutoFixChecked,
+    selectedBranch,
+    setSelectedBranch,
+    selectedJiraProject,
+    selectedJiraEpic,
+    setSelectedJiraEpic,
+    jiraMode,
+    setJiraMode,
+    selectedJiraIssue,
+    setSelectedJiraIssue,
+    commentIncludeEnvironment,
+    setCommentIncludeEnvironment,
+    selectedIssueType,
+    setSelectedIssueType,
+    selectedJiraAssignee,
+    setSelectedJiraAssignee,
+    selectedJiraPriority,
+    setSelectedJiraPriority,
+    selectedProductiveProject,
+    selectedProductiveTaskList,
+    setSelectedProductiveTaskList,
+    selectedProductiveAssignee,
+    setSelectedProductiveAssignee,
+    githubEnabled,
+    setGithubEnabled,
+    jiraEnabled,
+    setJiraEnabled,
+    productiveEnabled,
+    setProductiveEnabled,
+    settingsReady: connectorPresetReady,
+    settingsError,
+    updateSettings,
+  } = useDomainIssueSettings(currentPageUrl);
   // Only enable CSS transitions after the user has manually toggled (not on initial load)
   const [connectorTransitionsEnabled, setConnectorTransitionsEnabled] = useState(false);
   // Toggles only shown when ≥2 connectors are connected
   const multipleConnected = [githubConnected, jiraConnected, productiveConnected].filter(Boolean).length > 1;
-  // Treat null (loading) as enabled so submit works while preset is loading
   const githubSelected = !!githubConnected && (githubEnabled ?? true);
   const jiraSelected = !!jiraConnected && (jiraEnabled ?? true);
   const jiraCommentMode = jiraSelected && jiraMode === 'comment';
   const productiveSelected = !!productiveConnected && (productiveEnabled ?? true);
-  const currentPageUrl = recordingData?.pageUrl || captureData?.pageUrl || activeTabUrl;
-  const presetKey = normalizePresetKey(currentPageUrl);
-  const hostnameKey = normalizeHostnameKey(currentPageUrl);
+  const attachments = useScreenshotAttachments(submitting);
+  const uploadedProductiveScreenshots = useRef(new Map<string, string>());
 
   // Request browser metadata from content script if not already available (e.g. recording flow)
   useEffect(() => {
@@ -238,194 +216,85 @@ export default function CreateIssueView({
           });
       }
     });
-    // Check if auto-fix is available and load default preference
+    // Check if auto-fix is configured; preferences are loaded per domain.
     chrome.storage.local.get('autoFixSettings').then(result => {
       if (result.autoFixSettings) {
         const settings = result.autoFixSettings as AutoFixSettings;
         const available = !!settings.anthropicApiKey;
         setAutoFixAvailable(available);
-        if (settings.autoFixByDefault) setAutoFixChecked(true);
       }
     });
-  }, []);
+  }, [githubConnected]);
 
-  // Load Productive defaults on mount
   useEffect(() => {
-    chrome.storage.local.get(['selectedProductiveProject', 'selectedProductiveTaskList', 'productiveUser'], result => {
-      if (result.selectedProductiveProject) setSelectedProductiveProject(result.selectedProductiveProject as string);
-      if (result.selectedProductiveTaskList) setSelectedProductiveTaskList(result.selectedProductiveTaskList as string);
+    chrome.storage.local.get('productiveUser').then(result => {
       if (result.productiveUser) setProductiveDisplayName(result.productiveUser as string);
     });
   }, []);
 
-  // Per-domain Jira project: restore saved project for this hostname, fallback to global.
-  useEffect(() => {
-    setJiraPresetReady(false);
-    if (!hostnameKey) {
-      chrome.storage.local.get(['selectedJiraProject'], result => {
-        if (result.selectedJiraProject) setSelectedJiraProject(result.selectedJiraProject as string);
-        setJiraPresetReady(true);
-      });
-      return;
-    }
-    void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
-      const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
-      const saved = allPresets[hostnameKey];
-      if (saved) {
-        setSelectedJiraProject(saved);
-        setSelectedJiraEpic('');
-        setJiraPresetReady(true);
-      } else {
-        // No hostname preset yet — try global fallback
-        chrome.storage.local.get(['selectedJiraProject'], r => {
-          if (r.selectedJiraProject) setSelectedJiraProject(r.selectedJiraProject as string);
-          setJiraPresetReady(true);
-        });
-      }
-    });
-  }, [hostnameKey]);
-
-  // Per-URL repo/branch: new path → empty until saved; returning path → restore. Labels/assignee always cleared on URL change.
-  useEffect(() => {
-    setSelectedLabels([]);
-    setSelectedAssignee('');
-
-    if (!presetKey) {
-      setSelectedRepo('');
-      setSelectedBranch('');
-      setUrlPresetReady(true);
-      return;
-    }
-
-    setUrlPresetReady(false);
-    chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
-      const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, unknown> | undefined) ?? {};
-      const { selectedRepo: repo, selectedBranch: branch } = pickRepoBranchFromStored(allPresets[presetKey]);
-      setSelectedRepo(repo);
-      setSelectedBranch(branch);
-      void chrome.storage.local.set({ selectedRepo: repo, selectedBranch: branch });
-      setUrlPresetReady(true);
-    });
-  }, [presetKey]);
-
-  // Auto-save repo + branch for this URL (and global selected repo/branch for the rest of the extension).
-  useEffect(() => {
-    if (!presetKey || !urlPresetReady) return;
-    const t = window.setTimeout(() => {
-      void chrome.storage.local.get(URL_PRESETS_STORAGE_KEY).then(result => {
-        const allPresets = (result[URL_PRESETS_STORAGE_KEY] as Record<string, UrlRepoBranchPreset> | undefined) ?? {};
-        const entry: UrlRepoBranchPreset = { selectedRepo, selectedBranch };
-        void chrome.storage.local.set({
-          [URL_PRESETS_STORAGE_KEY]: { ...allPresets, [presetKey]: entry },
-          selectedRepo,
-          selectedBranch,
-        });
-      });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [presetKey, selectedRepo, selectedBranch, urlPresetReady]);
-
-  // Auto-save Jira project per domain (and globally for compatibility)
-  useEffect(() => {
-    if (!hostnameKey || !jiraPresetReady || !selectedJiraProject) return;
-    const t = window.setTimeout(() => {
-      void chrome.storage.local.get(JIRA_PROJECT_PRESETS_KEY).then(result => {
-        const allPresets = (result[JIRA_PROJECT_PRESETS_KEY] as Record<string, string> | undefined) ?? {};
-        void chrome.storage.local.set({
-          [JIRA_PROJECT_PRESETS_KEY]: { ...allPresets, [hostnameKey]: selectedJiraProject },
-          selectedJiraProject,
-        });
-      });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [hostnameKey, selectedJiraProject, jiraPresetReady]);
-
-  // Load per-domain connector enabled state.
-  // Content is only rendered AFTER this resolves (connectorPresetReady),
-  // so the panel always opens in the correct state with no visible animation.
-  useEffect(() => {
-    setConnectorPresetReady(false);
-    setConnectorTransitionsEnabled(false);
-    setGithubEnabled(null);
-    setJiraEnabled(null);
-    setProductiveEnabled(null);
-    void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
-      const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
-      const preset = hostnameKey ? all[hostnameKey] : undefined;
-      setGithubEnabled(preset?.github ?? true);
-      setJiraEnabled(preset?.jira ?? true);
-      setProductiveEnabled(preset?.productive ?? true);
-      setConnectorPresetReady(true);
-    });
-  }, [hostnameKey, githubConnected, jiraConnected, productiveConnected]);
-
-  // Auto-save connector enabled state per domain
-  useEffect(() => {
-    if (
-      !hostnameKey ||
-      !connectorPresetReady ||
-      githubEnabled === null ||
-      jiraEnabled === null ||
-      productiveEnabled === null
-    )
-      return;
-    const t = window.setTimeout(() => {
-      void chrome.storage.local.get(CONNECTOR_ENABLED_KEY).then(result => {
-        const all = (result[CONNECTOR_ENABLED_KEY] as Record<string, ConnectorEnabledPreset> | undefined) ?? {};
-        void chrome.storage.local.set({
-          [CONNECTOR_ENABLED_KEY]: {
-            ...all,
-            [hostnameKey]: { github: githubEnabled, jira: jiraEnabled, productive: productiveEnabled },
-          },
-        });
-      });
-    }, 300);
-    return () => clearTimeout(t);
-  }, [hostnameKey, githubEnabled, jiraEnabled, productiveEnabled, connectorPresetReady]);
-
   // Fetch JIRA issue types when project changes
   useEffect(() => {
+    setJiraIssueTypes([]);
     if (!selectedJiraProject) return;
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: 'FETCH_JIRA_ISSUE_TYPES', payload: { projectKey: selectedJiraProject } },
       (res: { success?: boolean; issueTypes?: Array<{ id: string; name: string }> } | undefined) => {
+        if (cancelled) return;
         if (res?.success && res.issueTypes) {
           setJiraIssueTypes(res.issueTypes);
           const bugType = res.issueTypes.find((t: { name: string }) => t.name.toLowerCase() === 'bug');
-          setSelectedIssueType(bugType?.id || res.issueTypes[0]?.id || '');
+          setSelectedIssueType(current => current || bugType?.id || res.issueTypes![0]?.id || '');
         }
       },
     );
-  }, [selectedJiraProject]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedJiraProject, setSelectedIssueType]);
 
   // Fetch JIRA assignees when project changes
   useEffect(() => {
+    setJiraAssignees([]);
     if (!selectedJiraProject) return;
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: 'FETCH_JIRA_ASSIGNEES', payload: { projectKey: selectedJiraProject } },
       (res: { success?: boolean; assignees?: Array<{ accountId: string; displayName: string }> } | undefined) => {
+        if (cancelled) return;
         if (res?.success && res.assignees) {
           setJiraAssignees(res.assignees);
         }
       },
     );
-  }, [selectedJiraProject]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedJiraProject, setSelectedJiraAssignee]);
 
   // Fetch Productive people when project changes
   useEffect(() => {
+    setProductivePeople([]);
     if (!selectedProductiveProject) return;
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: 'FETCH_PRODUCTIVE_PEOPLE', payload: { projectId: selectedProductiveProject } },
       (res: { success?: boolean; people?: Array<{ id: string; displayName: string }> } | undefined) => {
+        if (cancelled) return;
         if (res?.success && res.people) setProductivePeople(res.people);
       },
     );
-  }, [selectedProductiveProject]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedProductiveProject, setSelectedProductiveAssignee]);
 
   // Fetch JIRA priorities on mount
   // Fetch project-specific priorities via createmeta v3 (needs project + issue type)
   useEffect(() => {
     if (!selectedJiraProject || !selectedIssueType) return;
+    let cancelled = false;
+    setJiraPriorities([]);
     const fetchPriorities = async () => {
       try {
         const { jiraDomain, jiraEmail, jiraToken } = await chrome.storage.local.get([
@@ -453,8 +322,8 @@ export default function CreateIssueView({
             : undefined;
 
           if (priorityField?.allowedValues?.length) {
+            if (cancelled) return;
             setJiraPriorities(priorityField.allowedValues.map(p => ({ id: p.id, name: p.name })));
-            setSelectedJiraPriority('');
             return;
           }
         }
@@ -463,73 +332,78 @@ export default function CreateIssueView({
         const globalRes = await fetch(`${baseUrl}/rest/api/3/priority`, { headers });
         if (globalRes.ok) {
           const data = await globalRes.json();
+          if (cancelled) return;
           setJiraPriorities(data.map((p: { id: string; name: string }) => ({ id: p.id, name: p.name })));
-          setSelectedJiraPriority('');
         }
       } catch (err) {
         console.error('[VIR] Priority fetch error:', err);
       }
     };
     void fetchPriorities();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedJiraProject, selectedIssueType]);
 
   // Fetch branches when repo changes
   useEffect(() => {
+    setBranches([]);
+    setBranchesLoading(false);
     if (!selectedRepo) return;
     setBranchesLoading(true);
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: 'FETCH_BRANCHES', payload: { repo: selectedRepo } },
       (response: { success: boolean; branches?: Array<{ name: string; default: boolean }> }) => {
+        if (cancelled) return;
         setBranchesLoading(false);
         if (response?.success && response.branches) {
           const sortedBranches = [...response.branches].sort((a, b) => localeSort(a.name, b.name));
           setBranches(sortedBranches);
-          chrome.storage.local.get('selectedBranch').then(result => {
-            const saved = result.selectedBranch as string | undefined;
-            if (saved && sortedBranches.some(b => b.name === saved)) {
-              setSelectedBranch(saved);
-            } else {
-              const defaultBranch =
-                sortedBranches.find(b => b.default)?.name ??
-                sortedBranches.find(b => BRANCH_PRIORITY.includes(b.name.toLowerCase()))?.name ??
-                sortedBranches[0]?.name ??
-                '';
-              setSelectedBranch(defaultBranch);
-              chrome.storage.local.set({ selectedBranch: defaultBranch });
-            }
+          setSelectedBranch(current => {
+            if (current) return current;
+            return (
+              sortedBranches.find(b => b.default)?.name ??
+              sortedBranches.find(b => BRANCH_PRIORITY.includes(b.name.toLowerCase()))?.name ??
+              sortedBranches[0]?.name ??
+              ''
+            );
           });
         }
       },
     );
-  }, [selectedRepo]);
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedRepo, setSelectedBranch]);
 
   // Check if selected repo has the ANTHROPIC_API_KEY secret and workflow file
   useEffect(() => {
-    if (!autoFixAvailable || !selectedRepo) return;
     setRepoHasSecret(null);
     setRepoHasWorkflow(null);
+    if (!autoFixAvailable || !selectedRepo) return;
+    let cancelled = false;
     chrome.runtime.sendMessage(
       { type: 'CHECK_REPO_SECRET', payload: { repo: selectedRepo, secretName: 'ANTHROPIC_API_KEY' } },
       (response: { success: boolean; exists?: boolean }) => {
+        if (cancelled) return;
         if (response?.success) {
           const exists = !!response.exists;
           setRepoHasSecret(exists);
-          // Read fresh from storage to avoid stale state
-          chrome.storage.local.get('autoFixSettings').then(result => {
-            const s = result.autoFixSettings as AutoFixSettings | undefined;
-            if (exists && s?.autoFixByDefault) setAutoFixChecked(true);
-            else if (!exists) setAutoFixChecked(false);
-          });
         }
       },
     );
     chrome.runtime.sendMessage(
       { type: 'CHECK_REPO_WORKFLOW', payload: { repo: selectedRepo } },
       (response: { success: boolean; exists?: boolean }) => {
+        if (cancelled) return;
         if (response?.success) setRepoHasWorkflow(!!response.exists);
       },
     );
-  }, [autoFixAvailable, selectedRepo]);
+    return () => {
+      cancelled = true;
+    };
+  }, [autoFixAvailable, selectedRepo, setAutoFixChecked]);
 
   // Listen for BROWSER_METADATA directly in this component
   useEffect(() => {
@@ -552,7 +426,11 @@ export default function CreateIssueView({
   captureDataRef.current = captureData;
 
   const handleSubmit = useCallback(async () => {
-    if (submitting) return;
+    if (submitting || !connectorPresetReady || attachments.reading) return;
+    if (attachments.screenshots.length && !githubSelected && !productiveSelected) {
+      setError('Enable GitHub or Productive to include extra screenshots, or remove the images.');
+      return;
+    }
     // Run validation up-front so a click on a "disabled-looking" submit
     // surfaces concrete field-level feedback instead of being a silent
     // no-op. Each entry maps to a dropdown / input that gets a red
@@ -642,6 +520,7 @@ export default function CreateIssueView({
         error?: string;
         autoFixResult?: string;
         autoFixError?: string;
+        attachmentWarning?: string;
         // Identifiers used by the post-create cross-link phase. Only set on
         // successful creates (Jira comment-mode never sets `issueKey`).
         issueNumber?: number;
@@ -652,47 +531,43 @@ export default function CreateIssueView({
 
       if (githubSelected) {
         const ghPromise = (async () => {
-          const response = (await chrome.runtime.sendMessage({
-            type: 'CREATE_ISSUE',
-            payload: {
-              title: jiraTitle.trim() || undefined,
-              description,
-              screenshotDataUrl: data.screenshotDataUrl,
-              annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
-              region: data.region,
-              pageUrl: data.pageUrl,
-              viewportWidth: data.viewportWidth,
-              viewportHeight: data.viewportHeight,
-              htmlSnippet: data.htmlSnippet,
-              browserMetadata: data.browserMetadata,
-              labels: selectedLabels,
-              assignee: selectedAssignee || undefined,
-              branch: selectedBranch || undefined,
-              autoFix: autoFixChecked && autoFixAvailable,
-              // Always forward `videoDataUrl` when we have it — `handleCreateIssue`
-              // uses it as a third-tier fallback (release-asset upload from the
-              // background) when the side-panel uploads couldn't produce a
-              // public URL. `videoUrl` is only set when one of those uploads
-              // succeeded; either field alone is enough to surface the video.
-              ...(recordingData?.videoUrl || recordingData?.videoDataUrl
-                ? {
-                    videoUrl: recordingData?.videoUrl,
-                    videoDataUrl: recordingData?.videoDataUrl,
-                    videoMimeType: recordingData?.mimeType,
-                    videoDurationMs: recordingData?.durationMs,
-                  }
-                : {}),
-            },
-          })) as {
-            success: boolean;
-            issueUrl?: string;
-            issueNumber?: number;
-            error?: string;
-            autoFixResult?: string;
-            autoFixError?: string;
-          };
+          const response = await createGithubIssue({
+            repo: selectedRepo,
+            extraScreenshots: attachments.screenshots.map(screenshot => ({
+              name: screenshot.file.name,
+              dataUrl: screenshot.dataUrl,
+            })),
+            title: jiraTitle.trim() || undefined,
+            description,
+            screenshotDataUrl: data.screenshotDataUrl,
+            annotatedScreenshotDataUrl: data.annotatedScreenshotDataUrl,
+            region: data.region,
+            pageUrl: data.pageUrl,
+            viewportWidth: data.viewportWidth,
+            viewportHeight: data.viewportHeight,
+            htmlSnippet: data.htmlSnippet,
+            browserMetadata: data.browserMetadata,
+            labels: selectedLabels,
+            assignee: selectedAssignee || undefined,
+            branch: selectedBranch || undefined,
+            autoFix: autoFixChecked && autoFixAvailable && repoHasSecret === true && repoHasWorkflow === true,
+            // Always forward `videoDataUrl` when we have it — `handleCreateIssue`
+            // uses it as a third-tier fallback (release-asset upload from the
+            // background) when the side-panel uploads couldn't produce a
+            // public URL. `videoUrl` is only set when one of those uploads
+            // succeeded; either field alone is enough to surface the video.
+            ...(recordingData?.videoUrl || recordingData?.videoDataUrl
+              ? {
+                  videoUrl: recordingData?.videoUrl,
+                  videoDataUrl: recordingData?.videoDataUrl,
+                  videoMimeType: recordingData?.mimeType,
+                  videoDurationMs: recordingData?.durationMs,
+                }
+              : {}),
+          });
           return {
             platform: 'github' as const,
+            attachmentWarning: response.attachmentWarning,
             success: !!response?.success,
             url: response?.issueUrl,
             error: response?.error,
@@ -702,7 +577,13 @@ export default function CreateIssueView({
             repo: selectedRepo,
           };
         })();
-        promises.push(ghPromise);
+        promises.push(
+          ghPromise.catch(error => ({
+            platform: 'github' as const,
+            success: false,
+            error: error instanceof Error ? error.message : 'GitHub upload failed.',
+          })),
+        );
       }
 
       if (jiraSelected && jiraMode === 'create') {
@@ -806,11 +687,24 @@ export default function CreateIssueView({
           // (~32 MB structured-clone budget), so the background never sees
           // them — we just hand it the resulting attachment id, which it
           // links to the task.
-          let preUploadedAttachmentIds: string[] | undefined;
+          const preUploadedAttachmentIds: string[] = [];
+          let videoUploaded = false;
           if (recordingData?.videoDataUrl) {
             const ext = recordingData.videoDataUrl.split(';')[0]?.split('/')[1] ?? 'mp4';
             const id = await uploadProductiveAttachmentFromDataUrl(recordingData.videoDataUrl, `recording.${ext}`);
-            if (id) preUploadedAttachmentIds = [id];
+            if (id) {
+              preUploadedAttachmentIds.push(id);
+              videoUploaded = true;
+            }
+          }
+          for (const screenshot of attachments.screenshots) {
+            let id = uploadedProductiveScreenshots.current.get(screenshot.id);
+            if (!id) {
+              id = (await uploadProductiveAttachmentFromBlob(screenshot.file, screenshot.file.name)) ?? undefined;
+              if (!id) throw new Error(`Could not upload ${screenshot.file.name} to Productive. Please try again.`);
+              uploadedProductiveScreenshots.current.set(screenshot.id, id);
+            }
+            preUploadedAttachmentIds.push(id);
           }
 
           const response = (await chrome.runtime.sendMessage({
@@ -831,22 +725,29 @@ export default function CreateIssueView({
               videoDurationMs: recordingData?.durationMs,
               // Don't forward the raw bytes when we've already uploaded
               // them — sendMessage would still choke on the size.
-              videoDataUrl: preUploadedAttachmentIds ? undefined : recordingData?.videoDataUrl,
+              videoDataUrl: videoUploaded ? undefined : recordingData?.videoDataUrl,
               preUploadedAttachmentIds,
               // Auto-attach annotated screenshot — background handler runs this after task creation
               screenshotDataUrl: data.annotatedScreenshotDataUrl || data.screenshotDataUrl,
             },
-          })) as { success: boolean; taskUrl?: string; taskId?: string; error?: string };
+          })) as { success: boolean; taskUrl?: string; taskId?: string; error?: string; attachmentWarning?: string };
 
           return {
             platform: 'productive' as const,
+            attachmentWarning: response?.attachmentWarning,
             success: !!response?.success,
             url: response?.taskUrl,
             taskId: response?.taskId,
             error: response?.error,
           };
         })();
-        promises.push(productivePromise);
+        promises.push(
+          productivePromise.catch(error => ({
+            platform: 'productive' as const,
+            success: false,
+            error: error instanceof Error ? error.message : 'Productive upload failed.',
+          })),
+        );
       }
 
       // Run all platform submissions in parallel
@@ -960,6 +861,7 @@ export default function CreateIssueView({
             url: r.url,
             taskId: (r as { taskId?: string }).taskId,
             error: r.error,
+            attachmentWarning: r.attachmentWarning,
           });
         }
       }
@@ -984,8 +886,14 @@ export default function CreateIssueView({
     }
   }, [
     submitting,
+    attachments.reading,
+    attachments.screenshots,
+    onDismissOverlay,
     githubSelected,
     jiraSelected,
+    connectorPresetReady,
+    repoHasSecret,
+    repoHasWorkflow,
     selectedRepo,
     description,
     jiraTitle,
@@ -1110,6 +1018,14 @@ export default function CreateIssueView({
             ))}
           </div>
 
+          {submitResults
+            .filter(result => result.attachmentWarning)
+            .map(result => (
+              <p key={result.platform} className="create-issue-error-banner" role="alert">
+                {result.attachmentWarning}
+              </p>
+            ))}
+
           <button onClick={onSuccess} className="btn btn-primary btn-full">
             Report another issue
           </button>
@@ -1128,7 +1044,8 @@ export default function CreateIssueView({
   // path — GitHub also misses it but tends to look the same as a no-video
   // submission). The "Processing recording..." banner above already tells
   // the user why the button is dimmed.
-  const isSubmitDisabled = submitting || videoUploadStatus?.status === 'uploading';
+  const isSubmitDisabled =
+    submitting || !connectorPresetReady || attachments.reading || videoUploadStatus?.status === 'uploading';
 
   const videoStatusClass =
     videoUploadStatus?.status === 'uploading'
@@ -1138,7 +1055,12 @@ export default function CreateIssueView({
         : 'create-issue-video-status create-issue-video-status--error';
 
   return (
-    <main className="sidepanel-view create-issue-view">
+    <main className="sidepanel-view create-issue-view" {...attachments.dragProps}>
+      {attachments.dragging && (
+        <div className="issue-attachments-drop-overlay" role="status">
+          Drop extra screenshots
+        </div>
+      )}
       <header className="create-issue-header">
         <button onClick={onBack} className="icon-btn create-issue-back-btn" aria-label="Back">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -1210,10 +1132,14 @@ export default function CreateIssueView({
                       value={selectedRepo}
                       error={validationErrors.has('github-repo')}
                       onChange={repo => {
-                        setSelectedRepo(repo);
-                        setSelectedBranch('');
+                        if (repo === selectedRepo) return;
+                        updateSettings({
+                          selectedRepo: repo,
+                          selectedBranch: '',
+                          selectedLabels: [],
+                          selectedAssignee: '',
+                        });
                         setBranches([]);
-                        chrome.storage.local.set({ selectedRepo: repo, selectedBranch: '' });
                         clearValidationError('github-repo');
                       }}
                       options={[...repos].sort(localeSort).map(r => ({
@@ -1232,7 +1158,6 @@ export default function CreateIssueView({
                         loading={branchesLoading}
                         onChange={branch => {
                           setSelectedBranch(branch);
-                          chrome.storage.local.set({ selectedBranch: branch });
                         }}
                         options={branches.map(branch => ({
                           value: branch.name,
@@ -1338,10 +1263,15 @@ export default function CreateIssueView({
                       selected={selectedJiraProject}
                       error={validationErrors.has('jira-project')}
                       onChange={key => {
-                        setSelectedJiraProject(key);
-                        setSelectedJiraEpic('');
-                        setSelectedJiraIssue('');
-                        chrome.storage.local.set({ selectedJiraProject: key });
+                        if (key === selectedJiraProject) return;
+                        updateSettings({
+                          selectedJiraProject: key,
+                          selectedJiraEpic: '',
+                          selectedJiraIssue: '',
+                          selectedIssueType: '',
+                          selectedJiraAssignee: '',
+                          selectedJiraPriority: '',
+                        });
                         clearValidationError('jira-project');
                       }}
                     />
@@ -1481,10 +1411,12 @@ export default function CreateIssueView({
                       selected={selectedProductiveProject}
                       error={validationErrors.has('productive-project')}
                       onChange={id => {
-                        setSelectedProductiveProject(id);
-                        setSelectedProductiveTaskList('');
-                        setSelectedProductiveAssignee('');
-                        chrome.storage.local.set({ selectedProductiveProject: id });
+                        if (id === selectedProductiveProject) return;
+                        updateSettings({
+                          selectedProductiveProject: id,
+                          selectedProductiveTaskList: '',
+                          selectedProductiveAssignee: '',
+                        });
                         clearValidationError('productive-project');
                       }}
                     />
@@ -1496,7 +1428,6 @@ export default function CreateIssueView({
                       error={validationErrors.has('productive-tasklist')}
                       onChange={id => {
                         setSelectedProductiveTaskList(id);
-                        chrome.storage.local.set({ selectedProductiveTaskList: id });
                         clearValidationError('productive-tasklist');
                       }}
                     />
@@ -1520,6 +1451,18 @@ export default function CreateIssueView({
             </ConnectorFieldsWrap>
           ) : null}
         </div>
+
+        {(githubConnected || productiveConnected || attachments.screenshots.length > 0) && (
+          <ScreenshotAttachments
+            screenshots={attachments.screenshots}
+            reading={attachments.reading}
+            disabled={submitting}
+            error={attachments.attachmentError}
+            onClipboard={attachments.addFromClipboard}
+            onAdd={attachments.addFiles}
+            onRemove={attachments.removeScreenshot}
+          />
+        )}
 
         <SettingsCard title="Issue details">
           <div className="card-section">
@@ -1668,10 +1611,10 @@ export default function CreateIssueView({
           )}
         </SettingsCard>
 
-        {error && (
+        {(error || settingsError) && (
           <div className="create-issue-error-banner" role="alert">
             <span>
-              {error.split(/(https?:\/\/[^\s]+)/g).map((seg, i) =>
+              {(error || settingsError).split(/(https?:\/\/[^\s]+)/g).map((seg, i) =>
                 /^https?:\/\//.test(seg) ? (
                   <a key={i} href={seg} target="_blank" rel="noopener noreferrer" className="create-issue-error-link">
                     {seg}

@@ -8,6 +8,8 @@ export default withPageConfig({
   resolve: {
     alias: {
       '@src': srcDir,
+      // Use the eval-free decoder directly; the library wrapper creates blob workers blocked by MV3.
+      'heic-decoder': resolve(rootDir, 'node_modules/heic-to/src/lib/libheif-without-unsafe-eval.js'),
     },
   },
   publicDir: resolve(rootDir, 'public'),

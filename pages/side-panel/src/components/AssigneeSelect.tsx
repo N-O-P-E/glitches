@@ -16,43 +16,37 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
   const [assignees, setAssignees] = useState<Assignee[]>([]);
   const [loading, setLoading] = useState(false);
   const [fallback, setFallback] = useState(false);
-  const [tokenUser, setTokenUser] = useState('');
-
-  useEffect(() => {
-    // Get the authenticated user's login to put them first
-    chrome.runtime.sendMessage({ type: 'CHECK_TOKEN_STATUS' }, (response: { connected: boolean; login?: string }) => {
-      if (response?.login) setTokenUser(response.login);
-    });
-  }, []);
 
   useEffect(() => {
     if (!repo) return;
+    let cancelled = false;
     setLoading(true);
     setAssignees([]);
     setFallback(false);
     chrome.runtime
       .sendMessage({ type: 'FETCH_ASSIGNEES', payload: { repo } })
       .then((response: { success: boolean; assignees?: Assignee[] }) => {
+        if (cancelled) return;
         if (response?.success && response.assignees) {
           const sorted = [...response.assignees].sort((a, b) =>
             a.login.localeCompare(b.login, undefined, { sensitivity: 'base' }),
           );
           setAssignees(sorted);
           setLoading(false);
-          // Pre-select the token user if nothing selected yet
-          if (!selected && tokenUser && sorted.some(a => a.login === tokenUser)) {
-            onChange(tokenUser);
-          }
         } else {
           setFallback(true);
           setLoading(false);
         }
       })
       .catch(() => {
+        if (cancelled) return;
         setFallback(true);
         setLoading(false);
       });
-  }, [repo, tokenUser]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
+  }, [repo]);
 
   if (fallback) {
     return (
@@ -77,11 +71,14 @@ export default function AssigneeSelect({ repo, selected, onChange }: AssigneeSel
       label="Assignee"
       value={selected}
       onChange={onChange}
-      options={assignees.map(assignee => ({
-        value: assignee.login,
-        label: assignee.login,
-        searchText: assignee.login,
-      }))}
+      options={[
+        { value: '', label: 'Unassigned' },
+        ...assignees.map(assignee => ({
+          value: assignee.login,
+          label: assignee.login,
+          searchText: assignee.login,
+        })),
+      ]}
       placeholder="Select assignee"
       loading={loading}
       emptyMessage="No assignees found"

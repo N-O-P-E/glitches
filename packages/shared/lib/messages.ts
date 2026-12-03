@@ -144,9 +144,16 @@ export interface AppendCrossLinksToProductiveTaskMessage {
   payload: { taskId: string; links: LinkedTracker[] };
 }
 
+export interface GetCreateIssueCapabilitiesMessage {
+  type: 'GET_CREATE_ISSUE_CAPABILITIES';
+}
+
 export interface CreateIssueMessage {
   type: 'CREATE_ISSUE';
   payload: {
+    /** Explicit repo keeps attachments and issue creation on the selected domain's repository. */
+    repo?: string;
+    extraScreenshots?: Array<{ name: string; dataUrl: string }>;
     /** Optional user-provided title. When omitted, the background derives one from `description`. */
     title?: string;
     description: string;
@@ -341,6 +348,7 @@ export type ExtensionMessage =
   | StartReportMessage
   | ShowScreenshotMessage
   | CreateIssueMessage
+  | GetCreateIssueCapabilitiesMessage
   | GetHtmlSnippetMessage
   | FetchPageIssuesMessage
   | ShowIssuesPanelMessage
@@ -374,6 +382,7 @@ export interface MessageResponse {
   error?: string;
   issueUrl?: string;
   issueNumber?: number;
+  extraScreenshotCount?: number;
 }
 
 export interface HtmlSnippetResponse {

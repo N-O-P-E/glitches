@@ -122,6 +122,7 @@ export interface CreateProductiveTaskResponse {
   taskUrl?: string;
   taskId?: string;
   error?: string;
+  attachmentWarning?: string;
 }
 
 export type ProductiveMessage =
